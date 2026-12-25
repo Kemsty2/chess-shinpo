@@ -83,7 +83,7 @@ describe('LessonsPage', () => {
     renderLessons();
 
     expect(await screen.findByRole('heading', { name: 'Lessons' })).toBeInTheDocument();
-    const list = screen.getByRole('list', { name: 'Lesson themes' });
+    const list = await screen.findByRole('list', { name: 'Lesson themes' });
     const links = within(list).getAllByRole('link');
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute('href', '/lessons/missed_capture');

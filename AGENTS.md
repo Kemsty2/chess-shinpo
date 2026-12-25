@@ -3,10 +3,10 @@
 Chess Shinpo is a phone-first PWA that imports your public chess.com games, analyzes your
 mistakes locally with Stockfish, and turns them into lessons and puzzles.
 
-**Current milestone: Phase 3 complete — chess.com sync, IndexedDB library, filters, PGN game
-viewer, local Stockfish WASM analysis pipeline, and the game review UI (analyze/progress/cancel/
-resume, eval bar + chart, mistake cards, best-line viewer, board arrows). Next: Phase 4 —
-puzzle generation, lessons and spaced repetition.**
+**Current milestone: Phase 4 complete — chess.com sync, IndexedDB library, PGN game viewer,
+local Stockfish WASM analysis pipeline, game review UI, and the practice loop (puzzle
+generation, spaced repetition trainer, theme lessons with examples, progress dashboard, Home
+due-review card). Next: Phase 5 — settings, backup export/import, and accessibility/PWA polish.**
 
 ## Commands
 
@@ -28,9 +28,10 @@ Run from the project root:
 Notes:
 
 - `npm run e2e` starts its own `vite preview` on `127.0.0.1:4173`; tests cover shell navigation,
-  theme toggle, mobile bottom nav, offline shell reload, and a mocked chess.com sync → filter →
-  game viewer flow. Do not run two preview/e2e/dev servers for this project simultaneously —
-  Vite's command lock rejects a second server unless you pass `--bypass-lock`.
+  theme toggle, mobile bottom nav, offline shell reload, a mocked chess.com sync → filter →
+  game viewer flow, real Stockfish analysis/review, and the analyze → puzzle trainer → lessons →
+  progress persistence flow. Do not run two preview/e2e/dev servers for this project
+  simultaneously — Vite's command lock rejects a second server unless you pass `--bypass-lock`.
 - On this Windows machine, if the `npm` shim is unavailable in bash, run
   `node "C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js" run <script>`.
 
@@ -59,8 +60,9 @@ src/
     chess/             Board + board-utils (FEN → squares, orientation, SVG arrow geometry)
     ui/                Button, IconButton, SeverityBadge, Card, Chip, Pill,
                        ProgressBar, Feedback (Skeleton/EmptyState/ErrorState), PageHeader, icons
-  db/                  Dexie database schema (v2) + repositories
-                       (profile, games, syncMonths, analyses, moveEvals, evalCache)
+  db/                  Dexie database schema (v3) + repositories
+                       (profile, games, syncMonths, analyses, moveEvals, evalCache,
+                       puzzles, reviewEvents)
   features/
     import/            chess.com client, game mapper, sync service, SyncPanel
     games/             GamesPage (library + filters), GameDetailPage (live game/analysis
@@ -71,13 +73,18 @@ src/
     review/            review helpers (eval formatting/series, best lines, mistake copy),
                        useGameAnalysis, ReviewPanel (trigger/progress/cancel/resume, stats,
                        chart), EvalBar, EvalChart, MistakeCard, LineViewer
+    puzzles/           puzzle types/themes, generation, answer/legal-move helpers, SM-2
+                       schedule, theme summaries, lesson content, usePuzzleLibrary,
+                       PracticeTabs, PuzzlesPage/PuzzleTrainer, LessonsPage/LessonDetailPage
+    progress/          stats helpers (accuracy trend, blunder rate by phase, streak,
+                       recent activity), ProgressPage, TrendChart
   lib/                 shared helpers (abort errors)
-  pages/               HomePage + placeholder Puzzles/Progress/404
+  pages/               HomePage + 404
   styles/              fonts.css, tokens.css, global.css
   test/                Vitest setup + fixtures
   App.tsx              AppRoutes + BrowserRouter App
   main.tsx             Entry: fonts, tokens, global CSS, render
-tests/e2e/             Playwright shell, games, review and real-engine smoke tests
+tests/e2e/             Playwright shell, games, review, practice and real-engine smoke tests
 ```
 
 ## Data flow & API rules
@@ -115,6 +122,24 @@ tests/e2e/             Playwright shell, games, review and real-engine smoke tes
   tabs. Selecting a move highlights the best move (green arrow) and the played severe mistake
   (red arrow) on the board; best-line tokens can preview positions on the board. Stored evals
   are side-to-move POV; `features/review/review.ts` converts to White POV for the eval bar/chart.
+- **Puzzles & spaced repetition:** `analyzeGame` rebuilds a game's puzzles from completed
+  analysis (`syncPuzzlesForGame`), so `puzzles` rows are derived data keyed `${gameId}:${ply}`;
+  unchanged puzzles keep their scheduling, changed ones reset. Only the user's severe moves
+  with a best move different from the played move become puzzles. Themes map mistake tags to
+  `missed_mate | allowed_mate | missed_capture | allowed_capture | missed_fork | positional`.
+  `features/puzzles/srs.ts` schedules reviews (SM-2 style: again → 10-minute relearn, good →
+  1 → 6 → interval × ease days, ease bounds 1.3–3.0, mastery at 21 days). Answering a puzzle
+  records a `reviewEvents` row and updates the puzzle via `recordPuzzleReview`; `usePuzzleLibrary`
+  backfills puzzles from completed analyses and live-queries the library. The trainer board is
+  interactive (click a piece, then a legal destination; auto-queen promotion); never expose
+  arrows before an answer.
+- **Lessons & progress:** lesson themes aggregate puzzles by weighted win% loss with mastery,
+  due count and up to four example boards; lesson content lives in `lessonContent.ts`.
+  Progress stats (`features/progress/stats.ts`) are pure helpers over analyses/games/moveEvals/
+  puzzles/reviewEvents: average accuracy of the last 10 games, blunder rate over the user's
+  moves, puzzle solve rate, consecutive active days, blunder rate by phase (opening ≤10,
+  middlegame 11–30, endgame ≥31), and recent activity. Home shows a due-review/weakest-theme
+  card when puzzles exist.
 - **Add tests** for new behavior; keep coverage ≥ 80% (lines, branches, functions, statements).
 
 ## Design system rules
@@ -153,5 +178,5 @@ tests/e2e/             Playwright shell, games, review and real-engine smoke tes
 - [x] Phase 1: chess.com sync + proxy, IndexedDB library, filters, PGN game viewer.
 - [x] Phase 2: Stockfish WASM Web Worker analysis pipeline (eval math, classification, tags).
 - [x] Phase 3: Game review UI (eval chart, mistake cards, board arrows, line viewer).
-- [ ] Phase 4: puzzle generation, lessons/themes, spaced repetition, review dashboard.
-- [ ] Phase 5: progress charts, settings, backup export/import, accessibility/PWA polish.
+- [x] Phase 4: puzzle generation, lessons/themes, spaced repetition, review dashboard.
+- [ ] Phase 5: settings, backup export/import, accessibility/PWA polish.

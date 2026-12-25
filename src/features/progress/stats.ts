@@ -133,6 +133,15 @@ export function computeStreak(activity: number[], now: number): number {
   return streak;
 }
 
+/** Keeps only moves played by the library user (games without metadata are skipped). */
+export function getUserMoves(moves: MoveEvalEntity[], games: GameEntity[]): MoveEvalEntity[] {
+  const gamesById = new Map(games.map((game) => [game.id, game]));
+  return moves.filter((move) => {
+    const game = gamesById.get(move.gameId);
+    return game !== undefined && move.color === userMoveColor(game);
+  });
+}
+
 export function computeProgressStats(input: ProgressStatsInput): ProgressStats {
   const { analyses, games, events, moves, now } = input;
   const trend = buildAccuracyTrend(analyses, games);
@@ -142,15 +151,9 @@ export function computeProgressStats(input: ProgressStatsInput): ProgressStats {
       ? recent.reduce((sum, point) => sum + point.accuracy, 0) / recent.length
       : null;
 
-  const gamesById = new Map(games.map((game) => [game.id, game]));
-  let userMoves = 0;
-  let userBlunders = 0;
-  for (const move of moves) {
-    const game = gamesById.get(move.gameId);
-    if (!game || move.color !== userMoveColor(game)) continue;
-    userMoves += 1;
-    if (move.classification === 'blunder') userBlunders += 1;
-  }
+  const ownedMoves = getUserMoves(moves, games);
+  const userMoves = ownedMoves.length;
+  const userBlunders = ownedMoves.filter((move) => move.classification === 'blunder').length;
 
   const puzzlesSolved = events.filter((event) => event.result === 'solved').length;
   const puzzleAttempts = events.length;

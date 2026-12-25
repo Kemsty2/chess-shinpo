@@ -59,9 +59,7 @@ describe('App shell', () => {
 
     await user.click(within(primaryNav).getByRole('link', { name: 'Puzzles' }));
     expect(screen.getByRole('heading', { name: 'Your puzzles' })).toBeInTheDocument();
-    expect(
-      await screen.findByRole('heading', { name: 'No puzzles yet' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
 
     await user.click(within(primaryNav).getByRole('link', { name: 'Progress' }));
     expect(screen.getByRole('heading', { name: 'Your progress' })).toBeInTheDocument();

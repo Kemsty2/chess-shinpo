@@ -18,12 +18,7 @@ import {
   themesForTags,
   type PuzzleTheme,
 } from './types';
-import {
-  buildPuzzleId,
-  buildPuzzlesForGame,
-  isPuzzleCandidate,
-  userMoveColor,
-} from './generate';
+import { buildPuzzleId, buildPuzzlesForGame, isPuzzleCandidate, userMoveColor } from './generate';
 import {
   findPuzzleMove,
   isCorrectPuzzleMove,
@@ -32,12 +27,7 @@ import {
   puzzleBestLineSan,
   puzzlePrompt,
 } from './answer';
-import {
-  getDuePuzzles,
-  getThemeExamples,
-  summarizeThemes,
-  weakestTheme,
-} from './summary';
+import { getDuePuzzles, getThemeExamples, summarizeThemes, weakestTheme } from './summary';
 
 const NOW = 1_000_000;
 
@@ -50,7 +40,10 @@ describe('puzzle themes', () => {
     expect(PUZZLE_THEMES).toContain('positional');
     expect(THEME_LABELS.missed_capture).toBe('Missed capture');
     expect(themeForTags(['missed_fork', 'missed_capture'])).toBe('missed_capture');
-    expect(themesForTags(['missed_fork', 'missed_capture'])).toEqual(['missed_capture', 'missed_fork']);
+    expect(themesForTags(['missed_fork', 'missed_capture'])).toEqual([
+      'missed_capture',
+      'missed_fork',
+    ]);
     expect(themeForTags([])).toBe('positional');
     expect(themesForTags([])).toEqual(['positional']);
   });
@@ -87,7 +80,11 @@ describe('spaced repetition scheduling', () => {
     });
 
     const second = scheduleReview(first, 'good', NOW + DAY_MS);
-    expect(second).toMatchObject({ repetitions: 2, intervalDays: 6, dueAt: NOW + DAY_MS + 6 * DAY_MS });
+    expect(second).toMatchObject({
+      repetitions: 2,
+      intervalDays: 6,
+      dueAt: NOW + DAY_MS + 6 * DAY_MS,
+    });
 
     const third = scheduleReview(second, 'good', NOW);
     expect(third.repetitions).toBe(3);
@@ -433,16 +430,20 @@ describe('puzzle answers', () => {
     expect(puzzleBestLineSan(p)).toEqual(['d4', 'd5']);
 
     expect(explainPuzzle(p)).toBe('A capture was available. Best was 5. d4.');
-    expect(explainPuzzle(puzzle({ theme: 'missed_mate', sideToMove: 'b', moveNumber: 3, bestMoveSan: 'Qf2' }))).toBe(
-      'A forced mate was available. Best was 3... Qf2.',
-    );
+    expect(
+      explainPuzzle(
+        puzzle({ theme: 'missed_mate', sideToMove: 'b', moveNumber: 3, bestMoveSan: 'Qf2' }),
+      ),
+    ).toBe('A forced mate was available. Best was 3... Qf2.');
     expect(explainPuzzle(puzzle({ theme: 'allowed_mate', tags: ['allowed_mate'] }))).toContain(
       'allowed a forced mate',
     );
-    expect(explainPuzzle(puzzle({ theme: 'allowed_capture', tags: ['allowed_capture'] }))).toContain(
-      'left a capture',
+    expect(
+      explainPuzzle(puzzle({ theme: 'allowed_capture', tags: ['allowed_capture'] })),
+    ).toContain('left a capture');
+    expect(explainPuzzle(puzzle({ theme: 'missed_fork', tags: ['missed_fork'] }))).toContain(
+      'fork',
     );
-    expect(explainPuzzle(puzzle({ theme: 'missed_fork', tags: ['missed_fork'] }))).toContain('fork');
     expect(explainPuzzle(puzzle({ theme: 'positional', tags: [] }))).toContain(
       'A stronger move was available',
     );
@@ -512,10 +513,33 @@ describe('theme summaries and queues', () => {
 
   it('filters due puzzles by theme and sorts themes by weight', () => {
     const puzzles = [
-      puzzle({ id: 'due-late', dueAt: NOW - 10, winPercentDrop: 20, theme: 'positional', themes: ['positional'] }),
-      puzzle({ id: 'due-early', dueAt: NOW - 100, winPercentDrop: 10, theme: 'missed_capture', themes: ['missed_capture'] }),
-      puzzle({ id: 'future', dueAt: NOW + 100, theme: 'missed_capture', themes: ['missed_capture'] }),
-      puzzle({ id: 'due-heavy', dueAt: NOW - 10, winPercentDrop: 50, theme: 'missed_capture', themes: ['missed_capture'] }),
+      puzzle({
+        id: 'due-late',
+        dueAt: NOW - 10,
+        winPercentDrop: 20,
+        theme: 'positional',
+        themes: ['positional'],
+      }),
+      puzzle({
+        id: 'due-early',
+        dueAt: NOW - 100,
+        winPercentDrop: 10,
+        theme: 'missed_capture',
+        themes: ['missed_capture'],
+      }),
+      puzzle({
+        id: 'future',
+        dueAt: NOW + 100,
+        theme: 'missed_capture',
+        themes: ['missed_capture'],
+      }),
+      puzzle({
+        id: 'due-heavy',
+        dueAt: NOW - 10,
+        winPercentDrop: 50,
+        theme: 'missed_capture',
+        themes: ['missed_capture'],
+      }),
     ];
     expect(getDuePuzzles(puzzles, NOW).map((p) => p.id)).toEqual([
       'due-early',

@@ -17,6 +17,10 @@ export interface BoardProps {
   arrows?: BoardArrow[];
   ariaLabel?: string;
   className?: string;
+  interactive?: boolean;
+  selectedSquare?: string | null;
+  legalSquares?: string[];
+  onSquareClick?: (square: string) => void;
 }
 
 const PIECE_GLYPHS: Record<string, string> = {
@@ -28,6 +32,25 @@ const PIECE_GLYPHS: Record<string, string> = {
   k: '\u265A',
 };
 
+const PIECE_NAMES: Record<string, string> = {
+  p: 'pawn',
+  n: 'knight',
+  b: 'bishop',
+  r: 'rook',
+  q: 'queen',
+  k: 'king',
+};
+
+function squareAriaLabel(square: {
+  square: string;
+  piece: { color: 'w' | 'b'; type: string } | null;
+}): string {
+  if (!square.piece) return `${square.square}, empty`;
+  const color = square.piece.color === 'w' ? 'white' : 'black';
+  const piece = PIECE_NAMES[square.piece.type] ?? square.piece.type;
+  return `${square.square}, ${color} ${piece}`;
+}
+
 export function Board({
   fen,
   orientation = 'white',
@@ -35,14 +58,23 @@ export function Board({
   arrows = [],
   ariaLabel = 'Chess board',
   className,
+  interactive = false,
+  selectedSquare = null,
+  legalSquares = [],
+  onSquareClick,
 }: BoardProps) {
   const squares = orientSquares(fenToSquares(fen), orientation);
   const arrowItems = arrows
     .map((arrow) => ({ arrow, geometry: arrowSvgGeometry(arrow, orientation) }))
     .filter((item) => item.geometry !== null);
+  const legal = new Set(legalSquares);
 
   return (
-    <div className={cx(styles.board, className)} role="img" aria-label={ariaLabel}>
+    <div
+      className={cx(styles.board, className)}
+      role={interactive ? 'group' : 'img'}
+      aria-label={ariaLabel}
+    >
       <div className={styles.grid}>
         {squares.map((square, index) => {
           const column = index % 8;
@@ -50,17 +82,16 @@ export function Board({
           const isLast = Boolean(
             lastMove && (square.square === lastMove.from || square.square === lastMove.to),
           );
-
-          return (
-            <div
-              key={square.square}
-              data-square={square.square}
-              className={cx(
-                styles.square,
-                square.dark ? styles.dark : styles.light,
-                isLast && styles.lastMove,
-              )}
-            >
+          const isSelected = selectedSquare === square.square;
+          const isLegal = interactive && legal.has(square.square);
+          const squareClass = cx(
+            styles.square,
+            square.dark ? styles.dark : styles.light,
+            isLast && styles.lastMove,
+            isSelected && styles.selected,
+          );
+          const contents = (
+            <>
               {square.piece && (
                 <span
                   aria-hidden="true"
@@ -82,6 +113,35 @@ export function Board({
                   {square.square[0]}
                 </span>
               )}
+              {isLegal &&
+                (square.piece ? (
+                  <span className={styles.captureDot} data-capture-dot="true" aria-hidden="true" />
+                ) : (
+                  <span className={styles.moveDot} data-move-dot="true" aria-hidden="true" />
+                ))}
+            </>
+          );
+
+          if (interactive) {
+            return (
+              <button
+                key={square.square}
+                type="button"
+                data-square={square.square}
+                data-legal={isLegal ? 'true' : undefined}
+                aria-label={squareAriaLabel(square)}
+                aria-pressed={isSelected}
+                className={cx(squareClass, styles.squareButton)}
+                onClick={() => onSquareClick?.(square.square)}
+              >
+                {contents}
+              </button>
+            );
+          }
+
+          return (
+            <div key={square.square} data-square={square.square} className={squareClass}>
+              {contents}
             </div>
           );
         })}

@@ -5,12 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/database';
 import { saveAnalysis, saveMoveEvals } from '../../db/analysisRepositories';
 import { upsertGames } from '../../db/repositories';
-import {
-  makeAnalysis,
-  makeGame,
-  makeMove,
-  makePuzzle,
-} from '../../test/fixtures/puzzles';
+import { makeAnalysis, makeGame, makeMove, makePuzzle } from '../../test/fixtures/puzzles';
 import { ProgressPage } from './ProgressPage';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -172,18 +167,17 @@ describe('ProgressPage', () => {
     expect(within(summary).getByText('Puzzles solved').nextElementSibling).toHaveTextContent('2');
     expect(within(summary).getByText('Streak').nextElementSibling).toHaveTextContent('3');
 
-    expect(
-      screen.getByRole('img', { name: 'Accuracy trend across 2 games' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Accuracy trend across 2 games' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Accuracy by game' })).toBeInTheDocument();
 
     expect(screen.getByRole('progressbar', { name: 'Opening blunder rate' })).toHaveAttribute(
       'aria-valuenow',
       '100',
     );
-    expect(
-      screen.getByRole('progressbar', { name: 'Middlegame blunder rate' }),
-    ).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.getByRole('progressbar', { name: 'Middlegame blunder rate' })).toHaveAttribute(
+      'aria-valuenow',
+      '50',
+    );
     expect(screen.getByRole('progressbar', { name: 'Endgame blunder rate' })).toHaveAttribute(
       'aria-valuenow',
       '0',
@@ -198,7 +192,7 @@ describe('ProgressPage', () => {
     ).toHaveAttribute('aria-valuenow', '0');
 
     const activity = screen.getByRole('list', { name: 'Recent activity' });
-    expect(within(activity).getByText('Solved puzzle')).toBeInTheDocument();
+    expect(within(activity).getAllByText('Solved puzzle').length).toBeGreaterThan(0);
     expect(
       within(activity).getByText(`Analyzed ${game1.white.username} vs. ${game1.black.username}`),
     ).toBeInTheDocument();

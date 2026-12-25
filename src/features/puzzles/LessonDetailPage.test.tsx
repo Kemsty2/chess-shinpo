@@ -115,12 +115,13 @@ describe('LessonDetailPage', () => {
     expect(document.querySelector('[data-arrow="c2-c4"]')).toHaveAttribute('data-tone', 'mistake');
     expect(within(examples).getByText('5. c4')).toBeInTheDocument();
     expect(within(examples).getByText('Best: d4')).toBeInTheDocument();
-    expect(within(examples).getByText('Blunder')).toBeInTheDocument();
+    expect(within(examples).getAllByText('Blunder').length).toBeGreaterThan(0);
 
-    const gameLink = within(examples).getByRole('link', {
+    const gameLinks = within(examples).getAllByRole('link', {
       name: 'alexmorgan vs. danielk',
     });
-    expect(gameLink).toHaveAttribute('href', `/games/${encodeURIComponent(game.id)}`);
+    expect(gameLinks.length).toBeGreaterThan(0);
+    expect(gameLinks[0]).toHaveAttribute('href', `/games/${encodeURIComponent(game.id)}`);
 
     await user.click(screen.getByRole('button', { name: 'Drill this theme' }));
     expect(screen.getByText('Location: /puzzles?theme=missed_capture')).toBeInTheDocument();

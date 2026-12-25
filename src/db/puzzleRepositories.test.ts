@@ -13,13 +13,7 @@ import {
   syncPuzzlesForGame,
   syncPuzzlesFromAnalyses,
 } from './puzzleRepositories';
-import {
-  makeAnalysis,
-  makeGame,
-  makeMove,
-  makePuzzle,
-  START_FEN,
-} from '../test/fixtures/puzzles';
+import { makeAnalysis, makeGame, makeMove, makePuzzle, START_FEN } from '../test/fixtures/puzzles';
 
 const NOW = 50_000;
 
@@ -136,10 +130,7 @@ describe('puzzle generation repository', () => {
     await upsertGames([doneGame, failedGame], db);
     await saveAnalysis(makeAnalysis({ gameId: doneGame.id }), db);
     await saveAnalysis(makeAnalysis({ gameId: failedGame.id, status: 'failed' }), db);
-    await saveMoveEvals(
-      [blunderMove(doneGame.id), blunderMove(failedGame.id)],
-      db,
-    );
+    await saveMoveEvals([blunderMove(doneGame.id), blunderMove(failedGame.id)], db);
 
     expect(await syncPuzzlesFromAnalyses(db, NOW)).toBe(1);
     expect(await listPuzzles(db)).toHaveLength(1);
@@ -215,9 +206,6 @@ describe('puzzle review repository', () => {
       'd',
     ]);
     expect((await listDuePuzzles(NOW, undefined, db)).map((p) => p.id)).toEqual(['b', 'a', 'c']);
-    expect((await listDuePuzzles(NOW, 'missed_capture', db)).map((p) => p.id)).toEqual([
-      'b',
-      'a',
-    ]);
+    expect((await listDuePuzzles(NOW, 'missed_capture', db)).map((p) => p.id)).toEqual(['b', 'a']);
   });
 });

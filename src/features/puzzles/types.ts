@@ -27,7 +27,9 @@ export const THEME_LABELS: Record<PuzzleTheme, string> = {
 };
 
 export function isPuzzleTheme(value: string | null | undefined): value is PuzzleTheme {
-  return value !== null && value !== undefined && (PUZZLE_THEMES as readonly string[]).includes(value);
+  return (
+    value !== null && value !== undefined && (PUZZLE_THEMES as readonly string[]).includes(value)
+  );
 }
 
 /** Returns every matching mistake theme in canonical order, falling back to positional play. */

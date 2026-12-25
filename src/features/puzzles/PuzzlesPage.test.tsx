@@ -91,9 +91,7 @@ describe('PuzzlesPage', () => {
     await seedAnalyzedGame();
     renderPuzzles();
 
-    expect(
-      await screen.findByRole('heading', { name: 'White to play' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
     expect(screen.getByText('Puzzle 1 of 1')).toBeInTheDocument();
     expect(screen.getByText(/From your game vs\. danielk · Move 5/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Missed capture' })).toBeInTheDocument();
@@ -163,9 +161,7 @@ describe('PuzzlesPage', () => {
     await screen.findByRole('heading', { name: 'White to play' });
     await user.click(screen.getByRole('button', { name: 'Show best move' }));
 
-    expect(
-      await screen.findByRole('heading', { name: 'Best move: 5. d4' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Best move: 5. d4' })).toBeInTheDocument();
     expect(document.querySelector('[data-arrow="d2-d4"]')).toHaveAttribute('data-tone', 'best');
     expect(document.querySelector('[data-tone="mistake"]')).toBeNull();
 

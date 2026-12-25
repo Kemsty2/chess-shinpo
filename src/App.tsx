@@ -3,8 +3,12 @@ import { AppShell } from './app/AppShell';
 import { ThemeProvider } from './app/ThemeProvider';
 import { GameDetailPage } from './features/games/GameDetailPage';
 import { GamesPage } from './features/games/GamesPage';
+import { LessonDetailPage } from './features/puzzles/LessonDetailPage';
+import { LessonsPage } from './features/puzzles/LessonsPage';
+import { PuzzlesPage } from './features/puzzles/PuzzlesPage';
+import { ProgressPage } from './features/progress/ProgressPage';
 import { HomePage } from './pages/HomePage';
-import { NotFoundPage, ProgressPage, PuzzlesPage } from './pages/PlaceholderPages';
+import { NotFoundPage } from './pages/PlaceholderPages';
 
 export function AppRoutes() {
   return (
@@ -14,6 +18,8 @@ export function AppRoutes() {
         <Route path="games" element={<GamesPage />} />
         <Route path="games/:gameId" element={<GameDetailPage />} />
         <Route path="puzzles" element={<PuzzlesPage />} />
+        <Route path="lessons" element={<LessonsPage />} />
+        <Route path="lessons/:theme" element={<LessonDetailPage />} />
         <Route path="progress" element={<ProgressPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

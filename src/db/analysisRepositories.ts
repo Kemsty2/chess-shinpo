@@ -70,6 +70,18 @@ export async function getAnalysis(
   return (await db.analyses.get(gameId)) ?? null;
 }
 
+export async function listAnalyses(db: ChessShinpoDB = defaultDb): Promise<AnalysisEntity[]> {
+  return db.analyses.toArray();
+}
+
+export async function getMoveEvalsForGames(
+  gameIds: string[],
+  db: ChessShinpoDB = defaultDb,
+): Promise<MoveEvalEntity[]> {
+  if (gameIds.length === 0) return [];
+  return db.moveEvals.where('gameId').anyOf(gameIds).toArray();
+}
+
 export async function saveAnalysis(
   analysis: AnalysisEntity,
   db: ChessShinpoDB = defaultDb,

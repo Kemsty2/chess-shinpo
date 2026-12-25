@@ -54,14 +54,14 @@ describe('PuzzleTrainer', () => {
     render(
       <PuzzleTrainer
         puzzle={makePuzzle({ moveNumber: 5 })}
-        index={2}
+        index={1}
         total={3}
         onReview={onReview}
         onNext={onNext}
       />,
     );
 
-    expect(screen.getByText('Puzzle 3 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Puzzle 2 of 3')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
     await user.click(screen.getByRole('button', { name: 'd4, empty' }));
 

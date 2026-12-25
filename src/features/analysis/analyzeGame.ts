@@ -113,11 +113,7 @@ function movesMatchParsed(moves: MoveEvalEntity[], parsed: ParsedGame, depth: nu
   });
 }
 
-async function syncPuzzlesSafely(
-  gameId: string,
-  db: ChessShinpoDB,
-  now: number,
-): Promise<void> {
+async function syncPuzzlesSafely(gameId: string, db: ChessShinpoDB, now: number): Promise<void> {
   try {
     await syncPuzzlesForGame(gameId, db, now);
   } catch {

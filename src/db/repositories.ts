@@ -105,6 +105,10 @@ export async function getGame(
   return (await db.games.get(id)) ?? null;
 }
 
+export async function listAllGames(db: ChessShinpoDB = defaultDb): Promise<GameEntity[]> {
+  return db.games.toArray();
+}
+
 export async function getGameCount(
   username: string,
   db: ChessShinpoDB = defaultDb,

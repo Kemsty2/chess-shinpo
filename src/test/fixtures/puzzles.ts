@@ -45,9 +45,7 @@ export function makePuzzle(overrides: Partial<PuzzleEntity> = {}): PuzzleEntity 
   };
 }
 
-export function makePuzzleEvent(
-  overrides: Partial<PuzzleReviewEvent> = {},
-): PuzzleReviewEvent {
+export function makePuzzleEvent(overrides: Partial<PuzzleReviewEvent> = {}): PuzzleReviewEvent {
   return {
     id: 1,
     puzzleId: 'game-1:9',

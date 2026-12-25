@@ -60,7 +60,13 @@ describe('buildAccuracyTrend', () => {
         outcome: 'win',
       },
       { gameId: 'missing', completedAt: 2000, accuracy: 80, opponent: null, outcome: null },
-      { gameId: whiteGame.id, completedAt: 3000, accuracy: 70, opponent: 'danielk', outcome: 'loss' },
+      {
+        gameId: whiteGame.id,
+        completedAt: 3000,
+        accuracy: 70,
+        opponent: 'danielk',
+        outcome: 'loss',
+      },
     ]);
   });
 });

@@ -61,16 +61,13 @@ export function scheduleReview(
       };
     case 'hard':
       easeFactor = roundEase(easeFactor - 0.15);
-      intervalDays =
-        repetitions === 0 ? 1 : Math.max(1, Math.round(intervalDays * 1.2));
+      intervalDays = repetitions === 0 ? 1 : Math.max(1, Math.round(intervalDays * 1.2));
       repetitions += 1;
       break;
     case 'easy':
       easeFactor = roundEase(easeFactor + 0.15);
       intervalDays =
-        repetitions === 0
-          ? 2
-          : Math.max(1, Math.round(intervalDays * easeFactor * 1.3));
+        repetitions === 0 ? 2 : Math.max(1, Math.round(intervalDays * easeFactor * 1.3));
       repetitions += 1;
       break;
     case 'good':

@@ -6,10 +6,10 @@ A responsive, offline-capable PWA that imports your public chess.com games, anal
 mistakes locally with Stockfish, and builds a personal puzzle bank from the positions you got
 wrong.
 
-**Status:** Phase 3 complete — chess.com sync, local library and game viewer are joined by the
-local Stockfish WASM analysis pipeline and the game review UI (eval chart, mistake cards,
-best-line viewer, board arrows, quick/deep analysis with progress/cancel/resume).
-Mistakes-as-puzzles and lessons are next.
+**Status:** Phase 4 complete — chess.com sync, local library and game viewer are joined by the
+local Stockfish WASM analysis pipeline, the game review UI, and the practice loop: puzzles
+generated from your mistakes, spaced repetition, theme lessons with your own examples, and a
+progress dashboard. Settings, backup export/import and final accessibility/PWA polish are next.
 
 ## What works now
 
@@ -30,6 +30,19 @@ Mistakes-as-puzzles and lessons are next.
   resume later; review accuracy stats, an interactive evaluation chart, mistake cards with tags
   and explanations, classification marks in the move list, best-line tokens that preview
   positions, and green/red board arrows for the best move and the played mistake.
+- Practice loop (IndexedDB schema v3 with `puzzles` and `reviewEvents`):
+  - Puzzle generation turns your inaccuracies, mistakes and blunders into positions from your
+    games, filtered by the user's color and tagged with mistake themes.
+  - Spaced repetition schedules each puzzle with SM-2 style intervals (quick relearn after a
+    miss, 1 → 6 → expanding days on success, mastery at 21 days).
+  - Puzzle trainer with an interactive click-to-move board, legal-move hints, best-move arrow,
+    played-mistake arrow, best-line feedback, theme filters, progress, and a session summary.
+  - Lessons grouped by theme (Missed mate, Allowed mate, Missed capture, Allowed capture,
+    Missed fork, Positional play) with concept notes, tips, your example positions, and a
+    “Drill this theme” action.
+  - Progress dashboard with average accuracy (last 10), blunder rate, puzzle solve stats,
+    activity streak, accuracy trend chart, blunder rate by phase, theme mastery, recent activity,
+    and a Home “Today's review” card.
 
 ## Quick start
 
@@ -47,8 +60,8 @@ npm run e2e        # Playwright smoke tests (uses installed Chrome)
 
 ## Architecture notes
 
-**Local-first:** profile, games and sync state live in your browser's IndexedDB. There are no
-accounts and no user database.
+**Local-first:** profile, games, analyses, puzzles, review history and sync state live in your
+browser's IndexedDB. There are no accounts and no user database.
 
 **Why a tiny proxy exists:** `api.chess.com` blocks browser User-Agents (`403`), so direct browser
 requests fail CORS/preflight. The app calls same-origin `/api/chesscom/*`, which an allowlisted
@@ -66,7 +79,9 @@ handler forwards to chess.com with a server User-Agent:
 is GPLv3; see `public/engine/NOTICE.md` and `public/engine/Copying.txt` for source links and the
 license. Analysis code lives in `src/features/analysis/` (`StockfishEngine` worker wrapper,
 `eval` math/classification, `tags` heuristics, `analyzeGame` pipeline), review UI in
-`src/features/review/`, and storage helpers in `src/db/analysisRepositories.ts`.
+`src/features/review/`, puzzle/lesson code in `src/features/puzzles/`, progress stats and
+dashboard in `src/features/progress/`, and storage helpers in `src/db/analysisRepositories.ts`
+and `src/db/puzzleRepositories.ts`.
 
 ## Design
 

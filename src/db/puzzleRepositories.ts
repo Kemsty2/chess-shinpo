@@ -14,10 +14,7 @@ import type { PuzzleTheme } from '../features/puzzles/types';
 
 function sortPuzzles(puzzles: PuzzleEntity[]): PuzzleEntity[] {
   return [...puzzles].sort(
-    (a, b) =>
-      a.dueAt - b.dueAt ||
-      b.winPercentDrop - a.winPercentDrop ||
-      a.id.localeCompare(b.id),
+    (a, b) => a.dueAt - b.dueAt || b.winPercentDrop - a.winPercentDrop || a.id.localeCompare(b.id),
   );
 }
 

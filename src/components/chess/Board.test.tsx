@@ -179,7 +179,9 @@ describe('Board component', () => {
 
     expect(screen.getByRole('button', { name: 'e7, black pawn' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'e1, white king' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'a8, black rook' })).not.toHaveAttribute('data-legal');
+    expect(screen.getByRole('button', { name: 'a8, black rook' })).not.toHaveAttribute(
+      'data-legal',
+    );
 
     expect(container.querySelectorAll('[data-legal]')).toHaveLength(3);
   });
