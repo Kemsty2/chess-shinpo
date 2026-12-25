@@ -108,6 +108,7 @@ test('syncs chess.com games, filters the library and replays a game', async ({ p
 
   await page.getByRole('button', { name: 'Next move' }).click();
   await expect(page.getByRole('img', { name: 'Chess board at 1. e4' })).toBeVisible();
+  await page.getByRole('button', { name: 'Moves', exact: true }).click();
   await expect(page.getByRole('button', { name: 'e4' })).toHaveAttribute('aria-current', 'step');
 
   await page.getByRole('button', { name: 'Qxf7#' }).click();

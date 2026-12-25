@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Board } from './Board';
-import { fenToSquares, orientSquares } from './board-utils';
+import { arrowSvgGeometry, fenToSquares, orientSquares, squareCenter } from './board-utils';
 import styles from './Board.module.css';
 
 const LAST_MOVE_CLASS = styles.lastMove ?? 'lastMove';
@@ -103,5 +103,73 @@ describe('Board component', () => {
     const { container } = render(<Board fen="8/8/8/8/8/8/8/8" className="extra" />);
     expect(container.querySelectorAll('[data-square]')).toHaveLength(64);
     expect(container.querySelector('.extra')).not.toBeNull();
+  });
+
+  it('renders best and mistake arrows in both orientations', () => {
+    const { container, rerender } = render(
+      <Board
+        fen={START_FEN}
+        arrows={[
+          { from: 'e2', to: 'e4', tone: 'best' },
+          { from: 'g1', to: 'f3', tone: 'mistake' },
+        ]}
+      />,
+    );
+
+    const arrows = container.querySelectorAll('[data-arrow]');
+    expect(arrows).toHaveLength(2);
+    expect(container.querySelector('[data-arrow="e2-e4"]')).toHaveAttribute('data-tone', 'best');
+    expect(container.querySelector('[data-arrow="g1-f3"]')).toHaveAttribute('data-tone', 'mistake');
+    expect(container.querySelector('[data-arrow="e2-e4"] line')).not.toBeNull();
+    expect(container.querySelector('[data-arrow="e2-e4"] polygon')).not.toBeNull();
+
+    rerender(
+      <Board
+        fen={START_FEN}
+        orientation="black"
+        arrows={[{ from: 'e2', to: 'e4', tone: 'best' }]}
+      />,
+    );
+    expect(container.querySelectorAll('[data-arrow]')).toHaveLength(1);
+  });
+
+  it('ignores invalid or zero-length arrows', () => {
+    const { container } = render(
+      <Board
+        fen={START_FEN}
+        arrows={[
+          { from: 'e2', to: 'e2', tone: 'best' },
+          { from: 'z9', to: 'e4', tone: 'best' },
+        ]}
+      />,
+    );
+    expect(container.querySelectorAll('[data-arrow]')).toHaveLength(0);
+    expect(container.querySelector('svg')).toBeNull();
+  });
+});
+
+describe('board arrow geometry', () => {
+  it('maps squares to oriented grid centres', () => {
+    expect(squareCenter('a8', 'white')).toEqual({ x: 0.5, y: 0.5 });
+    expect(squareCenter('h1', 'white')).toEqual({ x: 7.5, y: 7.5 });
+    expect(squareCenter('a8', 'black')).toEqual({ x: 7.5, y: 7.5 });
+    expect(squareCenter('h1', 'black')).toEqual({ x: 0.5, y: 0.5 });
+    expect(squareCenter('e2', 'white')).toEqual({ x: 4.5, y: 6.5 });
+    expect(squareCenter('bad')).toBeNull();
+  });
+
+  it('builds a shortened shaft and arrowhead, and rejects degenerate arrows', () => {
+    const geometry = arrowSvgGeometry({ from: 'e2', to: 'e4' }, 'white');
+    expect(geometry).not.toBeNull();
+    if (!geometry) return;
+    expect(geometry.line.y1).toBeLessThan(6.5);
+    expect(geometry.line.y2).toBeLessThan(geometry.line.y1);
+    expect(geometry.line.y2).toBeGreaterThan(4.5);
+    expect(geometry.line.x1).toBe(4.5);
+    expect(geometry.line.x2).toBe(4.5);
+    expect(geometry.head.split(' ')).toHaveLength(3);
+
+    expect(arrowSvgGeometry({ from: 'e2', to: 'e2' }, 'white')).toBeNull();
+    expect(arrowSvgGeometry({ from: 'e2', to: 'bad' }, 'white')).toBeNull();
   });
 });

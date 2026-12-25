@@ -2,10 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { GameEntity } from '../../db/database';
-import { GAME_DRAW, GAME_LOSS, USERNAME, makeRecord } from '../../test/fixtures/chesscom';
+import type { AnalysisEntity, GameEntity, MoveEvalEntity } from '../../db/database';
+import { USERNAME, GAME_DRAW, GAME_LOSS, makeRecord } from '../../test/fixtures/chesscom';
+import type { AnalyzeGameOptions } from '../analysis/analyzeGame';
+import type { EngineClient } from '../analysis/types';
 import { mapChesscomGame } from '../import/gameMapper';
-import { GameViewer } from './GameViewer';
+import { parsePgn } from './pgn';
+import { GameViewer, type GameViewerProps } from './GameViewer';
 
 function gameFrom(record: Parameters<typeof mapChesscomGame>[0]): GameEntity {
   const mapped = mapChesscomGame(record, USERNAME, 1000);
@@ -13,15 +16,101 @@ function gameFrom(record: Parameters<typeof mapChesscomGame>[0]): GameEntity {
   return mapped;
 }
 
-function renderViewer(game: GameEntity, entry = '/games/test') {
+function renderViewer(
+  game: GameEntity,
+  entry = '/games/test',
+  props: Partial<Omit<GameViewerProps, 'game'>> = {},
+) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
-        <Route path="/games/:gameId" element={<GameViewer game={game} />} />
+        <Route path="/games/:gameId" element={<GameViewer game={game} {...props} />} />
         <Route path="/games" element={<div>Games list marker</div>} />
       </Routes>
     </MemoryRouter>,
   );
+}
+
+function analyzedGame(game: GameEntity, allBest = false) {
+  const parsed = parsePgn(game.pgn);
+  const moveEvals: MoveEvalEntity[] = parsed.moves.map((parsedMove) => {
+    if (!allBest && parsedMove.ply === 9) {
+      return {
+        gameId: game.id,
+        ply: parsedMove.ply,
+        moveNumber: parsedMove.moveNumber,
+        color: parsedMove.color,
+        san: parsedMove.san,
+        uci: parsedMove.uci,
+        from: parsedMove.from,
+        to: parsedMove.to,
+        fenBefore: parsedMove.fenBefore,
+        fenAfter: parsedMove.fenAfter,
+        evalBefore: { type: 'cp', value: 40 },
+        evalAfter: { type: 'cp', value: 400 },
+        bestMove: 'd2d4',
+        bestMoveSan: 'd4',
+        bestLine: ['d2d4', 'd7d5'],
+        playedBest: false,
+        moverWinPercentBefore: 52,
+        moverWinPercentAfter: 10,
+        winPercentDrop: 42,
+        cpLoss: 440,
+        classification: 'blunder',
+        tags: ['missed_capture'],
+        depth: 12,
+      };
+    }
+    return {
+      gameId: game.id,
+      ply: parsedMove.ply,
+      moveNumber: parsedMove.moveNumber,
+      color: parsedMove.color,
+      san: parsedMove.san,
+      uci: parsedMove.uci,
+      from: parsedMove.from,
+      to: parsedMove.to,
+      fenBefore: parsedMove.fenBefore,
+      fenAfter: parsedMove.fenAfter,
+      evalBefore: { type: 'cp', value: 20 },
+      evalAfter: { type: 'cp', value: -20 },
+      bestMove: parsedMove.uci,
+      bestMoveSan: parsedMove.san,
+      bestLine: [parsedMove.uci],
+      playedBest: true,
+      moverWinPercentBefore: 52,
+      moverWinPercentAfter: 52,
+      winPercentDrop: 0,
+      cpLoss: 0,
+      classification: 'best',
+      tags: [],
+      depth: 12,
+    };
+  });
+  const analysis: AnalysisEntity = {
+    gameId: game.id,
+    depth: 12,
+    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+    status: 'done',
+    totalMoves: parsed.moves.length,
+    analyzedMoves: parsed.moves.length,
+    accuracy: 82.4,
+    averageCpLoss: 20,
+    counts: allBest
+      ? { best: parsed.moves.length, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 }
+      : {
+          best: Math.max(0, parsed.moves.length - 1),
+          good: 0,
+          inaccuracy: 0,
+          mistake: 0,
+          blunder: 1,
+        },
+    error: null,
+    createdAt: 1000,
+    updatedAt: 2000,
+    completedAt: 2000,
+  };
+  return { analysis, moveEvals };
 }
 
 describe('GameViewer', () => {
@@ -40,9 +129,12 @@ describe('GameViewer', () => {
       screen.getByRole('img', { name: 'Chess board at Starting position' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Starting position')).toBeInTheDocument();
-    expect(screen.getByText('11 moves · 22 plies')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyze game' })).toBeInTheDocument();
     expect(screen.getByText('0-1')).toBeInTheDocument();
     expect(screen.getByText('C50')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Moves' }));
+    expect(screen.getByText('11 moves · 22 plies')).toBeInTheDocument();
 
     const first = screen.getByRole('button', { name: 'First move' });
     const prev = screen.getByRole('button', { name: 'Previous move' });
@@ -83,7 +175,7 @@ describe('GameViewer', () => {
     expect(screen.getByText('Draw')).toBeInTheDocument();
     expect(screen.getByText('1/2-1/2')).toBeInTheDocument();
     expect(screen.getByText('You played')).toBeInTheDocument();
-    const grid = container.querySelector('[role="img"] > div');
+    const grid = container.querySelector('[role="img"][aria-label^="Chess board"] > div');
     expect(grid?.firstElementChild?.getAttribute('data-square')).toBe('h1');
   });
 
@@ -141,7 +233,7 @@ describe('GameViewer', () => {
     }
   });
 
-  it('scrolls the active move into view when supported', () => {
+  it('scrolls the active move into view when supported', async () => {
     const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
     const scrollIntoView = vi.fn();
     Object.defineProperty(Element.prototype, 'scrollIntoView', {
@@ -150,7 +242,9 @@ describe('GameViewer', () => {
       value: scrollIntoView,
     });
     try {
+      const user = userEvent.setup();
       renderViewer(gameFrom(GAME_LOSS));
+      await user.click(screen.getByRole('button', { name: 'Moves' }));
       fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     } finally {
@@ -162,12 +256,14 @@ describe('GameViewer', () => {
     }
   });
 
-  it('renders a game with no moves', () => {
+  it('renders a game with no moves', async () => {
+    const user = userEvent.setup();
     const game = gameFrom(makeRecord({ uuid: 'empty-game', pgn: '[Result "*"]\n\n*' }));
     renderViewer(game);
+    expect(screen.getByRole('button', { name: 'Play moves' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Moves' }));
     expect(screen.getByText('No moves in this game.')).toBeInTheDocument();
     expect(screen.getByText('0 moves · 0 plies')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Play moves' })).toBeDisabled();
   });
 
   it('shows an error state for an unreadable PGN and goes back to games', async () => {
@@ -185,5 +281,112 @@ describe('GameViewer', () => {
     renderViewer(gameFrom(GAME_LOSS));
     await user.click(screen.getByRole('button', { name: 'Back to games' }));
     expect(screen.getByText('Games list marker')).toBeInTheDocument();
+  });
+
+  it('shows stored analysis, mistake arrows and best-line preview', async () => {
+    const user = userEvent.setup();
+    const game = gameFrom(GAME_LOSS);
+    const { analysis, moveEvals } = analyzedGame(game);
+    const { container } = renderViewer(game, '/games/test', { analysis, moveEvals });
+
+    expect(screen.getByText('Analyzed · depth 12')).toBeInTheDocument();
+    expect(screen.getByText('82.4%')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Evaluation chart across 22 plies' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Key mistakes' })).toBeInTheDocument();
+    expect(screen.getByText('5. Bxf7+??')).toBeInTheDocument();
+    expect(screen.queryByText('11 moves · 22 plies')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Show on board' }));
+    expect(screen.getByRole('img', { name: 'Chess board at 5. Bxf7+' })).toBeInTheDocument();
+    expect(container.querySelector('[data-arrow="d2-d4"]')).toHaveAttribute('data-tone', 'best');
+    expect(container.querySelector('[data-arrow="c4-f7"]')).toHaveAttribute('data-tone', 'mistake');
+    expect(screen.getByRole('group', { name: 'Best line' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'd4' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'd5' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'd5' }));
+    expect(
+      screen.getByRole('img', { name: 'Chess board at Best line · 5... d5' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to game' }));
+    expect(screen.getByRole('img', { name: 'Chess board at 5. Bxf7+' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mistakes · 1' }));
+    expect(screen.getByText('1 move to review')).toBeInTheDocument();
+    expect(screen.getByText('5. Bxf7+??')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Moves' }));
+    expect(screen.getByText('11 moves · 22 plies')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bxf7+' }).textContent).toContain('??');
+    expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('!');
+  });
+
+  it('shows clean-game states in the review and mistakes tabs', async () => {
+    const user = userEvent.setup();
+    const game = gameFrom(GAME_LOSS);
+    const { analysis, moveEvals } = analyzedGame(game, true);
+    renderViewer(game, '/games/test', { analysis, moveEvals });
+
+    expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Review moves' }));
+    expect(screen.getByText('11 moves · 22 plies')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mistakes' }));
+    expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
+    expect(
+      screen.getByText('No inaccuracies, mistakes, or blunders at this depth.'),
+    ).toBeInTheDocument();
+
+    const unanalyzed = gameFrom(GAME_DRAW);
+    renderViewer(unanalyzed, '/games/test');
+    await user.click(screen.getAllByRole('button', { name: 'Mistakes' }).at(-1)!);
+    expect(screen.getByText('No mistakes to show yet')).toBeInTheDocument();
+  });
+
+  it('starts analysis at the chosen depth, streams progress and cancels', async () => {
+    const user = userEvent.setup();
+    const game = gameFrom(GAME_LOSS);
+    let captured: AnalyzeGameOptions | undefined;
+    const dispose = vi.fn();
+    const engine: EngineClient = { evaluate: vi.fn(), dispose };
+    const createEngine = vi.fn(() => engine);
+    const runAnalysis = vi.fn(
+      (options: AnalyzeGameOptions) =>
+        new Promise<never>((_resolve, reject) => {
+          captured = options;
+          options.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        }),
+    ) as unknown as GameViewerProps['runAnalysis'];
+
+    renderViewer(game, '/games/test', { createEngine, runAnalysis });
+
+    await user.click(screen.getByRole('button', { name: 'Deep · depth 18' }));
+    await user.click(screen.getByRole('button', { name: /Analyze game/ }));
+
+    expect(runAnalysis).toHaveBeenCalledTimes(1);
+    expect(captured).toMatchObject({ gameId: game.id, depth: 18, engine });
+    expect(screen.getByText('Analyzing game…')).toBeInTheDocument();
+    expect(screen.getByText('Analyzing 0%')).toBeInTheDocument();
+
+    act(() => {
+      captured?.onProgress?.({
+        gameId: game.id,
+        completedMoves: 1,
+        totalMoves: 22,
+        ply: 1,
+        classification: 'best',
+      });
+    });
+    expect(screen.getByText('Analyzing move 1 of 22 at depth 18.')).toBeInTheDocument();
+    expect(screen.getByText('Analyzing 5%')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel analysis' }));
+    expect(captured?.signal?.aborted).toBe(true);
+    expect(await screen.findByRole('button', { name: /Analyze game/ })).toBeInTheDocument();
+    expect(screen.getByText('Not analyzed')).toBeInTheDocument();
   });
 });

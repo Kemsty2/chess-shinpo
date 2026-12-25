@@ -26,11 +26,14 @@ function renderDetail(id: string) {
 }
 
 async function clearDb() {
-  await db.transaction('rw', db.games, db.profile, db.syncMonths, async () => {
-    await db.games.clear();
-    await db.profile.clear();
-    await db.syncMonths.clear();
-  });
+  await Promise.all([
+    db.games.clear(),
+    db.profile.clear(),
+    db.syncMonths.clear(),
+    db.analyses.clear(),
+    db.moveEvals.clear(),
+    db.evalCache.clear(),
+  ]);
 }
 
 beforeEach(async () => {
@@ -71,5 +74,30 @@ describe('GameDetailPage', () => {
       await screen.findByRole('heading', { name: 'alexmorgan vs. danielk' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back to games' })).toBeInTheDocument();
+  });
+
+  it('loads stored analysis and move evaluations with the game', async () => {
+    const game = gameFrom(GAME_LOSS);
+    await upsertGames([game], db);
+    await db.analyses.put({
+      gameId: game.id,
+      depth: 12,
+      thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+      status: 'done',
+      totalMoves: 22,
+      analyzedMoves: 22,
+      accuracy: 88.5,
+      averageCpLoss: 30,
+      counts: { best: 20, good: 2, inaccuracy: 0, mistake: 0, blunder: 0 },
+      error: null,
+      createdAt: 1000,
+      updatedAt: 2000,
+      completedAt: 2000,
+    });
+    renderDetail(game.id);
+
+    expect(await screen.findByText('Analyzed · depth 12')).toBeInTheDocument();
+    expect(screen.getByText('88.5%')).toBeInTheDocument();
+    expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
   });
 });

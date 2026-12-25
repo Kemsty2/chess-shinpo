@@ -1,0 +1,303 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { AnalysisEntity, MoveEvalEntity } from '../../db/database';
+import { parsePgn } from '../games/pgn';
+import { ReviewPanel, type ReviewPanelProps } from './ReviewPanel';
+import type { AnalysisRunState } from './useGameAnalysis';
+
+const PARSED = parsePgn('[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 *');
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+function analysis(overrides: Partial<AnalysisEntity> = {}): AnalysisEntity {
+  return {
+    gameId: 'game-1',
+    depth: 12,
+    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+    status: 'done',
+    totalMoves: 4,
+    analyzedMoves: 4,
+    accuracy: 88.5,
+    averageCpLoss: 34,
+    counts: { best: 1, good: 1, inaccuracy: 1, mistake: 0, blunder: 1 },
+    error: null,
+    createdAt: 1000,
+    updatedAt: 2000,
+    completedAt: 2000,
+    ...overrides,
+  };
+}
+
+function move(overrides: Partial<MoveEvalEntity> = {}): MoveEvalEntity {
+  return {
+    gameId: 'game-1',
+    ply: 1,
+    moveNumber: 1,
+    color: 'w',
+    san: 'e4',
+    uci: 'e2e4',
+    from: 'e2',
+    to: 'e4',
+    fenBefore: START_FEN,
+    fenAfter: START_FEN,
+    evalBefore: { type: 'cp', value: 20 },
+    evalAfter: { type: 'cp', value: -20 },
+    bestMove: 'e2e4',
+    bestMoveSan: 'e4',
+    playedBest: true,
+    moverWinPercentBefore: 52,
+    moverWinPercentAfter: 52,
+    winPercentDrop: 0,
+    cpLoss: 0,
+    classification: 'best',
+    tags: [],
+    depth: 12,
+    ...overrides,
+  };
+}
+
+function runState(overrides: Partial<AnalysisRunState> = {}): AnalysisRunState {
+  return {
+    running: false,
+    cancelling: false,
+    depth: null,
+    progress: null,
+    error: null,
+    ...overrides,
+  };
+}
+
+function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
+  const props: ReviewPanelProps = {
+    parsed: PARSED,
+    analysis: null,
+    moveEvals: [],
+    runState: runState(),
+    currentPly: 0,
+    onSelectPly: vi.fn(),
+    onAnalyze: vi.fn(),
+    onCancel: vi.fn(),
+    onOpenMistakes: vi.fn(),
+    onOpenMoves: vi.fn(),
+    ...overrides,
+  };
+  return { ...render(<ReviewPanel {...props} />), props };
+}
+
+describe('ReviewPanel', () => {
+  it('offers a depth selector and starts analysis', async () => {
+    const user = userEvent.setup();
+    const { props } = renderPanel();
+
+    expect(screen.getByRole('heading', { name: 'Analyze this game' })).toBeInTheDocument();
+    const quick = screen.getByRole('button', { name: 'Quick · depth 12' });
+    const deep = screen.getByRole('button', { name: 'Deep · depth 18' });
+    expect(quick).toHaveAttribute('aria-pressed', 'true');
+    expect(deep).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Balanced — most games finish in seconds.')).toBeInTheDocument();
+
+    await user.click(deep);
+    expect(deep).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Slower and sharper — best for key games.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Analyze game/ }));
+    expect(props.onAnalyze).toHaveBeenCalledWith(18);
+  });
+
+  it('shows progress, partial results and cancels a running analysis', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    const { props } = renderPanel({
+      moveEvals: [
+        move({ ply: 1, classification: 'best' }),
+        move({ ply: 2, moveNumber: 1, color: 'b', san: 'e5', classification: 'blunder' }),
+      ],
+      runState: runState({
+        running: true,
+        depth: 12,
+        progress: {
+          gameId: 'game-1',
+          completedMoves: 1,
+          totalMoves: 4,
+          ply: 1,
+          classification: 'best',
+        },
+      }),
+      onCancel,
+    });
+
+    expect(screen.getByText('Analyzing game…')).toBeInTheDocument();
+    expect(screen.getByText('1 / 4')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Analysis progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '25',
+    );
+    expect(screen.getByText('Analyzing move 1 of 4 at depth 12.')).toBeInTheDocument();
+    expect(screen.getByText('Mistakes so far')).toBeInTheDocument();
+    expect(screen.getByText('1... e5??')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel analysis' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(props.onAnalyze).not.toHaveBeenCalled();
+  });
+
+  it('shows preparing and cancelling copy before the first move', () => {
+    const { rerender } = render(
+      <ReviewPanel
+        parsed={PARSED}
+        analysis={null}
+        moveEvals={[]}
+        runState={runState({ running: true, depth: 18 })}
+        currentPly={0}
+        onSelectPly={vi.fn()}
+        onAnalyze={vi.fn()}
+        onCancel={vi.fn()}
+        onOpenMistakes={vi.fn()}
+        onOpenMoves={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Preparing analysis at depth 18…')).toBeInTheDocument();
+    expect(screen.getByText('0 / 4')).toBeInTheDocument();
+
+    rerender(
+      <ReviewPanel
+        parsed={PARSED}
+        analysis={null}
+        moveEvals={[]}
+        runState={runState({ running: true, cancelling: true, depth: 18 })}
+        currentPly={0}
+        onSelectPly={vi.fn()}
+        onAnalyze={vi.fn()}
+        onCancel={vi.fn()}
+        onOpenMistakes={vi.fn()}
+        onOpenMoves={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Cancelling analysis…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel analysis' })).toBeDisabled();
+  });
+
+  it('shows a failed state and retries at the previous depth', async () => {
+    const user = userEvent.setup();
+    const { props } = renderPanel({
+      analysis: analysis({ status: 'failed', error: 'engine stopped', depth: 10 }),
+      runState: runState({ error: 'engine stopped', depth: 10 }),
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Analysis failed');
+    expect(screen.getByText('engine stopped')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(props.onAnalyze).toHaveBeenCalledWith(10);
+  });
+
+  it('shows the failed state from stored analysis error and falls back to retry depth', () => {
+    renderPanel({
+      analysis: analysis({ status: 'failed', error: null }),
+      runState: runState(),
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The engine could not finish this game. Check your connection and try again.',
+    );
+  });
+
+  it('shows paused progress and resumes at the stored depth', async () => {
+    const user = userEvent.setup();
+    const { props } = renderPanel({
+      analysis: analysis({
+        status: 'cancelled',
+        analyzedMoves: 2,
+        totalMoves: 4,
+        completedAt: null,
+      }),
+    });
+
+    expect(screen.getByRole('heading', { name: 'Analysis paused' })).toBeInTheDocument();
+    expect(screen.getByText(/Analyzed 2 of 4 moves at depth 12/)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Analysis progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '50',
+    );
+    await user.click(screen.getByRole('button', { name: 'Resume analysis' }));
+    expect(props.onAnalyze).toHaveBeenCalledWith(12);
+  });
+
+  it('shows stats, chart and the top mistakes sorted by win chance lost', async () => {
+    const user = userEvent.setup();
+    const moves = [
+      move({ ply: 1, classification: 'best' }),
+      move({
+        ply: 2,
+        moveNumber: 1,
+        color: 'b',
+        classification: 'inaccuracy',
+        winPercentDrop: 12,
+        bestMoveSan: 'e5',
+      }),
+      move({
+        ply: 3,
+        moveNumber: 2,
+        color: 'w',
+        san: 'Nf3',
+        classification: 'mistake',
+        winPercentDrop: 24,
+        bestMoveSan: 'd4',
+      }),
+      move({
+        ply: 4,
+        moveNumber: 2,
+        color: 'b',
+        san: 'Nc6',
+        classification: 'blunder',
+        winPercentDrop: 45,
+        bestMoveSan: 'd5',
+      }),
+      move({
+        ply: 5,
+        moveNumber: 3,
+        color: 'w',
+        san: 'Bb5',
+        classification: 'inaccuracy',
+        winPercentDrop: 11,
+        bestMoveSan: 'a3',
+      }),
+    ];
+    const parsedFive = parsePgn('[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 *');
+    const { props } = renderPanel({
+      parsed: parsedFive,
+      analysis: analysis({ totalMoves: 5, analyzedMoves: 5 }),
+      moveEvals: moves,
+      currentPly: 2,
+    });
+
+    expect(screen.getByText('88.5%')).toBeInTheDocument();
+    expect(screen.getByText('Mistakes')).toBeInTheDocument();
+    expect(screen.getByText('Blunders')).toBeInTheDocument();
+    expect(screen.getByText(/Depth 12 · 1 best · 1 good · 1 inaccuracies/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Evaluation chart across 5 plies' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Key mistakes' })).toBeInTheDocument();
+    expect(screen.getByText('2. Nf3?!')).toBeInTheDocument();
+    expect(screen.getByText('2... Nc6??')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All 4' })).toBeInTheDocument();
+    expect(screen.queryByText('3. Bb5?')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'All 4' }));
+    expect(props.onOpenMistakes).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a clean-game success state and opens the move list', async () => {
+    const user = userEvent.setup();
+    const { props } = renderPanel({
+      analysis: analysis({
+        accuracy: 96.2,
+        counts: { best: 3, good: 1, inaccuracy: 0, mistake: 0, blunder: 0 },
+      }),
+      moveEvals: [move({ ply: 1, classification: 'best' })],
+    });
+
+    expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Review moves' }));
+    expect(props.onOpenMoves).toHaveBeenCalledTimes(1);
+  });
+});

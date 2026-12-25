@@ -116,6 +116,7 @@ describe('analyzeGame', () => {
       evalAfter: { type: 'cp', value: -20 },
       bestMove: 'e2e4',
       bestMoveSan: 'e4',
+      bestLine: ['e2e4'],
       playedBest: true,
       cpLoss: 0,
       classification: 'best',
@@ -157,6 +158,19 @@ describe('analyzeGame', () => {
     expect(await getMoveEvals(game.id, db)).toEqual(result.moves);
     expect((await getGame(game.id, db))?.analysisStatus).toBe('done');
     expect(await db.evalCache.count()).toBe(3);
+  });
+
+  it('stores a best-move-only line when the engine returns no principal variation', async () => {
+    const pgn = '[Event "Test"]\n\n1. e4 *';
+    const game = gameFor(pgn, 'no-pv');
+    await upsertGames([game], db);
+    const engine = makeEngineForPgn(pgn, [
+      { score: { type: 'cp', value: 20 }, bestMove: 'e2e4', pv: [], depth: 0 },
+      { score: { type: 'cp', value: -20 }, bestMove: null, pv: [], depth: 0 },
+    ]);
+
+    const result = await analyzeGame({ gameId: game.id, engine, db, depth: 8, now: () => 1000 });
+    expect(result.moves[0]?.bestLine).toEqual(['e2e4']);
   });
 
   it('handles a checkmate final position without asking the engine to analyze it', async () => {
