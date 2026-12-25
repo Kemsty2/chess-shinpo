@@ -5,6 +5,7 @@ import type {
   MistakeTag,
   MoveClassification,
 } from '../features/analysis/types';
+import type { PuzzleTheme } from '../features/puzzles/types';
 
 export type UserColor = 'white' | 'black';
 export type GameOutcome = 'win' | 'loss' | 'draw';
@@ -117,6 +118,50 @@ export interface EvalCacheEntity {
   createdAt: number;
 }
 
+export type PuzzleReviewResult = 'solved' | 'failed';
+
+export interface PuzzleEntity {
+  /** Stable identifier: `${gameId}:${ply}`. */
+  id: string;
+  gameId: string;
+  ply: number;
+  moveNumber: number;
+  /** Side to move in the puzzle position (the player solving it). */
+  sideToMove: 'w' | 'b';
+  fen: string;
+  bestMove: string;
+  bestMoveSan: string;
+  bestLine: string[];
+  playedMove: string;
+  playedMoveSan: string;
+  classification: MoveClassification;
+  tags: MistakeTag[];
+  themes: PuzzleTheme[];
+  theme: PuzzleTheme;
+  winPercentDrop: number;
+  cpLoss: number;
+  repetitions: number;
+  intervalDays: number;
+  easeFactor: number;
+  lapses: number;
+  dueAt: number;
+  lastReviewedAt: number | null;
+  lastResult: PuzzleReviewResult | null;
+  timesSolved: number;
+  timesFailed: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface PuzzleReviewEvent {
+  id?: number;
+  puzzleId: string;
+  gameId: string;
+  theme: PuzzleTheme;
+  result: PuzzleReviewResult;
+  reviewedAt: number;
+}
+
 export class ChessShinpoDB extends Dexie {
   games!: EntityTable<GameEntity, 'id'>;
   profile!: EntityTable<ProfileEntity, 'id'>;
@@ -124,6 +169,8 @@ export class ChessShinpoDB extends Dexie {
   analyses!: EntityTable<AnalysisEntity, 'gameId'>;
   moveEvals!: Table<MoveEvalEntity, [string, number]>;
   evalCache!: EntityTable<EvalCacheEntity, 'key'>;
+  puzzles!: EntityTable<PuzzleEntity, 'id'>;
+  reviewEvents!: EntityTable<PuzzleReviewEvent, 'id'>;
 
   constructor(name = 'chess-shinpo') {
     super(name);
@@ -139,6 +186,16 @@ export class ChessShinpoDB extends Dexie {
       analyses: 'gameId, status, updatedAt',
       moveEvals: '[gameId+ply], gameId, classification',
       evalCache: 'key, fen, createdAt',
+    });
+    this.version(3).stores({
+      games: 'id, username, endTime, timeClass, userOutcome, [username+endTime]',
+      profile: 'id',
+      syncMonths: 'url, username',
+      analyses: 'gameId, status, updatedAt',
+      moveEvals: '[gameId+ply], gameId, classification',
+      evalCache: 'key, fen, createdAt',
+      puzzles: 'id, gameId, theme, dueAt, [theme+dueAt]',
+      reviewEvents: '++id, puzzleId, gameId, theme, reviewedAt',
     });
   }
 }

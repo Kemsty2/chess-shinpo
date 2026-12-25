@@ -15,6 +15,7 @@ import {
   setGameAnalysisStatus,
 } from '../../db/analysisRepositories';
 import { getGame } from '../../db/repositories';
+import { syncPuzzlesForGame } from '../../db/puzzleRepositories';
 import { isAbortError, throwIfAborted } from '../../lib/abort';
 import { parsePgn, type ParsedGame, type ParsedMove } from '../games/pgn';
 import { computeMoveMetrics } from './eval';
@@ -112,6 +113,18 @@ function movesMatchParsed(moves: MoveEvalEntity[], parsed: ParsedGame, depth: nu
   });
 }
 
+async function syncPuzzlesSafely(
+  gameId: string,
+  db: ChessShinpoDB,
+  now: number,
+): Promise<void> {
+  try {
+    await syncPuzzlesForGame(gameId, db, now);
+  } catch {
+    // Puzzles are derived data; the review pages can rebuild them later.
+  }
+}
+
 function notifyProgress(
   callback: ((progress: AnalysisProgress) => void) | undefined,
   progress: AnalysisProgress,
@@ -195,6 +208,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     const storedMoves = await getMoveEvals(gameId, db);
     if (movesMatchParsed(storedMoves, parsed, depth)) {
       await setGameAnalysisStatus(gameId, 'done', db);
+      await syncPuzzlesSafely(gameId, db, timestamp);
       return { analysis: existing, moves: storedMoves };
     }
   }
@@ -381,6 +395,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     };
     await saveAnalysis(analysis, db);
     await setGameAnalysisStatus(gameId, 'done', db);
+    await syncPuzzlesSafely(gameId, db, completedAt);
     return { analysis, moves };
   } catch (error) {
     const savedMoves = await getMoveEvals(gameId, db);

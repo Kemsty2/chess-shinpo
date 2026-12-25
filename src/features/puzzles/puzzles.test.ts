@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeGame, makeMove, makePuzzle, makePuzzleEvent, START_FEN } from '../../test/fixtures/puzzles';
+import { makeGame, makeMove, makePuzzle, START_FEN } from '../../test/fixtures/puzzles';
 import { THEME_LESSONS } from './lessonContent';
 import {
   DAY_MS,

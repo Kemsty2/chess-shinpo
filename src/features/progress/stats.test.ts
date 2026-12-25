@@ -94,10 +94,11 @@ describe('blunder rate by phase', () => {
 
 describe('computeProgressStats', () => {
   it('aggregates accuracy, blunder rate, puzzle results and streak', () => {
-    const whiteGame = makeGame(undefined, 1000);
+    const whiteGame = makeGame({ uuid: 'g1', url: 'https://www.chess.com/game/live/g1' }, 1000);
     const blackGame = makeGame(
       {
-        uuid: 'game-black',
+        uuid: 'g2',
+        url: 'https://www.chess.com/game/live/g2',
         white: { username: 'rival', rating: 1200, result: 'resigned' },
         black: { username: 'alexmorgan', rating: 1200, result: 'win' },
       },
@@ -130,8 +131,8 @@ describe('computeProgressStats', () => {
       moves,
       now: NOW,
     });
-    expect(stats.averageAccuracy).toBe(85);
-    expect(stats.blunderRate).toBe(50);
+    expect(stats.averageAccuracy).toBeCloseTo((20 + 80 + 90) / 3, 5);
+    expect(stats.blunderRate).toBeCloseTo(100 / 3, 5);
     expect(stats.puzzlesSolved).toBe(2);
     expect(stats.puzzleAttempts).toBe(3);
     expect(stats.solveRate).toBeCloseTo((2 / 3) * 100, 5);
