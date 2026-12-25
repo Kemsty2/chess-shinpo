@@ -1,0 +1,117 @@
+import type {
+  AnalysisEntity,
+  GameEntity,
+  MoveEvalEntity,
+  PuzzleEntity,
+  PuzzleReviewEvent,
+} from '../../db/database';
+import type { ChesscomGameRecord } from '../../features/import/gameMapper';
+import { USERNAME, makeRecord } from './chesscom';
+import { mapChesscomGame } from '../../features/import/gameMapper';
+
+export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+export function makePuzzle(overrides: Partial<PuzzleEntity> = {}): PuzzleEntity {
+  return {
+    id: 'game-1:9',
+    gameId: 'game-1',
+    ply: 9,
+    moveNumber: 5,
+    sideToMove: 'w',
+    fen: START_FEN,
+    bestMove: 'd2d4',
+    bestMoveSan: 'd4',
+    bestLine: ['d2d4', 'd7d5'],
+    playedMove: 'c2c4',
+    playedMoveSan: 'c4',
+    classification: 'blunder',
+    tags: ['missed_capture'],
+    themes: ['missed_capture'],
+    theme: 'missed_capture',
+    winPercentDrop: 42,
+    cpLoss: 440,
+    repetitions: 0,
+    intervalDays: 0,
+    easeFactor: 2.5,
+    lapses: 0,
+    dueAt: 1000,
+    lastReviewedAt: null,
+    lastResult: null,
+    timesSolved: 0,
+    timesFailed: 0,
+    createdAt: 1000,
+    updatedAt: 1000,
+    ...overrides,
+  };
+}
+
+export function makePuzzleEvent(
+  overrides: Partial<PuzzleReviewEvent> = {},
+): PuzzleReviewEvent {
+  return {
+    id: 1,
+    puzzleId: 'game-1:9',
+    gameId: 'game-1',
+    theme: 'missed_capture',
+    result: 'solved',
+    reviewedAt: 2000,
+    ...overrides,
+  };
+}
+
+export function makeGame(
+  overrides: Partial<ChesscomGameRecord> = {},
+  importedAt = 1000,
+): GameEntity {
+  const mapped = mapChesscomGame(makeRecord(overrides), USERNAME, importedAt);
+  if (!mapped) throw new Error('fixture did not map');
+  return mapped;
+}
+
+export function makeMove(overrides: Partial<MoveEvalEntity> = {}): MoveEvalEntity {
+  return {
+    gameId: 'game-1',
+    ply: 1,
+    moveNumber: 1,
+    color: 'w',
+    san: 'e4',
+    uci: 'e2e4',
+    from: 'e2',
+    to: 'e4',
+    fenBefore: START_FEN,
+    fenAfter: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+    evalBefore: { type: 'cp', value: 20 },
+    evalAfter: { type: 'cp', value: -20 },
+    bestMove: 'e2e4',
+    bestMoveSan: 'e4',
+    bestLine: ['e2e4'],
+    playedBest: true,
+    moverWinPercentBefore: 52.6,
+    moverWinPercentAfter: 52.6,
+    winPercentDrop: 0,
+    cpLoss: 0,
+    classification: 'best',
+    tags: [],
+    depth: 12,
+    ...overrides,
+  };
+}
+
+export function makeAnalysis(overrides: Partial<AnalysisEntity> = {}): AnalysisEntity {
+  return {
+    gameId: 'game-1',
+    depth: 12,
+    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+    status: 'done',
+    totalMoves: 22,
+    analyzedMoves: 22,
+    accuracy: 88.5,
+    averageCpLoss: 42,
+    counts: { best: 10, good: 7, inaccuracy: 2, mistake: 2, blunder: 1 },
+    error: null,
+    createdAt: 1000,
+    updatedAt: 2000,
+    completedAt: 2000,
+    ...overrides,
+  };
+}

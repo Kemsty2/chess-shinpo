@@ -573,6 +573,47 @@ describe('analyzeGame', () => {
     expect((await getGame(game.id, db))?.analysisStatus).toBe('done');
   });
 
+  it('generates review puzzles from the user mistakes after completing analysis', async () => {
+    const pgn = '[Event "Test"]\n\n1. e4 e5 2. Qh5 Nc6 *';
+    const game = gameFor(pgn, 'puzzle-source');
+    await upsertGames([game], db);
+    const engine = makeEngineForPgn(pgn, [
+      { score: { type: 'cp', value: 20 }, bestMove: 'e2e4', pv: ['e2e4'], depth: 0 },
+      { score: { type: 'cp', value: 20 }, bestMove: 'e7e5', pv: ['e7e5'], depth: 0 },
+      { score: { type: 'cp', value: 20 }, bestMove: 'g1f3', pv: ['g1f3', 'b8c6'], depth: 0 },
+      { score: { type: 'cp', value: 600 }, bestMove: 'b8c6', pv: ['b8c6'], depth: 0 },
+      { score: { type: 'cp', value: -600 }, bestMove: null, pv: [], depth: 0 },
+    ]);
+
+    const result = await analyzeGame({
+      gameId: game.id,
+      engine,
+      db,
+      depth: 8,
+      now: () => 4000,
+    });
+    expect(result.moves[2]?.classification).toBe('blunder');
+
+    const puzzles = await db.puzzles.where('gameId').equals(game.id).toArray();
+    expect(puzzles).toHaveLength(1);
+    expect(puzzles[0]).toMatchObject({
+      id: `${game.id}:3`,
+      ply: 3,
+      sideToMove: 'w',
+      playedMove: 'd1h5',
+      playedMoveSan: 'Qh5',
+      bestMove: 'g1f3',
+      bestMoveSan: 'Nf3',
+      bestLine: ['g1f3', 'b8c6'],
+      theme: 'positional',
+      dueAt: 4000,
+    });
+
+    await db.puzzles.clear();
+    await analyzeGame({ gameId: game.id, engine, db, depth: 8, now: () => 5000 });
+    expect(await db.puzzles.where('gameId').equals(game.id).count()).toBe(1);
+  });
+
   it('rejects missing games and invalid depths', async () => {
     const engine = new FakeEngine();
     await expect(analyzeGame({ gameId: 'missing-game', engine, db })).rejects.toThrow(
