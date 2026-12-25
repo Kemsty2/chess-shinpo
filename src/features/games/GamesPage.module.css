@@ -4,6 +4,7 @@
   gap: var(--space-6);
   width: 100%;
   max-width: 1080px;
+  margin-inline: auto;
 }
 
 .library {

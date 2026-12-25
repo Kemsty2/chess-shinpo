@@ -24,9 +24,8 @@ describe('App shell', () => {
       screen.getByRole('heading', { name: 'Turn your last game into your next lesson.' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Local-only')).toBeInTheDocument();
-    expect(screen.getByText('Design system & preview')).toBeInTheDocument();
-    expect(screen.getByText('Polish & release')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Import & replay' })).toBeInTheDocument();
+    expect(screen.queryByText('Build progress')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Import & replay' })).not.toBeInTheDocument();
 
     const primaryNav = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(primaryNav).getByRole('link', { name: 'Home' })).toBeInTheDocument();

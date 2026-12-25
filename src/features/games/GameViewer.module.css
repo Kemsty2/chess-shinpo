@@ -4,6 +4,7 @@
   gap: var(--space-5);
   width: 100%;
   max-width: 1080px;
+  margin-inline: auto;
   border-radius: var(--radius-lg);
 }
 

@@ -42,10 +42,15 @@ afterEach(async () => {
 });
 
 describe('HomePage', () => {
-  it('shows the build progress and onboarding copy without puzzles', async () => {
+  it('shows the onboarding copy without build-status clutter or puzzles', async () => {
     renderHome();
     expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
-    expect(screen.getByText('of 7 phases')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Turn your last game into your next lesson.' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Build progress')).not.toBeInTheDocument();
+    expect(screen.queryByText('of 7 phases')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Import & replay' })).not.toBeInTheDocument();
     expect(screen.queryByText("Today's review")).not.toBeInTheDocument();
   });
 
