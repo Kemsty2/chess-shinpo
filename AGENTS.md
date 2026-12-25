@@ -3,10 +3,11 @@
 Chess Shinpo is a phone-first PWA that imports your public chess.com games, analyzes your
 mistakes locally with Stockfish, and turns them into lessons and puzzles.
 
-**Current milestone: Phase 4 complete — chess.com sync, IndexedDB library, PGN game viewer,
-local Stockfish WASM analysis pipeline, game review UI, and the practice loop (puzzle
-generation, spaced repetition trainer, theme lessons with examples, progress dashboard, Home
-due-review card). Next: Phase 5 — settings, backup export/import, and accessibility/PWA polish.**
+**Current milestone: Phase 5 complete — settings (chess.com account, analysis depth and
+classification thresholds, System/Light/Dark theme, persistent storage), validated JSON backup
+export/import with confirmation, clear local data, and accessibility/PWA polish (route titles and
+announcer, focus-trapped dialogs, PWA manifest shortcuts/metadata). All roadmap phases done;
+next work is maintenance and v1 release polish.**
 
 ## Commands
 
@@ -60,14 +61,14 @@ src/
     chess/             Board + board-utils (FEN → squares, orientation, SVG arrow geometry)
     ui/                Button, IconButton, SeverityBadge, Card, Chip, Pill,
                        ProgressBar, Feedback (Skeleton/EmptyState/ErrorState), PageHeader, icons
-  db/                  Dexie database schema (v3) + repositories
+  db/                  Dexie database schema (v4) + repositories
                        (profile, games, syncMonths, analyses, moveEvals, evalCache,
-                       puzzles, reviewEvents)
+                       puzzles, reviewEvents, settings)
   features/
     import/            chess.com client, game mapper, sync service, SyncPanel
-    games/             GamesPage (library + filters), GameDetailPage (live game/analysis
-                       query), GameViewer, MoveList (classification marks), pgn parser,
-                       formatting helpers
+    games/             GamesPage (library + filters), GameDetailPage (live game/analysis/
+                       settings query), GameViewer, MoveList (classification marks), pgn
+                       parser, formatting helpers
     analysis/          Stockfish WASM worker wrapper, UCI/FEN helpers, eval math,
                        classification, mistake tags, resumable analyzeGame pipeline
     review/            review helpers (eval formatting/series, best lines, mistake copy),
@@ -78,13 +79,17 @@ src/
                        PracticeTabs, PuzzlesPage/PuzzleTrainer, LessonsPage/LessonDetailPage
     progress/          stats helpers (accuracy trend, blunder rate by phase, streak,
                        recent activity), ProgressPage, TrendChart
-  lib/                 shared helpers (abort errors)
+    settings/          settings model/validation, useSettings, SettingsPage,
+                       BackupSection (JSON export/import), StorageSection (persistent
+                       storage), ClearDataSection, backup.ts, storage.ts
+  lib/                 shared helpers (abort errors, downloadTextFile)
   pages/               HomePage + 404
   styles/              fonts.css, tokens.css, global.css
   test/                Vitest setup + fixtures
+  app/routes.ts        route document titles + screen-reader route announcements
   App.tsx              AppRoutes + BrowserRouter App
   main.tsx             Entry: fonts, tokens, global CSS, render
-tests/e2e/             Playwright shell, games, review, practice and real-engine smoke tests
+tests/e2e/             Playwright shell, games, review, practice, settings and real-engine smoke tests
 ```
 
 ## Data flow & API rules
@@ -140,6 +145,22 @@ tests/e2e/             Playwright shell, games, review, practice and real-engine
   moves, puzzle solve rate, consecutive active days, blunder rate by phase (opening ≤10,
   middlegame 11–30, endgame ≥31), and recent activity. Home shows a due-review/weakest-theme
   card when puzzles exist.
+- **Settings & backup:** `settings` IndexedDB table (`id: 'local'`) stores analysis depth and
+  classification thresholds; `getSettings` falls back to defaults if missing/corrupt.
+  `GameDetailPage` loads settings with the game analysis and passes them into `GameViewer`
+  (`useGameAnalysis` applies thresholds, `ReviewPanel` defaults to the saved depth). Theme
+  preference (`light | dark | system`) lives in localStorage under `chess-shinpo:theme`;
+  `ThemeProvider` resolves `system` via `prefers-color-scheme` and listens for changes.
+  Backup format (`features/settings/backup.ts`): JSON `{ app: 'chess-shinpo', schemaVersion: 1,
+exportedAt, data }` with `profile, games, syncMonths, analyses, moveEvals, puzzles,
+reviewEvents, settings`; `evalCache` is excluded and cleared on import. `parseBackup` /
+  `importBackupFile` strictly validate every row and strip unknown fields; `applyBackup`
+  replaces local data in one transaction after confirmation; `clearAllData` clears every table.
+  Export/import goes through `downloadTextFile` (Blob + anchor) and a hidden file input.
+- **Dialogs & accessibility:** use `components/ui/Dialog` for confirmation modals (portal,
+  `role="dialog"`, `aria-modal`, Escape/close/scrim, focus trap, focus restoration). `AppShell`
+  sets `document.title` and announces route changes via `app/routes.ts`. Header has a Settings
+  icon link; keep 44px touch targets on compact controls.
 - **Add tests** for new behavior; keep coverage ≥ 80% (lines, branches, functions, statements).
 
 ## Design system rules
@@ -179,4 +200,4 @@ tests/e2e/             Playwright shell, games, review, practice and real-engine
 - [x] Phase 2: Stockfish WASM Web Worker analysis pipeline (eval math, classification, tags).
 - [x] Phase 3: Game review UI (eval chart, mistake cards, board arrows, line viewer).
 - [x] Phase 4: puzzle generation, lessons/themes, spaced repetition, review dashboard.
-- [ ] Phase 5: settings, backup export/import, accessibility/PWA polish.
+- [x] Phase 5: settings, backup export/import, accessibility/PWA polish.

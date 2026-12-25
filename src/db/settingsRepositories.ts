@@ -1,9 +1,5 @@
 import { db as defaultDb, type ChessShinpoDB, type SettingsEntity } from './database';
-import {
-  DEFAULT_SETTINGS,
-  validateSettings,
-  type AppSettings,
-} from '../features/settings/model';
+import { DEFAULT_SETTINGS, validateSettings, type AppSettings } from '../features/settings/model';
 
 function copySettings(settings: AppSettings): AppSettings {
   return {

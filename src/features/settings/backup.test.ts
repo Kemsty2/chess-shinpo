@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChessShinpoDB } from '../../db/database';
-import { makeAnalysis, makeGame, makeMove, makePuzzle, makePuzzleEvent } from '../../test/fixtures/puzzles';
+import {
+  makeAnalysis,
+  makeGame,
+  makeMove,
+  makePuzzle,
+  makePuzzleEvent,
+} from '../../test/fixtures/puzzles';
 import {
   BACKUP_APP,
   BACKUP_SCHEMA_VERSION,
@@ -47,7 +53,9 @@ async function seed(db: ChessShinpoDB) {
     createdAt: 1,
   });
   await db.puzzles.put(makePuzzle({ id: `${game.id}:9`, gameId: game.id }));
-  await db.reviewEvents.add(makePuzzleEvent({ id: undefined, puzzleId: `${game.id}:9`, gameId: game.id }));
+  await db.reviewEvents.add(
+    makePuzzleEvent({ id: undefined, puzzleId: `${game.id}:9`, gameId: game.id }),
+  );
   await db.settings.put({
     id: 'local',
     analysisDepth: 12,
@@ -153,21 +161,21 @@ describe('parseBackup validation', () => {
   });
 
   it('rejects unsupported backup versions and invalid export dates', () => {
-    expect(() =>
-      parseBackup(JSON.stringify({ ...validBackup(), schemaVersion: 2 })),
-    ).toThrow('This backup was created by a newer version of Chess Shinpo.');
-    expect(() =>
-      parseBackup(JSON.stringify({ ...validBackup(), schemaVersion: 0 })),
-    ).toThrow('Unsupported backup version.');
-    expect(() =>
-      parseBackup(JSON.stringify({ ...validBackup(), schemaVersion: '1' })),
-    ).toThrow('Unsupported backup version.');
+    expect(() => parseBackup(JSON.stringify({ ...validBackup(), schemaVersion: 2 }))).toThrow(
+      'This backup was created by a newer version of Chess Shinpo.',
+    );
+    expect(() => parseBackup(JSON.stringify({ ...validBackup(), schemaVersion: 0 }))).toThrow(
+      'Unsupported backup version.',
+    );
+    expect(() => parseBackup(JSON.stringify({ ...validBackup(), schemaVersion: '1' }))).toThrow(
+      'Unsupported backup version.',
+    );
     expect(() =>
       parseBackup(JSON.stringify({ ...validBackup(), exportedAt: 'not-a-date' })),
     ).toThrow('This backup has an invalid export date.');
-    expect(() =>
-      parseBackup(JSON.stringify({ ...validBackup(), exportedAt: 123 })),
-    ).toThrow('This backup has an invalid export date.');
+    expect(() => parseBackup(JSON.stringify({ ...validBackup(), exportedAt: 123 }))).toThrow(
+      'This backup has an invalid export date.',
+    );
   });
 
   it('rejects missing or malformed data sections', () => {
@@ -183,7 +191,9 @@ describe('parseBackup validation', () => {
       ),
     ).toThrow('puzzles must be a list in this backup.');
     expect(() =>
-      parseBackup(JSON.stringify({ ...validBackup(), data: { ...validBackup().data, settings: 3 } })),
+      parseBackup(
+        JSON.stringify({ ...validBackup(), data: { ...validBackup().data, settings: 3 } }),
+      ),
     ).toThrow('settings must be a list in this backup.');
   });
 
@@ -209,7 +219,9 @@ describe('parseBackup validation', () => {
           ...base,
           data: {
             ...base.data,
-            profile: [{ id: 'local', chesscomUsername: 'bad name!', lastSyncedAt: null, updatedAt: 1 }],
+            profile: [
+              { id: 'local', chesscomUsername: 'bad name!', lastSyncedAt: null, updatedAt: 1 },
+            ],
           },
         }),
       ),
@@ -220,7 +232,9 @@ describe('parseBackup validation', () => {
           ...base,
           data: {
             ...base.data,
-            profile: [{ id: 'other', chesscomUsername: 'alexmorgan', lastSyncedAt: null, updatedAt: 1 }],
+            profile: [
+              { id: 'other', chesscomUsername: 'alexmorgan', lastSyncedAt: null, updatedAt: 1 },
+            ],
           },
         }),
       ),
@@ -507,9 +521,7 @@ describe('importBackupFile', () => {
   it('rejects oversized and malformed files', async () => {
     const big = new File(['{}'], 'huge.json', { type: 'application/json' });
     Object.defineProperty(big, 'size', { value: MAX_BACKUP_BYTES + 1 });
-    await expect(importBackupFile(big)).rejects.toThrow(
-      'That backup is too large (max 25 MB).',
-    );
+    await expect(importBackupFile(big)).rejects.toThrow('That backup is too large (max 25 MB).');
 
     const bad = new File(['not json'], 'bad.json', { type: 'application/json' });
     await expect(importBackupFile(bad)).rejects.toThrow('That file is not valid JSON.');

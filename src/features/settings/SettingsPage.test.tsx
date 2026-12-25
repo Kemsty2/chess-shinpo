@@ -151,10 +151,7 @@ describe('SettingsPage', () => {
     expect(screen.getByLabelText('Inaccuracy')).toHaveValue(10);
     expect(screen.getByLabelText('Mistake')).toHaveValue(20);
     expect(screen.getByLabelText('Blunder')).toHaveValue(30);
-    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('tells the user when no account is linked yet', async () => {
@@ -294,9 +291,7 @@ describe('SettingsPage', () => {
     await waitForReady();
 
     await user.click(screen.getByRole('button', { name: 'Export backup' }));
-    expect(
-      await screen.findByText('Backup exported — 1 game, 1 puzzle.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Backup exported — 1 game, 1 puzzle.')).toBeInTheDocument();
 
     expect(downloadMock).toHaveBeenCalledTimes(1);
     const [filename, contents] = downloadMock.mock.calls[0] ?? [];
@@ -331,9 +326,7 @@ describe('SettingsPage', () => {
 
     await user.upload(input, backupFile(importFixture()));
     const dialog = await screen.findByRole('dialog', { name: 'Import backup?' });
-    expect(dialog).toHaveTextContent(
-      'This backup contains 1 game, 0 analyses, 1 puzzle.',
-    );
+    expect(dialog).toHaveTextContent('This backup contains 1 game, 0 analyses, 1 puzzle.');
     expect(dialog).toHaveTextContent(/replaces all games/i);
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -344,9 +337,7 @@ describe('SettingsPage', () => {
     await screen.findByRole('dialog', { name: 'Import backup?' });
     await user.click(screen.getByRole('button', { name: 'Replace local data' }));
 
-    expect(
-      await screen.findByText('Backup imported — 1 game, 1 puzzle.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Backup imported — 1 game, 1 puzzle.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await db.games.get(oldGame.id)).toBeUndefined();
     expect(await db.games.get('imported-game')).toBeDefined();

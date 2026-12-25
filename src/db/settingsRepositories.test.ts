@@ -39,9 +39,9 @@ describe('settings repository', () => {
   });
 
   it('rejects invalid settings before writing', async () => {
-    await expect(
-      saveSettings({ ...DEFAULT_SETTINGS, analysisDepth: 0 }, db),
-    ).rejects.toThrow('Analysis depth must be a whole number between 1 and 30.');
+    await expect(saveSettings({ ...DEFAULT_SETTINGS, analysisDepth: 0 }, db)).rejects.toThrow(
+      'Analysis depth must be a whole number between 1 and 30.',
+    );
     await expect(
       saveSettings(
         { analysisDepth: 12, thresholds: { inaccuracy: 20, mistake: 10, blunder: 30 } },

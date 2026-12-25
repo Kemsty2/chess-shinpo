@@ -215,7 +215,12 @@ function parseGame(value: unknown, index: number): GameEntity {
     eco: expectStringOrNull(record.eco, ctx, 'ECO'),
     pgn: expectString(record.pgn, ctx, 'pgn'),
     importedAt: expectNumber(record.importedAt, ctx, 'imported time'),
-    analysisStatus: expectEnum(record.analysisStatus, GAME_ANALYSIS_STATUSES, ctx, 'analysis status'),
+    analysisStatus: expectEnum(
+      record.analysisStatus,
+      GAME_ANALYSIS_STATUSES,
+      ctx,
+      'analysis status',
+    ),
   };
 }
 
@@ -230,10 +235,7 @@ function parseSyncMonth(value: unknown, index: number): SyncMonthEntity {
   };
 }
 
-function parseCounts(
-  value: unknown,
-  ctx: string,
-): Record<MoveClassification, number> {
+function parseCounts(value: unknown, ctx: string): Record<MoveClassification, number> {
   const record = expectRecord(value, ctx, 'counts');
   const counts: Record<MoveClassification, number> = {
     best: 0,
@@ -386,10 +388,7 @@ function parseBackupValue(value: unknown): BackupFile {
   if (!isRecord(value) || value.app !== BACKUP_APP) {
     fail('This file is not a Chess Shinpo backup.');
   }
-  if (
-    typeof value.schemaVersion !== 'number' ||
-    !Number.isInteger(value.schemaVersion)
-  ) {
+  if (typeof value.schemaVersion !== 'number' || !Number.isInteger(value.schemaVersion)) {
     fail('Unsupported backup version.');
   }
   if (value.schemaVersion > BACKUP_SCHEMA_VERSION) {
@@ -398,10 +397,7 @@ function parseBackupValue(value: unknown): BackupFile {
   if (value.schemaVersion !== BACKUP_SCHEMA_VERSION) {
     fail('Unsupported backup version.');
   }
-  if (
-    typeof value.exportedAt !== 'string' ||
-    Number.isNaN(Date.parse(value.exportedAt))
-  ) {
+  if (typeof value.exportedAt !== 'string' || Number.isNaN(Date.parse(value.exportedAt))) {
     fail('This backup has an invalid export date.');
   }
   if (!isRecord(value.data)) {

@@ -77,11 +77,7 @@ export function StorageSection() {
           </p>
           {!status.persisted && (
             <div className={styles.actions}>
-              <Button
-                variant="secondary"
-                loading={busy}
-                onClick={() => void handlePersist()}
-              >
+              <Button variant="secondary" loading={busy} onClick={() => void handlePersist()}>
                 Keep data on this device
               </Button>
             </div>

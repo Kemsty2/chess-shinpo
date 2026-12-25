@@ -6,10 +6,11 @@ A responsive, offline-capable PWA that imports your public chess.com games, anal
 mistakes locally with Stockfish, and builds a personal puzzle bank from the positions you got
 wrong.
 
-**Status:** Phase 4 complete — chess.com sync, local library and game viewer are joined by the
-local Stockfish WASM analysis pipeline, the game review UI, and the practice loop: puzzles
-generated from your mistakes, spaced repetition, theme lessons with your own examples, and a
-progress dashboard. Settings, backup export/import and final accessibility/PWA polish are next.
+**Status:** Phase 5 complete — chess.com sync, local library and game viewer are joined by the
+local Stockfish WASM analysis pipeline, the game review UI, the practice loop (puzzles,
+spaced repetition, theme lessons, progress dashboard), and settings: account sync, analysis
+depth and classification thresholds, System/Light/Dark appearance, persistent-storage request,
+validated JSON backup export/import and clear-local-data, plus accessibility and PWA polish.
 
 ## What works now
 
@@ -43,6 +44,20 @@ progress dashboard. Settings, backup export/import and final accessibility/PWA p
   - Progress dashboard with average accuracy (last 10), blunder rate, puzzle solve stats,
     activity streak, accuracy trend chart, blunder rate by phase, theme mastery, recent activity,
     and a Home “Today's review” card.
+- Settings & data controls (IndexedDB schema v4 with `settings`):
+  - Chess.com account sync panel, analysis depth (Quick 12 / Deep 18) and classification
+    thresholds (win % drop) with validation and restore-defaults; new analyses use these
+    defaults.
+  - Appearance preference: System (follows `prefers-color-scheme`), Light or Dark, persisted
+    locally; device theme changes update immediately in System mode.
+  - JSON backup export (games, analyses, puzzles, review history, settings; engine eval cache
+    excluded) and validated import with a confirmation preview that replaces local data
+    transactionally.
+  - Clear all local data behind a focus-trapped confirmation dialog; optional persistent-storage
+    request with usage/quota summary.
+  - Accessibility/PWA polish: per-route document titles and screen-reader route announcements,
+    focus-trapped modals with focus restoration, 44px compact touch targets, PWA manifest
+    metadata and app shortcuts (Games, Puzzles, Progress).
 
 ## Quick start
 
@@ -80,8 +95,9 @@ is GPLv3; see `public/engine/NOTICE.md` and `public/engine/Copying.txt` for sour
 license. Analysis code lives in `src/features/analysis/` (`StockfishEngine` worker wrapper,
 `eval` math/classification, `tags` heuristics, `analyzeGame` pipeline), review UI in
 `src/features/review/`, puzzle/lesson code in `src/features/puzzles/`, progress stats and
-dashboard in `src/features/progress/`, and storage helpers in `src/db/analysisRepositories.ts`
-and `src/db/puzzleRepositories.ts`.
+dashboard in `src/features/progress/`, settings/backup/storage code in
+`src/features/settings/`, and storage helpers in `src/db/analysisRepositories.ts`,
+`src/db/puzzleRepositories.ts` and `src/db/settingsRepositories.ts`.
 
 ## Design
 

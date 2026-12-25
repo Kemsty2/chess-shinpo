@@ -62,15 +62,13 @@ describe('settings model', () => {
     expect(validateThresholds({ inaccuracy: 30, mistake: 20, blunder: 10 })).toBe(
       'Thresholds must increase: inaccuracy < mistake < blunder.',
     );
-    expect(
-      validateThresholds({ inaccuracy: Number.NaN, mistake: 20, blunder: 30 }),
-    ).toBe('Inaccuracy must be a whole number between 1 and 100.');
+    expect(validateThresholds({ inaccuracy: Number.NaN, mistake: 20, blunder: 30 })).toBe(
+      'Inaccuracy must be a whole number between 1 and 100.',
+    );
   });
 
   it('parses threshold form values and reports field errors', () => {
-    expect(
-      parseThresholdForm({ inaccuracy: ' 8 ', mistake: '18', blunder: '28' }),
-    ).toEqual({
+    expect(parseThresholdForm({ inaccuracy: ' 8 ', mistake: '18', blunder: '28' })).toEqual({
       thresholds: { inaccuracy: 8, mistake: 18, blunder: 28 },
       errors: {},
     });

@@ -52,11 +52,11 @@ describe('downloadTextFile', () => {
       value: revoke,
     });
     let clicked: { href: string; download: string } | null = null;
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(function (this: HTMLAnchorElement) {
-        clicked = { href: this.getAttribute('href') ?? '', download: this.download };
-      });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked = { href: this.getAttribute('href') ?? '', download: this.download };
+    });
 
     downloadTextFile('backup.json', '{"app":"chess-shinpo"}');
 

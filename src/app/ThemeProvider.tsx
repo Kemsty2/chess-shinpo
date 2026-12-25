@@ -41,9 +41,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = () => {
       const theme: Theme = media.matches ? 'dark' : 'light';
-      setState((previous) =>
-        previous.theme === theme ? previous : { ...previous, theme },
-      );
+      setState((previous) => (previous.theme === theme ? previous : { ...previous, theme }));
     };
     handleChange();
     if (typeof media.addEventListener === 'function') {
