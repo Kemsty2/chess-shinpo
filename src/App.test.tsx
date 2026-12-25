@@ -45,6 +45,26 @@ describe('App shell', () => {
       '#main-content',
     );
     expect(screen.getByRole('link', { name: /Chess Shinpo/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  });
+
+  it('updates the document title and route announcer when navigating', async () => {
+    const user = userEvent.setup();
+    const { container } = renderAt('/');
+
+    expect(document.title).toBe('Home · Chess Shinpo');
+    const announcer = container.querySelector<HTMLElement>('[data-route-announcer]');
+    expect(announcer).toHaveTextContent('');
+
+    const primaryNav = screen.getByRole('navigation', { name: 'Primary' });
+    await user.click(within(primaryNav).getByRole('link', { name: 'Games' }));
+    expect(document.title).toBe('Games · Chess Shinpo');
+    expect(announcer).toHaveTextContent('Games page');
+
+    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(document.title).toBe('Settings · Chess Shinpo');
+    expect(announcer).toHaveTextContent('Settings page');
   });
 
   it('navigates between pages from the top and bottom navigation', async () => {

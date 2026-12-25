@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db, type GameEntity } from '../../db/database';
 import { upsertGames } from '../../db/repositories';
+import { saveSettings } from '../../db/settingsRepositories';
 import { GAME_LOSS, USERNAME, makeRecord } from '../../test/fixtures/chesscom';
 import { mapChesscomGame } from '../import/gameMapper';
 import { GameDetailPage } from './GameDetailPage';
@@ -33,6 +34,9 @@ async function clearDb() {
     db.analyses.clear(),
     db.moveEvals.clear(),
     db.evalCache.clear(),
+    db.puzzles.clear(),
+    db.reviewEvents.clear(),
+    db.settings.clear(),
   ]);
 }
 
@@ -74,6 +78,18 @@ describe('GameDetailPage', () => {
       await screen.findByRole('heading', { name: 'alexmorgan vs. danielk' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back to games' })).toBeInTheDocument();
+  });
+
+  it('uses saved analysis defaults for the review panel', async () => {
+    await saveSettings({
+      analysisDepth: 18,
+      thresholds: { inaccuracy: 6, mistake: 16, blunder: 36 },
+    });
+    await upsertGames([gameFrom(GAME_LOSS)], db);
+    renderDetail('game-loss-1');
+
+    const deep = await screen.findByRole('button', { name: 'Deep · depth 18' });
+    expect(deep).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('loads stored analysis and move evaluations with the game', async () => {

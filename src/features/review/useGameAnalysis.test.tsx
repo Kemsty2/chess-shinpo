@@ -95,6 +95,24 @@ describe('useGameAnalysis', () => {
     await waitFor(() => expect(result.current.state.running).toBe(false));
   });
 
+  it('forwards custom classification thresholds to the analysis run', async () => {
+    const { engine } = fakeEngine();
+    let captured: AnalyzeGameOptions | undefined;
+    const runAnalysis = vi.fn((options: AnalyzeGameOptions) => {
+      captured = options;
+      return Promise.resolve({});
+    }) as unknown as typeof analyzeGame;
+    const thresholds = { inaccuracy: 6, mistake: 16, blunder: 36 };
+    const { result } = renderHook(() =>
+      useGameAnalysis({ gameId: 'game-1', createEngine: () => engine, runAnalysis, thresholds }),
+    );
+
+    await act(async () => {
+      await result.current.analyze(12);
+    });
+    expect(captured?.thresholds).toEqual(thresholds);
+  });
+
   it('ignores a second start while one analysis is running', async () => {
     const { engine } = fakeEngine();
     const pending = deferred<unknown>();

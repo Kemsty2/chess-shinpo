@@ -104,6 +104,20 @@ describe('ReviewPanel', () => {
     expect(props.onAnalyze).toHaveBeenCalledWith(18);
   });
 
+  it('uses the saved default depth when no analysis exists yet', async () => {
+    const user = userEvent.setup();
+    const { props } = renderPanel({ defaultDepth: 18 });
+
+    const deep = screen.getByRole('button', { name: 'Deep · depth 18' });
+    expect(deep).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Quick · depth 12' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await user.click(screen.getByRole('button', { name: /Analyze game/ }));
+    expect(props.onAnalyze).toHaveBeenCalledWith(18);
+  });
+
   it('shows progress, partial results and cancels a running analysis', async () => {
     const user = userEvent.setup();
     const onCancel = vi.fn();
