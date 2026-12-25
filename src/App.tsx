@@ -7,6 +7,7 @@ import { LessonDetailPage } from './features/puzzles/LessonDetailPage';
 import { LessonsPage } from './features/puzzles/LessonsPage';
 import { PuzzlesPage } from './features/puzzles/PuzzlesPage';
 import { ProgressPage } from './features/progress/ProgressPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/PlaceholderPages';
 
@@ -21,6 +22,7 @@ export function AppRoutes() {
         <Route path="lessons" element={<LessonsPage />} />
         <Route path="lessons/:theme" element={<LessonDetailPage />} />
         <Route path="progress" element={<ProgressPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

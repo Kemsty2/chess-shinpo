@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAbortError } from '../../lib/abort';
 import { analyzeGame, type AnalysisProgress } from '../analysis/analyzeGame';
 import { StockfishEngine } from '../analysis/stockfishEngine';
-import type { EngineClient } from '../analysis/types';
+import type { ClassificationThresholds, EngineClient } from '../analysis/types';
 
 export interface AnalysisRunState {
   running: boolean;
@@ -16,6 +16,7 @@ export interface UseGameAnalysisOptions {
   gameId: string;
   createEngine?: () => EngineClient;
   runAnalysis?: typeof analyzeGame;
+  thresholds?: ClassificationThresholds;
 }
 
 const IDLE_STATE: AnalysisRunState = {
@@ -31,7 +32,12 @@ function defaultCreateEngine(): EngineClient {
 }
 
 export function useGameAnalysis(options: UseGameAnalysisOptions) {
-  const { gameId, createEngine = defaultCreateEngine, runAnalysis = analyzeGame } = options;
+  const {
+    gameId,
+    createEngine = defaultCreateEngine,
+    runAnalysis = analyzeGame,
+    thresholds,
+  } = options;
   const [state, setState] = useState<AnalysisRunState>(IDLE_STATE);
   const engineRef = useRef<EngineClient | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
@@ -63,6 +69,7 @@ export function useGameAnalysis(options: UseGameAnalysisOptions) {
           engine,
           depth,
           force,
+          thresholds,
           signal: controller.signal,
           onProgress: (progress) => {
             if (!mountedRef.current) return;
@@ -91,7 +98,7 @@ export function useGameAnalysis(options: UseGameAnalysisOptions) {
         }
       }
     },
-    [createEngine, gameId, runAnalysis],
+    [createEngine, gameId, runAnalysis, thresholds],
   );
 
   const cancel = useCallback(() => {

@@ -500,15 +500,17 @@ export async function applyBackup(
 
   await db.transaction(
     'rw',
-    db.profile,
-    db.games,
-    db.syncMonths,
-    db.analyses,
-    db.moveEvals,
-    db.evalCache,
-    db.puzzles,
-    db.reviewEvents,
-    db.settings,
+    [
+      db.profile,
+      db.games,
+      db.syncMonths,
+      db.analyses,
+      db.moveEvals,
+      db.evalCache,
+      db.puzzles,
+      db.reviewEvents,
+      db.settings,
+    ],
     async () => {
       await Promise.all([
         db.profile.clear(),
@@ -538,15 +540,17 @@ export async function applyBackup(
 export async function clearAllData(db: ChessShinpoDB = defaultDb): Promise<void> {
   await db.transaction(
     'rw',
-    db.profile,
-    db.games,
-    db.syncMonths,
-    db.analyses,
-    db.moveEvals,
-    db.evalCache,
-    db.puzzles,
-    db.reviewEvents,
-    db.settings,
+    [
+      db.profile,
+      db.games,
+      db.syncMonths,
+      db.analyses,
+      db.moveEvals,
+      db.evalCache,
+      db.puzzles,
+      db.reviewEvents,
+      db.settings,
+    ],
     async () => {
       await Promise.all([
         db.profile.clear(),

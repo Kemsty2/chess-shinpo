@@ -1,10 +1,17 @@
-import { useEffect, type ComponentType, type SVGProps } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Logo } from '../components/brand/Logo';
 import { Chip } from '../components/ui/Chip';
 import { cx } from '../components/ui/cx';
-import { BoardIcon, HomeIcon, ProgressIcon, PuzzleIcon } from '../components/ui/icons';
+import {
+  BoardIcon,
+  HomeIcon,
+  ProgressIcon,
+  PuzzleIcon,
+  SettingsIcon,
+} from '../components/ui/icons';
 import { ThemeToggle } from './ThemeToggle';
+import { routeMeta } from './routes';
 import styles from './AppShell.module.css';
 
 type NavIcon = ComponentType<SVGProps<SVGSVGElement>>;
@@ -25,16 +32,26 @@ const NAV_ITEMS: NavItem[] = [
 
 export function AppShell() {
   const { pathname } = useLocation();
+  const { title, announcement } = routeMeta(pathname);
+  const lastAnnouncedPath = useRef(pathname);
+  const [routeAnnouncement, setRouteAnnouncement] = useState('');
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [pathname]);
+    document.title = title;
+    if (lastAnnouncedPath.current === pathname) return;
+    lastAnnouncedPath.current = pathname;
+    setRouteAnnouncement(announcement);
+  }, [pathname, title, announcement]);
 
   return (
     <div className={styles.shell}>
       <a className={styles.skipLink} href="#main-content">
         Skip to content
       </a>
+      <div className="sr-only" aria-live="polite" aria-atomic="true" data-route-announcer="">
+        {routeAnnouncement}
+      </div>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link to="/" className={styles.brandLink} aria-label="Chess Shinpo — home">
@@ -56,6 +73,16 @@ export function AppShell() {
             <Chip tone="green" className={styles.statusChip}>
               Local-only
             </Chip>
+            <NavLink
+              to="/settings"
+              aria-label="Settings"
+              title="Settings"
+              className={({ isActive }) =>
+                cx(styles.headerIconLink, isActive && styles.headerIconLinkActive)
+              }
+            >
+              <SettingsIcon />
+            </NavLink>
             <ThemeToggle />
           </div>
         </div>

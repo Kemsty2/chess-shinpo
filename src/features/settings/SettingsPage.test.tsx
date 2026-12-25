@@ -442,7 +442,10 @@ describe('SettingsPage', () => {
     renderSettings();
     await waitForReady();
 
-    await user.click(screen.getByRole('button', { name: 'Keep data on this device' }));
+    const persistButton = await screen.findByRole('button', {
+      name: 'Keep data on this device',
+    });
+    await user.click(persistButton);
     expect(
       await screen.findByText(
         'The browser declined persistent storage. Your data stays on this device until site data is cleared.',

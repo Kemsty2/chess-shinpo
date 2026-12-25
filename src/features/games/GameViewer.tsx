@@ -36,6 +36,7 @@ import {
   isSevereClassification,
 } from '../review/review';
 import { useGameAnalysis } from '../review/useGameAnalysis';
+import { DEFAULT_SETTINGS, type AppSettings } from '../settings/model';
 import { formatGameDate, formatOutcomeLabel, formatTimeClass, formatTimeControl } from './format';
 import { MoveList } from './MoveList';
 import { formatPlyLabel, getFenAtPly, parsePgn, type ParsedGame } from './pgn';
@@ -120,6 +121,7 @@ function LoadedViewer({
   moveEvals,
   createEngine,
   runAnalysis,
+  settings,
 }: {
   game: GameEntity;
   parsed: ParsedGame;
@@ -127,6 +129,7 @@ function LoadedViewer({
   moveEvals: MoveEvalEntity[];
   createEngine?: () => EngineClient;
   runAnalysis?: RunAnalysis;
+  settings: AppSettings;
 }) {
   const navigate = useNavigate();
   const moves = parsed.moves;
@@ -144,6 +147,7 @@ function LoadedViewer({
     gameId: game.id,
     createEngine,
     runAnalysis,
+    thresholds: settings.thresholds,
   });
 
   const moveEvalsByPly = useMemo(
@@ -416,6 +420,7 @@ function LoadedViewer({
               onCancel={cancel}
               onOpenMistakes={() => setActiveTab('mistakes')}
               onOpenMoves={() => setActiveTab('moves')}
+              defaultDepth={settings.analysisDepth}
             />
           )}
 
@@ -506,6 +511,7 @@ export interface GameViewerProps {
   moveEvals?: MoveEvalEntity[];
   createEngine?: () => EngineClient;
   runAnalysis?: RunAnalysis;
+  settings?: AppSettings;
 }
 
 export function GameViewer({
@@ -514,6 +520,7 @@ export function GameViewer({
   moveEvals = [],
   createEngine,
   runAnalysis,
+  settings = DEFAULT_SETTINGS,
 }: GameViewerProps) {
   const navigate = useNavigate();
   const parsedResult = useMemo(() => {
@@ -546,6 +553,7 @@ export function GameViewer({
       moveEvals={moveEvals}
       createEngine={createEngine}
       runAnalysis={runAnalysis}
+      settings={settings}
     />
   );
 }

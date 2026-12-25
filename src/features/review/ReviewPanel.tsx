@@ -29,6 +29,7 @@ export interface ReviewPanelProps {
   onCancel: () => void;
   onOpenMistakes: () => void;
   onOpenMoves: () => void;
+  defaultDepth?: number;
 }
 
 const DEPTH_OPTIONS = [
@@ -68,8 +69,11 @@ export function ReviewPanel({
   onCancel,
   onOpenMistakes,
   onOpenMoves,
+  defaultDepth,
 }: ReviewPanelProps) {
-  const [selectedDepth, setSelectedDepth] = useState(analysis?.depth ?? DEFAULT_ANALYSIS_DEPTH);
+  const [selectedDepth, setSelectedDepth] = useState(
+    analysis?.depth ?? defaultDepth ?? DEFAULT_ANALYSIS_DEPTH,
+  );
   const mistakes = useMemo(() => getMistakeMoves(moveEvals), [moveEvals]);
   const topMistakes = useMemo(
     () => [...mistakes].sort((a, b) => b.winPercentDrop - a.winPercentDrop).slice(0, 3),

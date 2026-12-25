@@ -5,18 +5,31 @@ import { EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { getAnalysis, getMoveEvals } from '../../db/analysisRepositories';
 import { getGame } from '../../db/repositories';
+import { getSettings } from '../../db/settingsRepositories';
+import { DEFAULT_SETTINGS, type AppSettings } from '../settings/model';
 import { GameViewer } from './GameViewer';
 import styles from './GamesPage.module.css';
+
+interface DetailRecord {
+  game: Awaited<ReturnType<typeof getGame>>;
+  analysis: Awaited<ReturnType<typeof getAnalysis>>;
+  moves: Awaited<ReturnType<typeof getMoveEvals>>;
+  settings: AppSettings;
+}
 
 export function GameDetailPage() {
   const { gameId = '' } = useParams();
   const navigate = useNavigate();
-  const record = useLiveQuery(async () => {
-    if (!gameId) return { game: null, analysis: null, moves: [] };
+  const record = useLiveQuery<DetailRecord>(async () => {
+    if (!gameId) return { game: null, analysis: null, moves: [], settings: DEFAULT_SETTINGS };
     const game = await getGame(gameId);
-    if (!game) return { game: null, analysis: null, moves: [] };
-    const [analysis, moves] = await Promise.all([getAnalysis(gameId), getMoveEvals(gameId)]);
-    return { game, analysis, moves };
+    if (!game) return { game: null, analysis: null, moves: [], settings: DEFAULT_SETTINGS };
+    const [analysis, moves, settings] = await Promise.all([
+      getAnalysis(gameId),
+      getMoveEvals(gameId),
+      getSettings(),
+    ]);
+    return { game, analysis, moves, settings };
   }, [gameId]);
 
   if (record === undefined) {
@@ -56,6 +69,7 @@ export function GameDetailPage() {
       game={record.game}
       analysis={record.analysis}
       moveEvals={record.moves}
+      settings={record.settings}
     />
   );
 }

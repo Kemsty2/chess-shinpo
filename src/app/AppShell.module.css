@@ -92,6 +92,47 @@
   margin-left: auto;
 }
 
+.headerIconLink {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text-2);
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.headerIconLink:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.headerIconLink[aria-current='page'],
+.headerIconLinkActive {
+  border-color: var(--coral);
+  background: var(--coral);
+  color: var(--on-coral);
+}
+
+.headerIconLink[aria-current='page']:hover,
+.headerIconLinkActive:hover {
+  background: var(--coral-hover);
+  border-color: var(--coral-hover);
+  color: var(--on-coral);
+}
+
+.headerIconLink svg {
+  width: 19px;
+  height: 19px;
+}
+
 .main {
   flex: 1;
   width: 100%;

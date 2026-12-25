@@ -23,7 +23,7 @@ const PHASES = [
   'Polish & release',
 ] as const;
 
-const COMPLETED_PHASES = 6;
+const COMPLETED_PHASES = 7;
 
 export function HomePage() {
   const navigate = useNavigate();

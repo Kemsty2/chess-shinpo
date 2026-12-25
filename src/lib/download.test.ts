@@ -38,7 +38,8 @@ afterEach(() => {
 
 describe('downloadTextFile', () => {
   it('downloads a blob and revokes the object URL', () => {
-    const create = vi.fn(() => 'blob:mock-url');
+    const create = vi.fn<(blob: Blob) => string>();
+    create.mockReturnValue('blob:mock-url');
     const revoke = vi.fn();
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true,
@@ -60,8 +61,8 @@ describe('downloadTextFile', () => {
     downloadTextFile('backup.json', '{"app":"chess-shinpo"}');
 
     expect(create).toHaveBeenCalledTimes(1);
-    const blob = create.mock.calls[0]?.[0] as unknown as Blob;
-    expect(blob.type).toBe('application/json');
+    const blob = create.mock.calls[0]?.[0];
+    expect(blob?.type).toBe('application/json');
     expect(clicked).toEqual({ href: 'blob:mock-url', download: 'backup.json' });
     expect(click).toHaveBeenCalledTimes(1);
     expect(revoke).toHaveBeenCalledWith('blob:mock-url');
@@ -69,7 +70,8 @@ describe('downloadTextFile', () => {
   });
 
   it('supports a custom MIME type', () => {
-    const create = vi.fn(() => 'blob:text');
+    const create = vi.fn<(blob: Blob) => string>();
+    create.mockReturnValue('blob:text');
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true,
       writable: true,
@@ -84,8 +86,8 @@ describe('downloadTextFile', () => {
 
     downloadTextFile('notes.txt', 'hello', 'text/plain');
 
-    const blob = create.mock.calls[0]?.[0] as unknown as Blob;
-    expect(blob.type).toBe('text/plain');
+    const blob = create.mock.calls[0]?.[0];
+    expect(blob?.type).toBe('text/plain');
   });
 
   it('throws a friendly error when downloads are unavailable', () => {

@@ -28,7 +28,12 @@ describe('settings model', () => {
         thresholds: { inaccuracy: 5, mistake: 15, blunder: 40 },
       }),
     ).toBeNull();
-    expect(validateSettings({ analysisDepth: MAX_ANALYSIS_DEPTH, ...DEFAULT_SETTINGS })).toBeNull();
+    expect(
+      validateSettings({
+        analysisDepth: MAX_ANALYSIS_DEPTH,
+        thresholds: { ...DEFAULT_SETTINGS.thresholds },
+      }),
+    ).toBeNull();
   });
 
   it('rejects invalid analysis depth values', () => {
