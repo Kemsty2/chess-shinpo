@@ -162,6 +162,13 @@ export interface PuzzleReviewEvent {
   reviewedAt: number;
 }
 
+export interface SettingsEntity {
+  id: 'local';
+  analysisDepth: number;
+  thresholds: ClassificationThresholds;
+  updatedAt: number;
+}
+
 export class ChessShinpoDB extends Dexie {
   games!: EntityTable<GameEntity, 'id'>;
   profile!: EntityTable<ProfileEntity, 'id'>;
@@ -171,6 +178,7 @@ export class ChessShinpoDB extends Dexie {
   evalCache!: EntityTable<EvalCacheEntity, 'key'>;
   puzzles!: EntityTable<PuzzleEntity, 'id'>;
   reviewEvents!: EntityTable<PuzzleReviewEvent, 'id'>;
+  settings!: EntityTable<SettingsEntity, 'id'>;
 
   constructor(name = 'chess-shinpo') {
     super(name);
@@ -196,6 +204,17 @@ export class ChessShinpoDB extends Dexie {
       evalCache: 'key, fen, createdAt',
       puzzles: 'id, gameId, theme, dueAt, [theme+dueAt]',
       reviewEvents: '++id, puzzleId, gameId, theme, reviewedAt',
+    });
+    this.version(4).stores({
+      games: 'id, username, endTime, timeClass, userOutcome, [username+endTime]',
+      profile: 'id',
+      syncMonths: 'url, username',
+      analyses: 'gameId, status, updatedAt',
+      moveEvals: '[gameId+ply], gameId, classification',
+      evalCache: 'key, fen, createdAt',
+      puzzles: 'id, gameId, theme, dueAt, [theme+dueAt]',
+      reviewEvents: '++id, puzzleId, gameId, theme, reviewedAt',
+      settings: 'id',
     });
   }
 }

@@ -48,7 +48,7 @@ describe('settings model', () => {
     expect(validateThresholds({ inaccuracy: 0, mistake: 20, blunder: 30 })).toBe(
       'Inaccuracy must be a whole number between 1 and 100.',
     );
-    expect(validateThresholds({ inaccuracy: 10, mistake: 101, blunder: 30 })).toBe(
+    expect(validateThresholds({ inaccuracy: 10, mistake: 20, blunder: 101 })).toBe(
       'Blunder must be a whole number between 1 and 100.',
     );
     expect(validateThresholds({ inaccuracy: 10, mistake: 10, blunder: 30 })).toBe(

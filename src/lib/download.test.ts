@@ -89,7 +89,11 @@ describe('downloadTextFile', () => {
   });
 
   it('throws a friendly error when downloads are unavailable', () => {
-    delete (URL as unknown as Record<string, unknown>).createObjectURL;
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
     expect(() => downloadTextFile('backup.json', '{}')).toThrow(
       'Downloads are not supported in this browser.',
     );
