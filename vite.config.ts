@@ -1,11 +1,61 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Buffer } from 'node:buffer';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { CHESSCOM_PROXY_PREFIX, handleChesscomProxyRequest } from './server/chesscom-proxy.ts';
+
+type ProxyMiddleware = (
+  req: IncomingMessage,
+  res: ServerResponse,
+  next: (err?: unknown) => void,
+) => void;
+
+function chesscomProxyMiddleware(): ProxyMiddleware {
+  return (req, res, next) => {
+    const rawUrl = req.url ?? '/';
+    if (!rawUrl.startsWith(`${CHESSCOM_PROXY_PREFIX}/`)) {
+      next();
+      return;
+    }
+
+    void (async () => {
+      try {
+        const host = req.headers.host ?? 'localhost';
+        const request = new Request(`http://${host}${rawUrl}`, {
+          method: req.method ?? 'GET',
+          headers: { accept: req.headers.accept ?? '' },
+        });
+        const response = await handleChesscomProxyRequest(request);
+        res.statusCode = response.status;
+        response.headers.forEach((value, key) => {
+          res.setHeader(key, value);
+        });
+        res.end(Buffer.from(await response.arrayBuffer()));
+      } catch (error) {
+        next(error);
+      }
+    })();
+  };
+}
+
+function chesscomProxyPlugin(): Plugin {
+  return {
+    name: 'chess-shinpo:chesscom-proxy',
+    configureServer(server) {
+      server.middlewares.use(chesscomProxyMiddleware());
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(chesscomProxyMiddleware());
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
     react(),
+    chesscomProxyPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
@@ -47,13 +97,15 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
+        // Never serve stale API responses or intercept chess.com proxy calls.
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'server/**/*.{test,spec}.ts'],
     css: true,
     coverage: {
       provider: 'v8',

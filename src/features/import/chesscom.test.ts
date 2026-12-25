@@ -3,6 +3,9 @@ import {
   ARCHIVES,
   ARCHIVE_DEC,
   MONTH_RECORDS,
+  PROXY_ARCHIVES,
+  PROXY_ARCHIVE_DEC,
+  PROXY_ARCHIVES_URL,
   USERNAME,
   createFetchMock,
   fakeResponse,
@@ -10,14 +13,16 @@ import {
 import {
   ChesscomApiError,
   assertChesscomArchiveUrl,
+  assertProxyArchiveUrl,
   describeSyncError,
   fetchArchives,
   fetchMonthlyGames,
   isAbortError,
   throwIfAborted,
+  toProxyArchiveUrl,
 } from './chesscom';
 
-const ARCHIVES_URL = 'https://api.chess.com/pub/player/alexmorgan/games/archives';
+const ARCHIVES_URL = PROXY_ARCHIVES_URL;
 
 function abortError(): Error {
   const error = new Error('The operation was aborted.');
@@ -25,7 +30,7 @@ function abortError(): Error {
   return error;
 }
 
-describe('assertChesscomArchiveUrl', () => {
+describe('archive URL validation', () => {
   it('accepts chess.com archive URLs for the requested user', () => {
     expect(() => assertChesscomArchiveUrl(ARCHIVE_DEC, 'AlexMorgan')).not.toThrow();
     expect(() =>
@@ -43,7 +48,7 @@ describe('assertChesscomArchiveUrl', () => {
     'https://api.chess.com/pub/player/someoneelse/games/2026/12',
     'https://user:pass@api.chess.com/pub/player/alexmorgan/games/2026/12',
     'https://api.chess.com.evil.example/pub/player/alexmorgan/games/2026/12',
-  ])('rejects unsafe URL %s', (url) => {
+  ])('rejects unsafe upstream URL %s', (url) => {
     expect(() => assertChesscomArchiveUrl(url, 'alexmorgan')).toThrow(ChesscomApiError);
     try {
       assertChesscomArchiveUrl(url, 'alexmorgan');
@@ -51,17 +56,44 @@ describe('assertChesscomArchiveUrl', () => {
       expect((error as ChesscomApiError).code).toBe('unsafe_url');
     }
   });
+
+  it('converts upstream archive URLs into same-origin proxy paths', () => {
+    expect(toProxyArchiveUrl(ARCHIVE_DEC, 'AlexMorgan')).toBe(PROXY_ARCHIVE_DEC);
+    expect(() =>
+      toProxyArchiveUrl('https://evil.example/pub/player/alexmorgan/games/2026/12', USERNAME),
+    ).toThrow(ChesscomApiError);
+  });
+
+  it('accepts only matching proxy archive paths', () => {
+    expect(() => assertProxyArchiveUrl(PROXY_ARCHIVE_DEC, 'AlexMorgan')).not.toThrow();
+    expect(() => assertProxyArchiveUrl(PROXY_ARCHIVE_DEC, USERNAME)).not.toThrow();
+  });
+
+  it.each([
+    'https://api.chess.com/pub/player/alexmorgan/games/2026/12',
+    '/api/chesscom/player/alexmorgan/games/archives',
+    '/api/chesscom/player/someoneelse/games/2026/12',
+    '/api/chesscom/player/alexmorgan/games/2026/13',
+    '/api/chesscom/player/alexmorgan/games/2026/00',
+    '/api/chesscom/player/alexmorgan/games/2026/12?x=1',
+    '/api/chesscom/player/alexmorgan/games/2026/12/extra',
+    '/api/chesscom/player/alexmorgan/games/abcd/12',
+  ])('rejects unsafe proxy archive URL %s', (url) => {
+    expect(() => assertProxyArchiveUrl(url, 'alexmorgan')).toThrow(
+      expect.objectContaining({ code: 'unsafe_url' }),
+    );
+  });
 });
 
 describe('fetchArchives', () => {
-  it('requests the public archives endpoint and returns validated archive URLs', async () => {
+  it('requests the proxy archives endpoint and returns proxy archive paths', async () => {
     const fetchImpl = createFetchMock((url) => {
       expect(url).toBe(ARCHIVES_URL);
       return fakeResponse({ archives: ARCHIVES });
     });
 
     const archives = await fetchArchives(' AlexMorgan ', { fetchImpl });
-    expect(archives).toEqual(ARCHIVES);
+    expect(archives).toEqual(PROXY_ARCHIVES);
     expect(fetchImpl).toHaveBeenCalledWith(
       ARCHIVES_URL,
       expect.objectContaining({
@@ -99,27 +131,29 @@ describe('fetchArchives', () => {
 describe('fetchMonthlyGames', () => {
   it('returns object game records from an archive', async () => {
     const fetchImpl = createFetchMock(() => fakeResponse({ games: MONTH_RECORDS }));
-    const games = await fetchMonthlyGames(ARCHIVE_DEC, USERNAME, { fetchImpl });
+    const games = await fetchMonthlyGames(PROXY_ARCHIVE_DEC, USERNAME, { fetchImpl });
     expect(games).toHaveLength(MONTH_RECORDS.length);
   });
 
   it('filters non-object entries from the games array', async () => {
     const fetchImpl = createFetchMock(() => fakeResponse({ games: [MONTH_RECORDS[0], 'x', null] }));
-    const games = await fetchMonthlyGames(ARCHIVE_DEC, USERNAME, { fetchImpl });
+    const games = await fetchMonthlyGames(PROXY_ARCHIVE_DEC, USERNAME, { fetchImpl });
     expect(games).toEqual([MONTH_RECORDS[0]]);
   });
 
   it('rejects an invalid games response', async () => {
     const fetchImpl = createFetchMock(() => fakeResponse({ games: 'nope' }));
-    await expect(fetchMonthlyGames(ARCHIVE_DEC, USERNAME, { fetchImpl })).rejects.toMatchObject({
-      code: 'invalid_response',
-    });
+    await expect(
+      fetchMonthlyGames(PROXY_ARCHIVE_DEC, USERNAME, { fetchImpl }),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
   });
 
   it('refuses an unsafe archive URL before fetching', async () => {
     const fetchImpl = createFetchMock(() => fakeResponse({ games: [] }));
     await expect(
-      fetchMonthlyGames('https://evil.example/games', USERNAME, { fetchImpl }),
+      fetchMonthlyGames('/api/chesscom/player/someoneelse/games/2026/12', USERNAME, {
+        fetchImpl,
+      }),
     ).rejects.toMatchObject({ code: 'unsafe_url' });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -153,7 +187,7 @@ describe('request error handling and retries', () => {
     });
 
     await expect(fetchArchives(USERNAME, { fetchImpl, retryDelayMs: 0 })).resolves.toEqual(
-      ARCHIVES,
+      PROXY_ARCHIVES,
     );
     expect(calls).toBe(2);
   });

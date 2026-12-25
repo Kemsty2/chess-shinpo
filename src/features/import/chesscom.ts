@@ -1,6 +1,9 @@
 import type { ChesscomGameRecord } from './gameMapper';
 
-export const CHESSCOM_API_BASE = 'https://api.chess.com/pub';
+export const CHESSCOM_PROXY_BASE = '/api/chesscom';
+
+const PROXY_ARCHIVE_PATTERN =
+  /^\/api\/chesscom\/player\/([A-Za-z0-9_-]{2,30})\/games\/(\d{4})\/(\d{2})$/;
 
 export type ChesscomErrorCode =
   'not_found' | 'rate_limited' | 'http_error' | 'network' | 'invalid_response' | 'unsafe_url';
@@ -147,12 +150,34 @@ export function assertChesscomArchiveUrl(url: string, username: string): void {
   }
 }
 
+/** Converts a validated absolute chess.com archive URL into its same-origin proxy path. */
+export function toProxyArchiveUrl(archiveUrl: string, username: string): string {
+  assertChesscomArchiveUrl(archiveUrl, username);
+  const parsed = new URL(archiveUrl);
+  return `${CHESSCOM_PROXY_BASE}${parsed.pathname.replace(/^\/pub/, '')}`;
+}
+
+export function assertProxyArchiveUrl(proxyUrl: string, username: string): void {
+  const normalized = username.trim().toLowerCase();
+  const match = PROXY_ARCHIVE_PATTERN.exec(proxyUrl);
+  const month = match?.[3] ? Number(match[3]) : Number.NaN;
+  if (
+    !match ||
+    match[1]?.toLowerCase() !== normalized ||
+    !Number.isInteger(month) ||
+    month < 1 ||
+    month > 12
+  ) {
+    throw new ChesscomApiError('unsafe_url', 'Chess.com returned an unexpected archive URL.');
+  }
+}
+
 export async function fetchArchives(
   username: string,
   options: RequestOptions = {},
 ): Promise<string[]> {
   const normalized = username.trim().toLowerCase();
-  const url = `${CHESSCOM_API_BASE}/player/${encodeURIComponent(normalized)}/games/archives`;
+  const url = `${CHESSCOM_PROXY_BASE}/player/${encodeURIComponent(normalized)}/games/archives`;
   const body = await requestJson<{ archives?: unknown }>(url, options);
   if (
     !body ||
@@ -163,10 +188,7 @@ export async function fetchArchives(
   }
 
   const archives = body.archives as string[];
-  for (const archive of archives) {
-    assertChesscomArchiveUrl(archive, normalized);
-  }
-  return archives;
+  return archives.map((archive) => toProxyArchiveUrl(archive, normalized));
 }
 
 export async function fetchMonthlyGames(
@@ -174,7 +196,7 @@ export async function fetchMonthlyGames(
   username: string,
   options: RequestOptions = {},
 ): Promise<ChesscomGameRecord[]> {
-  assertChesscomArchiveUrl(archiveUrl, username);
+  assertProxyArchiveUrl(archiveUrl, username);
   const body = await requestJson<{ games?: unknown }>(archiveUrl, options);
   if (!body || !Array.isArray(body.games)) {
     throw new ChesscomApiError('invalid_response', 'Chess.com returned an unexpected response.');

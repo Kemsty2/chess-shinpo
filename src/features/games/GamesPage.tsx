@@ -5,12 +5,14 @@ import { Button } from '../../components/ui/Button';
 import { Chip } from '../../components/ui/Chip';
 import { cx } from '../../components/ui/cx';
 import { EmptyState, Skeleton } from '../../components/ui/Feedback';
-import { BoardIcon, ChevronRightIcon } from '../../components/ui/icons';
+import { BoardIcon, ChevronRightIcon, SearchIcon } from '../../components/ui/icons';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { Pagination } from '../../components/ui/Pagination';
 import { Pill } from '../../components/ui/Pill';
 import type { GameEntity, GameOutcome, TimeClass } from '../../db/database';
 import { getProfile, listGamesForUser } from '../../db/repositories';
 import { SyncPanel } from '../import/SyncPanel';
+import { filterGames } from './filterGames';
 import {
   formatGameDate,
   formatOutcomeLabel,
@@ -43,6 +45,16 @@ const OUTCOME_CLASS: Record<GameOutcome, string | undefined> = {
   loss: styles.resultLoss,
   draw: styles.resultDraw,
 };
+
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
+type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
+const DEFAULT_PAGE_SIZE: PageSize = 10;
+
+function formatGameRange(start: number, end: number, total: number): string {
+  if (total === 0) return '0 games shown';
+  if (total === 1) return 'Showing 1 of 1 game';
+  return `Showing ${start}–${end} of ${total} games`;
+}
 
 function GameRow({ game }: { game: GameEntity }) {
   const opponent = game.userColor === 'white' ? game.black : game.white;
@@ -99,6 +111,11 @@ export function GamesPage() {
   const profile = useLiveQuery(async () => (await getProfile()) ?? null, []);
   const [timeClass, setTimeClass] = useState<TimeFilter>('all');
   const [outcome, setOutcome] = useState<OutcomeFilter>('all');
+  const [search, setSearch] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
 
   const allGames = useLiveQuery(async () => {
     if (!profile) return [];
@@ -107,17 +124,32 @@ export function GamesPage() {
 
   const games = useMemo(() => {
     if (!allGames) return undefined;
-    return allGames.filter(
-      (game) =>
-        (timeClass === 'all' || game.timeClass === timeClass) &&
-        (outcome === 'all' || game.userOutcome === outcome),
-    );
-  }, [allGames, timeClass, outcome]);
+    return filterGames(allGames, { search, timeClass, outcome, fromDate, toDate });
+  }, [allGames, timeClass, outcome, search, fromDate, toDate]);
 
-  const filtersActive = timeClass !== 'all' || outcome !== 'all';
+  const filtersActive =
+    timeClass !== 'all' ||
+    outcome !== 'all' ||
+    search.trim() !== '' ||
+    fromDate !== '' ||
+    toDate !== '';
+  const totalGames = games?.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalGames / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const visibleGames = games
+    ? games.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+    : [];
+  const rangeStart = totalGames > 0 ? (currentPage - 1) * pageSize + 1 : 0;
+  const rangeEnd = Math.min(currentPage * pageSize, totalGames);
+  const summary = formatGameRange(rangeStart, rangeEnd, totalGames);
+
   const clearFilters = () => {
     setTimeClass('all');
     setOutcome('all');
+    setSearch('');
+    setFromDate('');
+    setToDate('');
+    setPage(1);
   };
 
   return (
@@ -147,15 +179,89 @@ export function GamesPage() {
               <div className={styles.libraryHead}>
                 <div>
                   <h2 className={styles.sectionTitle}>Saved games</h2>
-                  <p className={styles.sectionSub}>
-                    {games.length} {games.length === 1 ? 'game' : 'games'} shown
-                  </p>
+                  <p className={styles.sectionSub}>{summary}</p>
                 </div>
-                <Chip tone="green">Local library</Chip>
+                <div className={styles.libraryTools}>
+                  {games.length > 0 && (
+                    <label className={styles.pageSizeField} htmlFor="games-page-size">
+                      <span className={styles.pageSizeLabel}>Per page</span>
+                      <select
+                        id="games-page-size"
+                        className={styles.pageSizeSelect}
+                        value={pageSize}
+                        onChange={(event) => {
+                          setPageSize(Number(event.target.value) as PageSize);
+                          setPage(1);
+                        }}
+                      >
+                        {PAGE_SIZE_OPTIONS.map((size) => (
+                          <option key={size} value={size}>
+                            {size}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <Chip tone="green">Local library</Chip>
+                </div>
               </div>
 
               {(games.length > 0 || filtersActive) && (
                 <div className={styles.filters}>
+                  <div className={cx(styles.filterGroup, styles.searchGroup)}>
+                    <label htmlFor="game-search" className={styles.filterLabel}>
+                      Search
+                    </label>
+                    <div className={styles.searchBox}>
+                      <SearchIcon aria-hidden="true" />
+                      <input
+                        id="game-search"
+                        type="search"
+                        className={styles.searchInput}
+                        value={search}
+                        onChange={(event) => {
+                          setSearch(event.target.value);
+                          setPage(1);
+                        }}
+                        placeholder="Opponent, opening or ECO"
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.filterGroup}>
+                    <span id="date-range-label" className={styles.filterLabel}>
+                      Date range
+                    </span>
+                    <div className={styles.dateRow} role="group" aria-labelledby="date-range-label">
+                      <label className={styles.dateField}>
+                        <span className={styles.dateLabel}>From</span>
+                        <input
+                          type="date"
+                          className={styles.dateInput}
+                          value={fromDate}
+                          onChange={(event) => {
+                            setFromDate(event.target.value);
+                            setPage(1);
+                          }}
+                        />
+                      </label>
+                      <label className={styles.dateField}>
+                        <span className={styles.dateLabel}>To</span>
+                        <input
+                          type="date"
+                          className={styles.dateInput}
+                          value={toDate}
+                          onChange={(event) => {
+                            setToDate(event.target.value);
+                            setPage(1);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
                   <div
                     className={styles.filterGroup}
                     role="group"
@@ -167,7 +273,10 @@ export function GamesPage() {
                         <Pill
                           key={filter.value}
                           active={timeClass === filter.value}
-                          onClick={() => setTimeClass(filter.value)}
+                          onClick={() => {
+                            setTimeClass(filter.value);
+                            setPage(1);
+                          }}
                         >
                           {filter.label}
                         </Pill>
@@ -181,7 +290,10 @@ export function GamesPage() {
                         <Pill
                           key={filter.value}
                           active={outcome === filter.value}
-                          onClick={() => setOutcome(filter.value)}
+                          onClick={() => {
+                            setOutcome(filter.value);
+                            setPage(1);
+                          }}
                         >
                           {filter.label}
                         </Pill>
@@ -196,7 +308,7 @@ export function GamesPage() {
                   <EmptyState
                     icon={<BoardIcon />}
                     title="No games match these filters"
-                    description="Try a different time control or result filter."
+                    description="Try adjusting your search, date range, time control or result filters."
                     action={
                       <Button variant="secondary" size="sm" onClick={clearFilters}>
                         Clear filters
@@ -211,11 +323,19 @@ export function GamesPage() {
                   />
                 )
               ) : (
-                <ul className={styles.gameList}>
-                  {games.map((game) => (
-                    <GameRow key={game.id} game={game} />
-                  ))}
-                </ul>
+                <>
+                  <ul className={styles.gameList} aria-label="Saved games">
+                    {visibleGames.map((game) => (
+                      <GameRow key={game.id} game={game} />
+                    ))}
+                  </ul>
+                  <Pagination
+                    page={currentPage}
+                    totalPages={totalPages}
+                    onPageChange={setPage}
+                    label="Saved games pages"
+                  />
+                </>
               )}
             </>
           )}

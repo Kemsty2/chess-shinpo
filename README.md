@@ -6,8 +6,19 @@ A responsive, offline-capable PWA that imports your public chess.com games, anal
 mistakes locally with Stockfish, and builds a personal puzzle bank from the positions you got
 wrong.
 
-**Status:** Phase 0 — app shell, design system and core primitives are in place. Game import and
-analysis arrive in the next phases.
+**Status:** Phase 1 complete — sync your public chess.com games into a local library, filter
+them, and replay any game move by move. Local engine analysis and mistake-driven puzzles are
+next.
+
+## What works now
+
+- Connect a chess.com username (public games only, no login) and sync 3 / 6 / 12 / all months.
+- Incremental sync: older months are skipped once fetched; the latest month refreshes.
+- Games are stored locally in IndexedDB (Dexie) with dedupe by game id.
+- Library filters by time control (bullet / blitz / rapid / daily) and result (win / loss / draw).
+- Responsive game viewer: board oriented to your color, last-move highlight, score sheet,
+  first/prev/play/next/last controls, keyboard (←/→, Home/End), autoplay.
+- Light “Clubhouse” and dark “Night Club” themes, installable PWA, offline shell.
 
 ## Quick start
 
@@ -18,10 +29,25 @@ npm run dev
 
 ```bash
 npm run build      # production build + PWA service worker in dist/
-npm run preview    # serve the production build
+npm run preview    # serve the production build (includes /api/chesscom proxy)
 npm run verify     # typecheck + lint + tests with coverage
 npm run e2e        # Playwright smoke tests (uses installed Chrome)
 ```
+
+## Architecture notes
+
+**Local-first:** profile, games and sync state live in your browser's IndexedDB. There are no
+accounts and no user database.
+
+**Why a tiny proxy exists:** `api.chess.com` blocks browser User-Agents (`403`), so direct browser
+requests fail CORS/preflight. The app calls same-origin `/api/chesscom/*`, which an allowlisted
+handler forwards to chess.com with a server User-Agent:
+
+- `server/chesscom-proxy.ts` — shared allowlisted handler (archives + monthly games only, GET,
+  10s timeout, 404/429 pass-through).
+- `vite.config.ts` — mounts it in dev and preview servers.
+- `functions/api/chesscom/[[path]].ts` — Cloudflare Pages Function adapter for production.
+  Deploying to another host requires an equivalent serverless function for `/api/chesscom/*`.
 
 ## Design
 
@@ -36,6 +62,5 @@ Preview: open `docs/design/design-preview.html` in a browser (`?theme=dark` for 
 
 ## Privacy
 
-v1 runs entirely in the browser: chess.com public data is fetched directly (no login), analysis
-runs locally in a Web Worker, and games/puzzles are stored in IndexedDB on your device. No
-backend or accounts are required.
+Game data and analysis stay on your device. The proxy is stateless and only fetches public
+chess.com API responses; it stores nothing.

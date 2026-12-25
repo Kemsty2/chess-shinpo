@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
 
-const ARCHIVES_URL = 'https://api.chess.com/pub/player/testuser/games/archives';
-const MONTH_URL = 'https://api.chess.com/pub/player/testuser/games/2026/12';
+const ARCHIVES_PATH = '/api/chesscom/player/testuser/games/archives';
+const MONTH_PATH = '/api/chesscom/player/testuser/games/2026/12';
+const UPSTREAM_MONTH_URL = 'https://api.chess.com/pub/player/testuser/games/2026/12';
 
 const PGN = `[Event "Live Chess"]
 [Site "Chess.com"]
@@ -34,30 +35,34 @@ const GAME_RECORD = {
 };
 
 test('syncs chess.com games, filters the library and replays a game', async ({ page }) => {
-  await page.route(ARCHIVES_URL, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ archives: [MONTH_URL] }),
-    }),
-  );
-  await page.route(MONTH_URL, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        games: [
-          GAME_RECORD,
-          {
-            uuid: 'opponent-only',
-            white: { username: 'a', result: 'win' },
-            black: { username: 'b', result: 'resigned' },
-            pgn: PGN,
-          },
-        ],
-      }),
-    }),
-  );
+  await page.route('**/api/chesscom/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === ARCHIVES_PATH) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ archives: [UPSTREAM_MONTH_URL] }),
+      });
+    }
+    if (pathname === MONTH_PATH) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          games: [
+            GAME_RECORD,
+            {
+              uuid: 'opponent-only',
+              white: { username: 'a', result: 'win' },
+              black: { username: 'b', result: 'resigned' },
+              pgn: PGN,
+            },
+          ],
+        }),
+      });
+    }
+    return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+  });
 
   await page.goto('/games');
   await expect(page.getByRole('heading', { name: 'Your games' })).toBeVisible();
@@ -76,7 +81,15 @@ test('syncs chess.com games, filters the library and replays a game', async ({ p
   await expect(gameLink).toBeVisible();
   await expect(gameLink).toContainText('Kings Pawn Opening · Rapid · 10 min');
   await expect(gameLink).toContainText('White · Rated');
-  await expect(page.getByText('1 game shown')).toBeVisible();
+  await expect(page.getByText('Showing 1 of 1 game')).toBeVisible();
+  await expect(page.getByLabel('Per page')).toHaveValue('10');
+
+  // Search with no matches -> clear filters restores the list and empties the search.
+  await page.getByLabel('Search').fill('no-such-opponent');
+  await expect(page.getByRole('heading', { name: 'No games match these filters' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(gameLink).toBeVisible();
+  await expect(page.getByLabel('Search')).toHaveValue('');
 
   // Result filter with no matches -> clear filters restores the list.
   await page

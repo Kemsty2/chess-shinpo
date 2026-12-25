@@ -8,6 +8,12 @@ export const ARCHIVE_NOV = 'https://api.chess.com/pub/player/alexmorgan/games/20
 export const ARCHIVE_DEC = 'https://api.chess.com/pub/player/alexmorgan/games/2026/12';
 export const ARCHIVES = [ARCHIVE_OCT, ARCHIVE_NOV, ARCHIVE_DEC];
 
+export const PROXY_ARCHIVE_OCT = '/api/chesscom/player/alexmorgan/games/2026/10';
+export const PROXY_ARCHIVE_NOV = '/api/chesscom/player/alexmorgan/games/2026/11';
+export const PROXY_ARCHIVE_DEC = '/api/chesscom/player/alexmorgan/games/2026/12';
+export const PROXY_ARCHIVES = [PROXY_ARCHIVE_OCT, PROXY_ARCHIVE_NOV, PROXY_ARCHIVE_DEC];
+export const PROXY_ARCHIVES_URL = '/api/chesscom/player/alexmorgan/games/archives';
+
 export const ITALIAN_PGN = `[Event "Live Chess"]
 [Site "Chess.com"]
 [Date "2026.12.20"]

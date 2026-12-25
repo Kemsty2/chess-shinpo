@@ -8,11 +8,13 @@ import {
 } from '../../db/repositories';
 import {
   ARCHIVES,
-  ARCHIVE_DEC,
-  ARCHIVE_NOV,
-  ARCHIVE_OCT,
   GAME_LOSS,
   MONTH_RECORDS,
+  PROXY_ARCHIVES,
+  PROXY_ARCHIVE_DEC,
+  PROXY_ARCHIVE_NOV,
+  PROXY_ARCHIVE_OCT,
+  PROXY_ARCHIVES_URL,
   USERNAME,
   createFetchMock,
   fakeResponse,
@@ -21,7 +23,7 @@ import { selectArchives, syncChesscomGames, type SyncProgress } from './sync';
 
 let db: ChessShinpoDB;
 
-const ARCHIVES_URL = `https://api.chess.com/pub/player/${USERNAME}/games/archives`;
+const ARCHIVES_URL = PROXY_ARCHIVES_URL;
 const NOW = 5555;
 
 function standardFetch(
@@ -32,9 +34,9 @@ function standardFetch(
 ) {
   const archives = options.archives ?? ARCHIVES;
   const months = options.months ?? {
-    [ARCHIVE_OCT]: [],
-    [ARCHIVE_NOV]: [],
-    [ARCHIVE_DEC]: MONTH_RECORDS,
+    [PROXY_ARCHIVE_OCT]: [],
+    [PROXY_ARCHIVE_NOV]: [],
+    [PROXY_ARCHIVE_DEC]: MONTH_RECORDS,
   };
   return createFetchMock((url) => {
     if (url === ARCHIVES_URL) return fakeResponse({ archives });
@@ -57,14 +59,14 @@ afterEach(async () => {
 
 describe('selectArchives', () => {
   it('sorts and selects the most recent N months, or all', () => {
-    const input = [ARCHIVE_DEC, ARCHIVE_OCT, ARCHIVE_NOV];
-    expect(selectArchives(input, 2)).toEqual([ARCHIVE_NOV, ARCHIVE_DEC]);
-    expect(selectArchives(input, 'all')).toEqual(ARCHIVES);
-    expect(selectArchives(input, 100)).toEqual(ARCHIVES);
-    expect(selectArchives(input, 0)).toEqual([ARCHIVE_DEC]);
-    expect(selectArchives(input, -3)).toEqual([ARCHIVE_DEC]);
-    expect(selectArchives(input, Number.NaN)).toEqual(ARCHIVES);
-    expect(input).toEqual([ARCHIVE_DEC, ARCHIVE_OCT, ARCHIVE_NOV]);
+    const input = [PROXY_ARCHIVE_DEC, PROXY_ARCHIVE_OCT, PROXY_ARCHIVE_NOV];
+    expect(selectArchives(input, 2)).toEqual([PROXY_ARCHIVE_NOV, PROXY_ARCHIVE_DEC]);
+    expect(selectArchives(input, 'all')).toEqual(PROXY_ARCHIVES);
+    expect(selectArchives(input, 100)).toEqual(PROXY_ARCHIVES);
+    expect(selectArchives(input, 0)).toEqual([PROXY_ARCHIVE_DEC]);
+    expect(selectArchives(input, -3)).toEqual([PROXY_ARCHIVE_DEC]);
+    expect(selectArchives(input, Number.NaN)).toEqual(PROXY_ARCHIVES);
+    expect(input).toEqual([PROXY_ARCHIVE_DEC, PROXY_ARCHIVE_OCT, PROXY_ARCHIVE_NOV]);
   });
 });
 
@@ -102,12 +104,14 @@ describe('syncChesscomGames', () => {
     );
     expect(games.every((game) => game.importedAt === NOW)).toBe(true);
 
-    expect(await getSyncedMonthUrls(USERNAME, db)).toEqual(new Set([ARCHIVE_NOV, ARCHIVE_DEC]));
+    expect(await getSyncedMonthUrls(USERNAME, db)).toEqual(
+      new Set([PROXY_ARCHIVE_NOV, PROXY_ARCHIVE_DEC]),
+    );
 
     const calledUrls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls.map(
       (call) => call[0],
     );
-    expect(calledUrls).toEqual([ARCHIVES_URL, ARCHIVE_NOV, ARCHIVE_DEC]);
+    expect(calledUrls).toEqual([ARCHIVES_URL, PROXY_ARCHIVE_NOV, PROXY_ARCHIVE_DEC]);
 
     expect(progress.map((p) => p.stage)).toEqual([
       'archives',
@@ -121,7 +125,7 @@ describe('syncChesscomGames', () => {
       stage: 'fetching',
       completedMonths: 0,
       monthTotal: 2,
-      archiveUrl: ARCHIVE_NOV,
+      archiveUrl: PROXY_ARCHIVE_NOV,
     });
     expect(progress[2]).toMatchObject({ stage: 'saving', completedMonths: 1, savedGames: 0 });
     expect(progress[4]).toMatchObject({ stage: 'saving', completedMonths: 2, savedGames: 3 });
@@ -149,7 +153,7 @@ describe('syncChesscomGames', () => {
     const secondUrls = (secondFetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map(
       (call) => call[0],
     );
-    expect(secondUrls).toEqual([ARCHIVES_URL, ARCHIVE_DEC]);
+    expect(secondUrls).toEqual([ARCHIVES_URL, PROXY_ARCHIVE_DEC]);
     expect((await getProfile(db))?.lastSyncedAt).toBe(NOW + 1000);
 
     const allFetch = standardFetch();
@@ -164,7 +168,7 @@ describe('syncChesscomGames', () => {
     const allUrls = (allFetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map(
       (call) => call[0],
     );
-    expect(allUrls).toEqual([ARCHIVES_URL, ARCHIVE_OCT, ARCHIVE_DEC]);
+    expect(allUrls).toEqual([ARCHIVES_URL, PROXY_ARCHIVE_OCT, PROXY_ARCHIVE_DEC]);
     expect((await getSyncedMonthUrls(USERNAME, db)).size).toBe(3);
   });
 
@@ -220,8 +224,8 @@ describe('syncChesscomGames', () => {
   it('keeps already-saved months when a later month fails', async () => {
     const fetchImpl = standardFetch({
       months: {
-        [ARCHIVE_NOV]: MONTH_RECORDS,
-        [ARCHIVE_DEC]: fakeResponse({}, 404),
+        [PROXY_ARCHIVE_NOV]: MONTH_RECORDS,
+        [PROXY_ARCHIVE_DEC]: fakeResponse({}, 404),
       },
     });
 
@@ -237,7 +241,7 @@ describe('syncChesscomGames', () => {
 
     expect((await getProfile(db))?.lastSyncedAt).toBeNull();
     expect(await getGameCount(USERNAME, db)).toBe(3);
-    expect(await getSyncedMonthUrls(USERNAME, db)).toEqual(new Set([ARCHIVE_NOV]));
+    expect(await getSyncedMonthUrls(USERNAME, db)).toEqual(new Set([PROXY_ARCHIVE_NOV]));
   });
 
   it('aborts before fetching or between months', async () => {
@@ -276,9 +280,10 @@ describe('syncChesscomGames', () => {
 
   it('saves user games with fallback URL id and mapped fields', async () => {
     const record = { ...GAME_LOSS, uuid: undefined };
+    const archives = ['https://api.chess.com/pub/player/alexmorgan/games/2026/12'];
     const fetchImpl = standardFetch({
-      archives: [ARCHIVE_DEC],
-      months: { [ARCHIVE_DEC]: [record] },
+      archives,
+      months: { [PROXY_ARCHIVE_DEC]: [record] },
     });
     const result = await syncChesscomGames({
       username: USERNAME,

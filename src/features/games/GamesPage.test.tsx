@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -13,6 +13,13 @@ function gameFrom(record: Parameters<typeof mapChesscomGame>[0]): GameEntity {
   const mapped = mapChesscomGame(record, USERNAME, 1000);
   if (!mapped) throw new Error('fixture did not map');
   return mapped;
+}
+
+function localDateString(unixSeconds: number): string {
+  const date = new Date(unixSeconds * 1000);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 function renderGames() {
@@ -55,6 +62,7 @@ describe('GamesPage', () => {
     expect(await screen.findByRole('heading', { name: 'No games yet' })).toBeInTheDocument();
     expect(screen.getByText('0 games shown')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Filter by time control' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Per page')).not.toBeInTheDocument();
     expect(screen.queryByText(/Last synced/)).not.toBeInTheDocument();
   });
 
@@ -68,7 +76,7 @@ describe('GamesPage', () => {
     expect(links[0]).toHaveAccessibleName(/vs\. marco/);
     expect(links[1]).toHaveAccessibleName(/vs\. priyas/);
     expect(links[2]).toHaveAccessibleName(/vs\. danielk/);
-    expect(screen.getByText('3 games shown')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–3 of 3 games')).toBeInTheDocument();
 
     const loss = links[2]!;
     expect(loss).toHaveAttribute('href', '/games/game-loss-1');
@@ -107,12 +115,12 @@ describe('GamesPage', () => {
       db,
     );
     renderGames();
-    await screen.findByText('4 games shown');
+    await screen.findByText('Showing 1–4 of 4 games');
 
     const resultGroup = screen.getByRole('group', { name: 'Filter by result' });
     await user.click(within(resultGroup).getByRole('button', { name: 'Win' }));
     await waitFor(() => {
-      expect(screen.getByText('2 games shown')).toBeInTheDocument();
+      expect(screen.getByText('Showing 1–2 of 2 games')).toBeInTheDocument();
     });
     expect(within(resultGroup).getByRole('button', { name: 'Win' })).toHaveAttribute(
       'aria-pressed',
@@ -131,7 +139,7 @@ describe('GamesPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => {
-      expect(screen.getByText('4 games shown')).toBeInTheDocument();
+      expect(screen.getByText('Showing 1–4 of 4 games')).toBeInTheDocument();
     });
     expect(screen.getAllByRole('link')).toHaveLength(4);
     const freshTimeGroup = screen.getByRole('group', { name: 'Filter by time control' });
@@ -142,9 +150,221 @@ describe('GamesPage', () => {
 
     await user.click(within(freshTimeGroup).getByRole('button', { name: 'Rapid' }));
     await waitFor(() => {
-      expect(screen.getByText('2 games shown')).toBeInTheDocument();
+      expect(screen.getByText('Showing 1–2 of 2 games')).toBeInTheDocument();
     });
     expect(screen.getByRole('link', { name: /vs\. casualname/ })).toBeInTheDocument();
     expect(screen.getByText('White · Casual')).toBeInTheDocument();
+  });
+
+  it('paginates the library and resets to page one when filters change', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    const games = Array.from({ length: 12 }, (_, index) =>
+      gameFrom(
+        makeRecord({
+          uuid: `page-game-${index}`,
+          url: `https://www.chess.com/game/live/${2000 + index}`,
+          pgn: GAME_WIN.pgn,
+          end_time: 1767312000 + index * 100,
+          time_class: 'rapid',
+          eco: 'https://www.chess.com/openings/Kings-Pawn-Opening',
+          white: { username: 'alexmorgan', rating: 1200, result: 'win' },
+          black: { username: `opponent${index}`, rating: 1200, result: 'resigned' },
+        }),
+      ),
+    );
+    await upsertGames(games, db);
+    renderGames();
+
+    expect(await screen.findByText('Showing 1–10 of 12 games')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Saved games' });
+    expect(within(list).getAllByRole('link')).toHaveLength(10);
+    expect(within(list).getAllByRole('link')[0]).toHaveAccessibleName(/vs\. opponent11/);
+    expect(within(list).getAllByRole('link')[9]).toHaveAccessibleName(/vs\. opponent2/);
+
+    const pagination = screen.getByRole('navigation', { name: 'Saved games pages' });
+    expect(within(pagination).getByRole('button', { name: 'Previous page' })).toBeDisabled();
+    expect(within(pagination).getByRole('button', { name: 'Page 1' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(pagination).getByText('Page 1 of 2')).toBeInTheDocument();
+
+    await user.click(within(pagination).getByRole('button', { name: 'Next page' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 11–12 of 12 games')).toBeInTheDocument();
+    });
+    const pageTwoLinks = within(screen.getByRole('list', { name: 'Saved games' })).getAllByRole(
+      'link',
+    );
+    expect(pageTwoLinks).toHaveLength(2);
+    expect(pageTwoLinks[0]).toHaveAccessibleName(/vs\. opponent1/);
+    expect(pageTwoLinks[1]).toHaveAccessibleName(/vs\. opponent0/);
+    expect(
+      within(screen.getByRole('navigation', { name: 'Saved games pages' })).getByRole('button', {
+        name: 'Page 2',
+      }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Saved games pages' })).getByRole('button', {
+        name: 'Next page',
+      }),
+    ).toBeDisabled();
+
+    // Searching resets to page one even though all games still match.
+    await user.type(screen.getByLabelText('Search'), 'opponent');
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1–10 of 12 games')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
+
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 11–12 of 12 games')).toBeInTheDocument();
+    });
+
+    // Choosing a filter returns to page one.
+    await user.click(
+      within(screen.getByRole('group', { name: 'Filter by result' })).getByRole('button', {
+        name: 'Win',
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1–10 of 12 games')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
+
+    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 11–12 of 12 games')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1–10 of 12 games')).toBeInTheDocument();
+    });
+  });
+
+  it('changes the page size, hides pagination for one page and resets to page one', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    const games = Array.from({ length: 12 }, (_, index) =>
+      gameFrom(
+        makeRecord({
+          uuid: `size-game-${index}`,
+          url: `https://www.chess.com/game/live/${3000 + index}`,
+          pgn: GAME_WIN.pgn,
+          end_time: 1767312000 + index * 100,
+          time_class: 'rapid',
+          eco: 'https://www.chess.com/openings/Kings-Pawn-Opening',
+          white: { username: 'alexmorgan', rating: 1200, result: 'win' },
+          black: { username: `player${index}`, rating: 1200, result: 'resigned' },
+        }),
+      ),
+    );
+    await upsertGames(games, db);
+    renderGames();
+
+    expect(await screen.findByText('Showing 1–10 of 12 games')).toBeInTheDocument();
+    const pageSizeSelect = screen.getByLabelText('Per page');
+    expect(pageSizeSelect).toHaveValue('10');
+    expect(
+      within(pageSizeSelect)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['10', '25', '50', '100']);
+
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 11–12 of 12 games')).toBeInTheDocument();
+    });
+
+    await user.selectOptions(pageSizeSelect, '25');
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1–12 of 12 games')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('navigation', { name: 'Saved games pages' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(12);
+
+    await user.selectOptions(pageSizeSelect, '50');
+    expect(screen.getByText('Showing 1–12 of 12 games')).toBeInTheDocument();
+    expect(pageSizeSelect).toHaveValue('50');
+
+    await user.selectOptions(pageSizeSelect, '10');
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1–10 of 12 games')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('navigation', { name: 'Saved games pages' })).toBeInTheDocument();
+  });
+
+  it('searches games and filters by date range, and clears all filters', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_LOSS), gameFrom(GAME_WIN), gameFrom(GAME_DRAW)], db);
+    renderGames();
+
+    expect(await screen.findByText('Showing 1–3 of 3 games')).toBeInTheDocument();
+    const searchInput = screen.getByLabelText('Search');
+
+    await user.type(searchInput, 'italian');
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1 of 1 game')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: /vs\. danielk/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /vs\. marco/ })).not.toBeInTheDocument();
+
+    await user.clear(searchInput);
+    await user.type(searchInput, 'marco');
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /vs\. marco/ })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('link', { name: /vs\. danielk/ })).not.toBeInTheDocument();
+
+    await user.clear(searchInput);
+    await user.type(searchInput, 'C20');
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /vs\. priyas/ })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('link', { name: /vs\. marco/ })).not.toBeInTheDocument();
+
+    await user.clear(searchInput);
+    await user.type(searchInput, 'no-such-opponent');
+    expect(
+      await screen.findByRole('heading', { name: 'No games match these filters' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1–3 of 3 games')).toBeInTheDocument();
+    });
+    expect(searchInput).toHaveValue('');
+    expect(screen.getAllByRole('link')).toHaveLength(3);
+
+    const fromInput = screen.getByLabelText('From');
+    const toInput = screen.getByLabelText('To');
+    const lossDay = localDateString(GAME_LOSS.end_time!);
+
+    fireEvent.change(fromInput, { target: { value: lossDay } });
+    fireEvent.change(toInput, { target: { value: lossDay } });
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1 of 1 game')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: /vs\. danielk/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /vs\. priyas/ })).not.toBeInTheDocument();
+
+    fireEvent.change(fromInput, { target: { value: localDateString(GAME_DRAW.end_time!) } });
+    fireEvent.change(toInput, { target: { value: lossDay } });
+    expect(
+      await screen.findByRole('heading', { name: 'No games match these filters' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1–3 of 3 games')).toBeInTheDocument();
+    });
+    expect(fromInput).toHaveValue('');
+    expect(toInput).toHaveValue('');
+    expect(screen.getAllByRole('link')).toHaveLength(3);
   });
 });

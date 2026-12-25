@@ -6,8 +6,13 @@
 
 html {
   min-height: 100%;
+  color-scheme: light;
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 body {
