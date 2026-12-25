@@ -14,11 +14,12 @@ const PHASES = [
   'App shell & primitives',
   'Import & game viewer',
   'Engine analysis',
-  'Review, puzzles & lessons',
+  'Game review UI',
+  'Puzzles & lessons',
   'Polish & release',
 ] as const;
 
-const COMPLETED_PHASES = 4;
+const COMPLETED_PHASES = 5;
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -51,8 +52,8 @@ export function HomePage() {
           </h2>
           <p className={styles.heroText}>
             {hasGames
-              ? 'Open your library to replay games move by move. Local engine analysis is ready; game review and mistake-driven puzzles come next.'
-              : 'Sync your public chess.com games, replay them move by move, and get ready for local analysis.'}
+              ? 'Open your library to replay games, analyze them locally with Stockfish, and review the mistakes that swung the game. Mistake-driven puzzles and lessons come next.'
+              : 'Sync your public chess.com games, analyze them locally with Stockfish, and review your mistakes move by move.'}
           </p>
           <div className={styles.heroActions}>
             <Button
@@ -97,16 +98,16 @@ export function HomePage() {
 
       <section className={styles.featureGrid} aria-label="What is ready">
         <Card className={styles.featureCard}>
-          <span className={styles.kicker}>Tokens</span>
-          <h3 className={styles.featureTitle}>Clubhouse Editorial</h3>
+          <span className={styles.kicker}>Review</span>
+          <h3 className={styles.featureTitle}>Mistake review</h3>
           <p className={styles.featureText}>
-            Light default, Night Club dark, semantic severity tokens and board colours in one CSS
-            file.
+            Eval chart, accuracy stats, mistake cards, best-line viewer and board arrows for every
+            analyzed game.
           </p>
           <div className={styles.chips}>
-            <Chip tone="green">Light default</Chip>
-            <Chip>Dark</Chip>
-            <Chip>AA contrast</Chip>
+            <Chip tone="coral">Game review</Chip>
+            <Chip>Board arrows</Chip>
+            <Chip>Best line</Chip>
           </div>
         </Card>
 

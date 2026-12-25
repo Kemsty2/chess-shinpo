@@ -64,3 +64,66 @@ export function fenToSquares(fen: string): BoardSquare[] {
 export function orientSquares(squares: BoardSquare[], orientation: Orientation): BoardSquare[] {
   return orientation === 'white' ? squares : [...squares].reverse();
 }
+
+export interface BoardPoint {
+  x: number;
+  y: number;
+}
+
+const SQUARE_PATTERN = /^[a-h][1-8]$/;
+
+/** Returns a square's centre in an 8x8 board coordinate system. */
+export function squareCenter(
+  square: string,
+  orientation: Orientation = 'white',
+): BoardPoint | null {
+  if (!SQUARE_PATTERN.test(square)) return null;
+  const file = square.charCodeAt(0) - 'a'.charCodeAt(0);
+  const rank = Number(square[1]);
+  return {
+    x: (orientation === 'white' ? file : 7 - file) + 0.5,
+    y: (orientation === 'white' ? 8 - rank : rank - 1) + 0.5,
+  };
+}
+
+export interface ArrowGeometry {
+  line: { x1: number; y1: number; x2: number; y2: number };
+  head: string;
+}
+
+/** Builds a shortened arrow shaft and triangular head in board units. */
+export function arrowSvgGeometry(
+  arrow: { from: string; to: string },
+  orientation: Orientation = 'white',
+): ArrowGeometry | null {
+  const from = squareCenter(arrow.from, orientation);
+  const to = squareCenter(arrow.to, orientation);
+  if (!from || !to) return null;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 0.001) return null;
+
+  const ux = dx / length;
+  const uy = dy / length;
+  const startX = from.x + ux * 0.28;
+  const startY = from.y + uy * 0.28;
+  const tipX = to.x - ux * 0.18;
+  const tipY = to.y - uy * 0.18;
+  const baseX = tipX - ux * 0.42;
+  const baseY = tipY - uy * 0.42;
+  const perpX = -uy;
+  const perpY = ux;
+  const halfWidth = 0.22;
+
+  const head = [
+    `${tipX},${tipY}`,
+    `${baseX + perpX * halfWidth},${baseY + perpY * halfWidth}`,
+    `${baseX - perpX * halfWidth},${baseY - perpY * halfWidth}`,
+  ].join(' ');
+
+  return {
+    line: { x1: startX, y1: startY, x2: baseX, y2: baseY },
+    head,
+  };
+}

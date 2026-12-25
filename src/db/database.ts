@@ -93,6 +93,8 @@ export interface MoveEvalEntity {
   evalAfter: EngineScore;
   bestMove: string | null;
   bestMoveSan: string | null;
+  /** Best-play principal variation in UCI notation when available. */
+  bestLine?: string[];
   playedBest: boolean;
   moverWinPercentBefore: number;
   moverWinPercentAfter: number;

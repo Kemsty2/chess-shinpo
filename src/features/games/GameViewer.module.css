@@ -156,7 +156,15 @@
   white-space: nowrap;
 }
 
+.boardArea {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
 .boardFrame {
+  min-width: 0;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -201,6 +209,24 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+}
+
+.tabRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tabPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.mistakeList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .panelHeader {
@@ -252,6 +278,9 @@
 }
 
 .moveButton {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
   padding: 5px 8px;
   border: 0;
   border-radius: 8px;
@@ -263,6 +292,29 @@
   line-height: 1.4;
   text-align: left;
   transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.moveMark {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.markBest {
+  color: var(--success);
+}
+
+.markInaccuracy {
+  color: var(--inaccuracy);
+}
+
+.markMistake {
+  color: var(--mistake);
+}
+
+.markBlunder {
+  color: var(--blunder);
 }
 
 .moveButton:hover {
@@ -317,6 +369,10 @@
 
   .boardColumn {
     max-width: none;
+  }
+
+  .boardArea {
+    grid-template-columns: 1fr;
   }
 
   .moveList {

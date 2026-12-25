@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Board } from '../../components/chess/Board';
+import { Board, type BoardArrow } from '../../components/chess/Board';
+import { Chip } from '../../components/ui/Chip';
 import { cx } from '../../components/ui/cx';
-import { ErrorState } from '../../components/ui/Feedback';
+import { EmptyState, ErrorState } from '../../components/ui/Feedback';
 import { IconButton } from '../../components/ui/IconButton';
 import {
   ChevronLeftIcon,
@@ -12,12 +13,38 @@ import {
   PauseIcon,
   PlayIcon,
 } from '../../components/ui/icons';
-import type { GameEntity, GameOutcome, GamePlayer } from '../../db/database';
+import { Pill } from '../../components/ui/Pill';
+import type {
+  AnalysisEntity,
+  GameEntity,
+  GameOutcome,
+  GamePlayer,
+  MoveEvalEntity,
+} from '../../db/database';
+import { parseUciMove } from '../analysis/uci';
+import type { EngineClient } from '../analysis/types';
+import { EvalBar } from '../review/EvalBar';
+import { LineViewer } from '../review/LineViewer';
+import { MistakeCard } from '../review/MistakeCard';
+import { ReviewPanel } from '../review/ReviewPanel';
+import {
+  bestLineUci,
+  buildBestLine,
+  formatMoveLabel,
+  getMistakeMoves,
+  getPositionEvaluation,
+  isSevereClassification,
+} from '../review/review';
+import { useGameAnalysis } from '../review/useGameAnalysis';
 import { formatGameDate, formatOutcomeLabel, formatTimeClass, formatTimeControl } from './format';
-import { formatPlyLabel, getFenAtPly, parsePgn, type ParsedGame, type ParsedMove } from './pgn';
+import { MoveList } from './MoveList';
+import { formatPlyLabel, getFenAtPly, parsePgn, type ParsedGame } from './pgn';
 import styles from './GameViewer.module.css';
 
 const AUTOPLAY_INTERVAL_MS = 700;
+
+type ReviewTab = 'review' | 'moves' | 'mistakes';
+type RunAnalysis = NonNullable<Parameters<typeof useGameAnalysis>[0]['runAnalysis']>;
 
 const OUTCOME_CLASS: Record<GameOutcome, string | undefined> = {
   win: styles.resultWin,
@@ -51,18 +78,93 @@ function PlayerStrip({
   );
 }
 
-function LoadedViewer({ game, parsed }: { game: GameEntity; parsed: ParsedGame }) {
+function statusFor(
+  analysis: AnalysisEntity | null,
+  running: boolean,
+  cancelling: boolean,
+  progress: { completedMoves: number; totalMoves: number } | null,
+  totalMoves: number,
+  failedError: string | null,
+): { label: string; tone: 'neutral' | 'green' | 'coral' } {
+  if (running) {
+    const completed = progress?.completedMoves ?? 0;
+    const total = progress?.totalMoves ?? totalMoves;
+    const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return { label: cancelling ? 'Cancelling…' : `Analyzing ${percent}%`, tone: 'coral' };
+  }
+  if (failedError !== null || analysis?.status === 'failed') {
+    return { label: 'Analysis failed', tone: 'neutral' };
+  }
+  if (
+    analysis &&
+    analysis.status === 'done' &&
+    analysis.totalMoves === totalMoves &&
+    analysis.analyzedMoves >= analysis.totalMoves
+  ) {
+    return { label: `Analyzed · depth ${analysis.depth}`, tone: 'green' };
+  }
+  if (analysis) {
+    const percent =
+      analysis.totalMoves > 0
+        ? Math.round((analysis.analyzedMoves / analysis.totalMoves) * 100)
+        : 0;
+    return { label: `Paused · ${percent}%`, tone: 'neutral' };
+  }
+  return { label: 'Not analyzed', tone: 'neutral' };
+}
+
+function LoadedViewer({
+  game,
+  parsed,
+  analysis,
+  moveEvals,
+  createEngine,
+  runAnalysis,
+}: {
+  game: GameEntity;
+  parsed: ParsedGame;
+  analysis: AnalysisEntity | null;
+  moveEvals: MoveEvalEntity[];
+  createEngine?: () => EngineClient;
+  runAnalysis?: RunAnalysis;
+}) {
   const navigate = useNavigate();
   const moves = parsed.moves;
   const lastPly = moves.length;
   const [ply, setPly] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [activeTab, setActiveTab] = useState<ReviewTab>('review');
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const moveListRef = useRef<HTMLDivElement>(null);
+  const {
+    state: runState,
+    analyze,
+    cancel,
+  } = useGameAnalysis({
+    gameId: game.id,
+    createEngine,
+    runAnalysis,
+  });
+
+  const moveEvalsByPly = useMemo(
+    () => new Map(moveEvals.map((row) => [row.ply, row])),
+    [moveEvals],
+  );
+  const mistakes = useMemo(() => getMistakeMoves(moveEvals), [moveEvals]);
+  const currentRow = ply > 0 ? moveEvalsByPly.get(ply) : undefined;
+  const currentLineUci = useMemo(() => (currentRow ? bestLineUci(currentRow) : []), [currentRow]);
+  const currentLine = useMemo(
+    () => (currentRow ? buildBestLine(currentRow.fenBefore, currentLineUci) : []),
+    [currentRow, currentLineUci],
+  );
+  const previewMove = previewIndex !== null ? currentLine[previewIndex] : undefined;
+  const evalInfo = useMemo(() => getPositionEvaluation(moveEvals, ply), [moveEvals, ply]);
 
   useEffect(() => {
     if (!isPlaying || ply >= lastPly) return;
     const timer = window.setTimeout(() => {
       const next = Math.min(ply + 1, lastPly);
+      setPreviewIndex(null);
       setPly(next);
       if (next >= lastPly) setIsPlaying(false);
     }, AUTOPLAY_INTERVAL_MS);
@@ -80,6 +182,7 @@ function LoadedViewer({ game, parsed }: { game: GameEntity; parsed: ParsedGame }
 
   const jumpTo = (target: number) => {
     setIsPlaying(false);
+    setPreviewIndex(null);
     setPly(Math.min(lastPly, Math.max(0, target)));
   };
 
@@ -90,6 +193,7 @@ function LoadedViewer({ game, parsed }: { game: GameEntity; parsed: ParsedGame }
       return;
     }
     if (ply >= lastPly) setPly(0);
+    setPreviewIndex(null);
     setIsPlaying(true);
   };
 
@@ -116,26 +220,57 @@ function LoadedViewer({ game, parsed }: { game: GameEntity; parsed: ParsedGame }
     }
   };
 
+  const handleAnalyze = (depth: number) => {
+    setActiveTab('review');
+    void analyze(depth);
+  };
+
   const goBack = () => navigate('/games');
 
   const currentMove = ply > 0 ? (moves[ply - 1] ?? null) : null;
   const currentLabel = currentMove ? formatPlyLabel(currentMove) : 'Starting position';
-  const currentFen = getFenAtPly(parsed, ply);
-  const lastMove = currentMove ? { from: currentMove.from, to: currentMove.to } : null;
+  const displayedFen = previewMove ? previewMove.fenAfter : getFenAtPly(parsed, ply);
+  const displayedLabel = previewMove ? `Best line · ${formatMoveLabel(previewMove)}` : currentLabel;
+  const lastMove = previewMove
+    ? { from: previewMove.from, to: previewMove.to }
+    : currentMove
+      ? { from: currentMove.from, to: currentMove.to }
+      : null;
   const orientation = game.userColor === 'black' ? 'black' : 'white';
   const topPlayer = orientation === 'white' ? game.black : game.white;
   const bottomPlayer = orientation === 'white' ? game.white : game.black;
   const topColor = orientation === 'white' ? 'Black' : 'White';
   const bottomColor = orientation === 'white' ? 'White' : 'Black';
 
-  const rows: Array<{ number: number; white: ParsedMove | null; black: ParsedMove | null }> = [];
-  for (let index = 0; index < moves.length; index += 2) {
-    rows.push({
-      number: index / 2 + 1,
-      white: moves[index] ?? null,
-      black: moves[index + 1] ?? null,
-    });
-  }
+  const arrows = useMemo<BoardArrow[]>(() => {
+    if (previewMove || !currentRow) return [];
+    const list: BoardArrow[] = [];
+    const best = currentRow.bestMove ? parseUciMove(currentRow.bestMove) : null;
+    if (best) {
+      list.push({ from: best.from, to: best.to, tone: 'best' });
+    }
+    if (
+      isSevereClassification(currentRow.classification) &&
+      currentRow.uci !== currentRow.bestMove
+    ) {
+      list.push({ from: currentRow.from, to: currentRow.to, tone: 'mistake' });
+    }
+    return list;
+  }, [currentRow, previewMove]);
+
+  const status = statusFor(
+    analysis,
+    runState.running,
+    runState.cancelling,
+    runState.progress,
+    lastPly,
+    runState.error,
+  );
+  const analysisComplete =
+    analysis !== null &&
+    analysis.status === 'done' &&
+    analysis.totalMoves === lastPly &&
+    analysis.analyzedMoves >= analysis.totalMoves;
 
   return (
     <div
@@ -167,6 +302,7 @@ function LoadedViewer({ game, parsed }: { game: GameEntity; parsed: ParsedGame }
           </p>
         </div>
         <div className={styles.headerChips}>
+          <Chip tone={status.tone}>{status.label}</Chip>
           <span className={cx(styles.resultChip, OUTCOME_CLASS[game.userOutcome])}>
             {formatOutcomeLabel(game.userOutcome)}
           </span>
@@ -176,13 +312,17 @@ function LoadedViewer({ game, parsed }: { game: GameEntity; parsed: ParsedGame }
       <div className={styles.layout}>
         <section className={styles.boardColumn} aria-label="Board and move controls">
           <PlayerStrip player={topPlayer} colorLabel={topColor} />
-          <div className={styles.boardFrame}>
-            <Board
-              fen={currentFen}
-              orientation={orientation}
-              lastMove={lastMove}
-              ariaLabel={`Chess board at ${currentLabel}`}
-            />
+          <div className={styles.boardArea}>
+            <EvalBar score={evalInfo?.score ?? null} sideToMove={evalInfo?.sideToMove ?? 'w'} />
+            <div className={styles.boardFrame}>
+              <Board
+                fen={displayedFen}
+                orientation={orientation}
+                lastMove={lastMove}
+                arrows={arrows}
+                ariaLabel={`Chess board at ${displayedLabel}`}
+              />
+            </div>
           </div>
           <PlayerStrip player={bottomPlayer} colorLabel={bottomColor} isUser />
 
@@ -231,50 +371,104 @@ function LoadedViewer({ game, parsed }: { game: GameEntity; parsed: ParsedGame }
               </IconButton>
             </div>
             <span className={styles.currentMove} aria-live="polite">
-              {currentLabel}
+              {displayedLabel}
             </span>
           </div>
+
+          {currentRow && currentLineUci.length > 0 && (
+            <LineViewer
+              fenBefore={currentRow.fenBefore}
+              line={currentLineUci}
+              activeIndex={previewIndex}
+              onSelect={(index) => {
+                setIsPlaying(false);
+                setPreviewIndex(index);
+              }}
+              onClear={() => setPreviewIndex(null)}
+            />
+          )}
+
           <p className={styles.keyboardHint}>Use ← → to step through moves, Home / End to jump.</p>
         </section>
 
-        <aside className={styles.sidePanel} aria-label="Move list">
-          <div className={styles.panelHeader}>
-            <span className={styles.panelTitle}>Moves</span>
-            <span className={styles.panelMeta}>
-              {Math.ceil(lastPly / 2)} {Math.ceil(lastPly / 2) === 1 ? 'move' : 'moves'} · {lastPly}{' '}
-              {lastPly === 1 ? 'ply' : 'plies'}
-            </span>
+        <aside className={styles.sidePanel} aria-label="Game review">
+          <div className={styles.tabRow} role="group" aria-label="Review sections">
+            <Pill active={activeTab === 'review'} onClick={() => setActiveTab('review')}>
+              Review
+            </Pill>
+            <Pill active={activeTab === 'moves'} onClick={() => setActiveTab('moves')}>
+              Moves
+            </Pill>
+            <Pill active={activeTab === 'mistakes'} onClick={() => setActiveTab('mistakes')}>
+              {mistakes.length > 0 ? `Mistakes · ${mistakes.length}` : 'Mistakes'}
+            </Pill>
           </div>
 
-          <div className={styles.moveList} ref={moveListRef} aria-label="Move navigation">
-            {rows.length === 0 ? (
-              <p className={styles.noMoves}>No moves in this game.</p>
-            ) : (
-              rows.map((row) => (
-                <div key={row.number} className={styles.moveRow}>
-                  <span className={styles.moveNumber}>{row.number}.</span>
-                  {[row.white, row.black].map((move, index) =>
-                    move ? (
-                      <button
-                        key={move.ply}
-                        type="button"
-                        className={cx(
-                          styles.moveButton,
-                          ply === move.ply && styles.moveButtonActive,
-                        )}
-                        aria-current={ply === move.ply ? 'step' : undefined}
-                        onClick={() => jumpTo(move.ply)}
-                      >
-                        {move.san}
-                      </button>
-                    ) : (
-                      <span key={`empty-${index}`} className={styles.moveEmpty} />
-                    ),
-                  )}
+          {activeTab === 'review' && (
+            <ReviewPanel
+              parsed={parsed}
+              analysis={analysis}
+              moveEvals={moveEvals}
+              runState={runState}
+              currentPly={ply}
+              onSelectPly={jumpTo}
+              onAnalyze={handleAnalyze}
+              onCancel={cancel}
+              onOpenMistakes={() => setActiveTab('mistakes')}
+              onOpenMoves={() => setActiveTab('moves')}
+            />
+          )}
+
+          {activeTab === 'moves' && (
+            <div className={styles.tabPanel}>
+              <div className={styles.panelHeader}>
+                <span className={styles.panelTitle}>Moves</span>
+                <span className={styles.panelMeta}>
+                  {Math.ceil(lastPly / 2)} {Math.ceil(lastPly / 2) === 1 ? 'move' : 'moves'} ·{' '}
+                  {lastPly} {lastPly === 1 ? 'ply' : 'plies'}
+                </span>
+              </div>
+              <MoveList
+                moves={moves}
+                moveEvalsByPly={moveEvalsByPly}
+                currentPly={ply}
+                onSelectPly={jumpTo}
+                listRef={moveListRef}
+              />
+            </div>
+          )}
+
+          {activeTab === 'mistakes' && (
+            <div className={styles.tabPanel}>
+              <div className={styles.panelHeader}>
+                <span className={styles.panelTitle}>Mistakes</span>
+                <span className={styles.panelMeta}>
+                  {mistakes.length} {mistakes.length === 1 ? 'move' : 'moves'} to review
+                </span>
+              </div>
+              {mistakes.length === 0 ? (
+                <EmptyState
+                  title={analysisComplete ? 'Clean game — 0 mistakes' : 'No mistakes to show yet'}
+                  description={
+                    analysisComplete
+                      ? 'No inaccuracies, mistakes, or blunders at this depth.'
+                      : 'Analyze the game to list inaccuracies, mistakes, and blunders here.'
+                  }
+                />
+              ) : (
+                <div className={styles.mistakeList}>
+                  {mistakes.map((move) => (
+                    <MistakeCard
+                      key={move.ply}
+                      move={move}
+                      selected={ply === move.ply}
+                      onShowOnBoard={(entry) => jumpTo(entry.ply)}
+                    />
+                  ))}
                 </div>
-              ))
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           <div className={styles.infoBox}>
             <div className={styles.infoRow}>
@@ -306,7 +500,21 @@ function LoadedViewer({ game, parsed }: { game: GameEntity; parsed: ParsedGame }
   );
 }
 
-export function GameViewer({ game }: { game: GameEntity }) {
+export interface GameViewerProps {
+  game: GameEntity;
+  analysis?: AnalysisEntity | null;
+  moveEvals?: MoveEvalEntity[];
+  createEngine?: () => EngineClient;
+  runAnalysis?: RunAnalysis;
+}
+
+export function GameViewer({
+  game,
+  analysis = null,
+  moveEvals = [],
+  createEngine,
+  runAnalysis,
+}: GameViewerProps) {
   const navigate = useNavigate();
   const parsedResult = useMemo(() => {
     try {
@@ -330,5 +538,14 @@ export function GameViewer({ game }: { game: GameEntity }) {
     );
   }
 
-  return <LoadedViewer game={game} parsed={parsedResult.parsed} />;
+  return (
+    <LoadedViewer
+      game={game}
+      parsed={parsedResult.parsed}
+      analysis={analysis}
+      moveEvals={moveEvals}
+      createEngine={createEngine}
+      runAnalysis={runAnalysis}
+    />
+  );
 }

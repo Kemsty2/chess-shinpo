@@ -323,6 +323,12 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
         evalAfter: evalAfter.score,
         bestMove: evalBefore.bestMove,
         bestMoveSan: uciToSan(fenBefore, evalBefore.bestMove),
+        bestLine:
+          evalBefore.pv.length > 0
+            ? [...evalBefore.pv]
+            : evalBefore.bestMove
+              ? [evalBefore.bestMove]
+              : [],
         playedBest: metrics.playedBest,
         moverWinPercentBefore: metrics.moverWinPercentBefore,
         moverWinPercentAfter: metrics.moverWinPercentAfter,

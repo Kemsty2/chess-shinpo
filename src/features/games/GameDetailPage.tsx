@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { getAnalysis, getMoveEvals } from '../../db/analysisRepositories';
 import { getGame } from '../../db/repositories';
 import { GameViewer } from './GameViewer';
 import styles from './GamesPage.module.css';
@@ -10,9 +11,15 @@ import styles from './GamesPage.module.css';
 export function GameDetailPage() {
   const { gameId = '' } = useParams();
   const navigate = useNavigate();
-  const game = useLiveQuery(async () => (gameId ? getGame(gameId) : null), [gameId]);
+  const record = useLiveQuery(async () => {
+    if (!gameId) return { game: null, analysis: null, moves: [] };
+    const game = await getGame(gameId);
+    if (!game) return { game: null, analysis: null, moves: [] };
+    const [analysis, moves] = await Promise.all([getAnalysis(gameId), getMoveEvals(gameId)]);
+    return { game, analysis, moves };
+  }, [gameId]);
 
-  if (game === undefined) {
+  if (record === undefined) {
     return (
       <div className={styles.loadingBlock} role="status">
         <span className="sr-only">Loading game…</span>
@@ -22,7 +29,7 @@ export function GameDetailPage() {
     );
   }
 
-  if (game === null) {
+  if (record.game === null) {
     return (
       <div className={styles.page}>
         <PageHeader
@@ -43,5 +50,12 @@ export function GameDetailPage() {
     );
   }
 
-  return <GameViewer game={game} />;
+  return (
+    <GameViewer
+      key={record.game.id}
+      game={record.game}
+      analysis={record.analysis}
+      moveEvals={record.moves}
+    />
+  );
 }

@@ -3,9 +3,10 @@
 Chess Shinpo is a phone-first PWA that imports your public chess.com games, analyzes your
 mistakes locally with Stockfish, and turns them into lessons and puzzles.
 
-**Current milestone: Phase 2 complete — chess.com sync, IndexedDB library, filters, PGN game
-viewer, and the local Stockfish WASM analysis pipeline (eval math, classification, tags,
-cache/progress/cancel/resume). Next: Phase 3 — game review UI.**
+**Current milestone: Phase 3 complete — chess.com sync, IndexedDB library, filters, PGN game
+viewer, local Stockfish WASM analysis pipeline, and the game review UI (analyze/progress/cancel/
+resume, eval bar + chart, mistake cards, best-line viewer, board arrows). Next: Phase 4 —
+puzzle generation, lessons and spaced repetition.**
 
 ## Commands
 
@@ -55,24 +56,28 @@ src/
   app/                 AppShell, theme provider/toggle, routing shell styles
   components/
     brand/             Logo mark + wordmark
-    chess/             Board + board-utils (FEN → squares, orientation)
+    chess/             Board + board-utils (FEN → squares, orientation, SVG arrow geometry)
     ui/                Button, IconButton, SeverityBadge, Card, Chip, Pill,
                        ProgressBar, Feedback (Skeleton/EmptyState/ErrorState), PageHeader, icons
   db/                  Dexie database schema (v2) + repositories
                        (profile, games, syncMonths, analyses, moveEvals, evalCache)
   features/
     import/            chess.com client, game mapper, sync service, SyncPanel
-    games/             GamesPage (library + filters), GameDetailPage, GameViewer,
-                       pgn parser, formatting helpers
+    games/             GamesPage (library + filters), GameDetailPage (live game/analysis
+                       query), GameViewer, MoveList (classification marks), pgn parser,
+                       formatting helpers
     analysis/          Stockfish WASM worker wrapper, UCI/FEN helpers, eval math,
                        classification, mistake tags, resumable analyzeGame pipeline
+    review/            review helpers (eval formatting/series, best lines, mistake copy),
+                       useGameAnalysis, ReviewPanel (trigger/progress/cancel/resume, stats,
+                       chart), EvalBar, EvalChart, MistakeCard, LineViewer
   lib/                 shared helpers (abort errors)
   pages/               HomePage + placeholder Puzzles/Progress/404
   styles/              fonts.css, tokens.css, global.css
   test/                Vitest setup + fixtures
   App.tsx              AppRoutes + BrowserRouter App
   main.tsx             Entry: fonts, tokens, global CSS, render
-tests/e2e/             Playwright shell, games, and real-engine smoke tests
+tests/e2e/             Playwright shell, games, review and real-engine smoke tests
 ```
 
 ## Data flow & API rules
@@ -102,7 +107,14 @@ tests/e2e/             Playwright shell, games, and real-engine smoke tests
   it completes. `analyzeGame` skips completed same-depth analyses, resumes cancelled/failed runs
   from saved rows/cache, marks aborts `cancelled` (game stays `pending`), and marks failures
   `failed`. Classification defaults: win% drop 10 / 20 / 30 → inaccuracy / mistake / blunder;
-  engine best move is always `best`; tags only apply to inaccuracy/mistake/blunder.
+  engine best move is always `best`; tags only apply to inaccuracy/mistake/blunder. Move rows
+  persist the best-play `bestLine` (engine PV in UCI) for the review line viewer.
+- **Game review:** `GameDetailPage` live-queries the game, its `analyses` row and `moveEvals`;
+  `GameViewer` defaults to the Review tab (analyze CTA when missing, progress/cancel/resume,
+  accuracy stats, eval chart, mistake cards), with Moves (classification marks) and Mistakes
+  tabs. Selecting a move highlights the best move (green arrow) and the played severe mistake
+  (red arrow) on the board; best-line tokens can preview positions on the board. Stored evals
+  are side-to-move POV; `features/review/review.ts` converts to White POV for the eval bar/chart.
 - **Add tests** for new behavior; keep coverage ≥ 80% (lines, branches, functions, statements).
 
 ## Design system rules
@@ -140,6 +152,6 @@ tests/e2e/             Playwright shell, games, and real-engine smoke tests
 - [x] Phase 0: scaffold, design tokens, primitives, PWA shell.
 - [x] Phase 1: chess.com sync + proxy, IndexedDB library, filters, PGN game viewer.
 - [x] Phase 2: Stockfish WASM Web Worker analysis pipeline (eval math, classification, tags).
-- [ ] Phase 3: Game review UI (eval chart, mistake cards, board arrows, line viewer).
+- [x] Phase 3: Game review UI (eval chart, mistake cards, board arrows, line viewer).
 - [ ] Phase 4: puzzle generation, lessons/themes, spaced repetition, review dashboard.
 - [ ] Phase 5: progress charts, settings, backup export/import, accessibility/PWA polish.

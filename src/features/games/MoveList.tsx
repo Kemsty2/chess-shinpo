@@ -1,0 +1,96 @@
+import type { RefObject } from 'react';
+import { cx } from '../../components/ui/cx';
+import type { MoveEvalEntity } from '../../db/database';
+import type { MoveClassification } from '../analysis/types';
+import { classificationMark } from '../review/review';
+import type { ParsedMove } from './pgn';
+import styles from './GameViewer.module.css';
+
+export interface MoveListProps {
+  moves: ParsedMove[];
+  moveEvalsByPly: ReadonlyMap<number, MoveEvalEntity>;
+  currentPly: number;
+  onSelectPly: (ply: number) => void;
+  listRef?: RefObject<HTMLDivElement | null>;
+}
+
+const MARK_CLASS: Record<MoveClassification, string | undefined> = {
+  best: styles.markBest,
+  good: undefined,
+  inaccuracy: styles.markInaccuracy,
+  mistake: styles.markMistake,
+  blunder: styles.markBlunder,
+};
+
+export function MoveList({
+  moves,
+  moveEvalsByPly,
+  currentPly,
+  onSelectPly,
+  listRef,
+}: MoveListProps) {
+  const rows: Array<{ number: number; white: ParsedMove | null; black: ParsedMove | null }> = [];
+  for (let index = 0; index < moves.length; index += 2) {
+    rows.push({
+      number: index / 2 + 1,
+      white: moves[index] ?? null,
+      black: moves[index + 1] ?? null,
+    });
+  }
+
+  return (
+    <div className={styles.moveList} ref={listRef} aria-label="Move navigation">
+      {rows.length === 0 ? (
+        <p className={styles.noMoves}>No moves in this game.</p>
+      ) : (
+        rows.map((row) => (
+          <div key={row.number} className={styles.moveRow}>
+            <span className={styles.moveNumber}>{row.number}.</span>
+            {[row.white, row.black].map((move, index) =>
+              move ? (
+                <MoveButton
+                  key={move.ply}
+                  move={move}
+                  row={moveEvalsByPly.get(move.ply)}
+                  active={currentPly === move.ply}
+                  onSelect={() => onSelectPly(move.ply)}
+                />
+              ) : (
+                <span key={`empty-${index}`} className={styles.moveEmpty} />
+              ),
+            )}
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+function MoveButton({
+  move,
+  row,
+  active,
+  onSelect,
+}: {
+  move: ParsedMove;
+  row: MoveEvalEntity | undefined;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const mark = row ? classificationMark(row.classification) : '';
+  return (
+    <button
+      type="button"
+      className={cx(styles.moveButton, active && styles.moveButtonActive)}
+      aria-current={active ? 'step' : undefined}
+      onClick={onSelect}
+    >
+      <span>{move.san}</span>
+      {mark && row && (
+        <span className={cx(styles.moveMark, MARK_CLASS[row.classification])} aria-hidden="true">
+          {mark}
+        </span>
+      )}
+    </button>
+  );
+}

@@ -1,0 +1,138 @@
+import { useMemo } from 'react';
+import { cx } from '../../components/ui/cx';
+import type { MoveEvalEntity } from '../../db/database';
+import { buildEvalSeries, isSevereClassification } from './review';
+import styles from './Review.module.css';
+
+export interface EvalChartProps {
+  moves: MoveEvalEntity[];
+  totalMoves: number;
+  currentPly: number;
+  onSelectPly: (ply: number) => void;
+}
+
+const WIDTH = 320;
+const HEIGHT = 112;
+const PADDING_X = 10;
+const PADDING_Y = 12;
+
+const DOT_CLASS: Record<'inaccuracy' | 'mistake' | 'blunder', string | undefined> = {
+  inaccuracy: styles.dotInaccuracy,
+  mistake: styles.dotMistake,
+  blunder: styles.dotBlunder,
+};
+
+function xForPly(ply: number, maxPly: number): number {
+  return PADDING_X + (Math.min(maxPly, Math.max(0, ply)) / maxPly) * (WIDTH - PADDING_X * 2);
+}
+
+function yForPercent(percent: number): number {
+  return PADDING_Y + (1 - Math.min(100, Math.max(0, percent)) / 100) * (HEIGHT - PADDING_Y * 2);
+}
+
+export function EvalChart({ moves, totalMoves, currentPly, onSelectPly }: EvalChartProps) {
+  const points = useMemo(() => buildEvalSeries(moves), [moves]);
+  const maxPly = Math.max(1, totalMoves);
+
+  const coordinates = points.map((point) => ({
+    point,
+    x: xForPly(point.ply, maxPly),
+    y: yForPercent(point.whiteWinPercent),
+  }));
+  const linePath = coordinates
+    .map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`)
+    .join(' ');
+  const first = coordinates[0];
+  const last = coordinates[coordinates.length - 1];
+  const areaPath =
+    first && last
+      ? `${linePath} L ${last.x.toFixed(2)} ${HEIGHT - PADDING_Y} L ${first.x.toFixed(2)} ${HEIGHT - PADDING_Y} Z`
+      : '';
+  const currentX = xForPly(currentPly, maxPly);
+  const mistakes = coordinates.filter(
+    (entry) =>
+      entry.point.classification !== null && isSevereClassification(entry.point.classification),
+  );
+
+  return (
+    <figure className={styles.chart}>
+      <figcaption className={styles.chartCaption}>
+        <span className={styles.chartTitle}>Evaluation</span>
+        <span className={styles.chartLegend}>White win % · by ply</span>
+      </figcaption>
+      <div className={styles.chartCanvas}>
+        <svg
+          className={styles.chartSvg}
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          role="img"
+          aria-label={`Evaluation chart across ${totalMoves} ${totalMoves === 1 ? 'ply' : 'plies'}`}
+        >
+          <line
+            className={styles.chartMidline}
+            x1={PADDING_X}
+            x2={WIDTH - PADDING_X}
+            y1={yForPercent(50)}
+            y2={yForPercent(50)}
+          />
+          {coordinates.length > 1 && (
+            <>
+              <path className={styles.chartArea} d={areaPath} />
+              <path className={styles.chartLine} d={linePath} />
+            </>
+          )}
+          {mistakes.map(({ point, x, y }) => {
+            const classification = point.classification;
+            if (!classification || !isSevereClassification(classification)) return null;
+            return (
+              <g
+                key={`mistake-${point.ply}`}
+                data-mistake-ply={point.ply}
+                className={cx(styles.chartDotGroup, DOT_CLASS[classification])}
+                onClick={() => onSelectPly(point.ply)}
+              >
+                <circle className={styles.chartDotHalo} cx={x} cy={y} r={6} />
+                <circle className={styles.chartDot} cx={x} cy={y} r={3} />
+              </g>
+            );
+          })}
+          <line
+            className={styles.chartMarker}
+            x1={currentX}
+            x2={currentX}
+            y1={PADDING_Y}
+            y2={HEIGHT - PADDING_Y}
+          />
+        </svg>
+        <input
+          type="range"
+          className={styles.chartScrubber}
+          min={0}
+          max={Math.max(0, totalMoves)}
+          step={1}
+          value={Math.min(currentPly, Math.max(0, totalMoves))}
+          aria-label="Review ply"
+          onChange={(event) => onSelectPly(Number(event.target.value))}
+        />
+      </div>
+      <table className="sr-only">
+        <caption>Evaluation by ply</caption>
+        <thead>
+          <tr>
+            <th scope="col">Ply</th>
+            <th scope="col">White win percent</th>
+            <th scope="col">Classification</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((point) => (
+            <tr key={point.ply}>
+              <td>{point.ply}</td>
+              <td>{Math.round(point.whiteWinPercent)}%</td>
+              <td>{point.classification ?? 'start'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}

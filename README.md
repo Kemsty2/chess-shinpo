@@ -6,9 +6,10 @@ A responsive, offline-capable PWA that imports your public chess.com games, anal
 mistakes locally with Stockfish, and builds a personal puzzle bank from the positions you got
 wrong.
 
-**Status:** Phase 2 complete — chess.com sync, local library and game viewer are joined by the
-local Stockfish WASM analysis pipeline (evaluation cache, move classification, tactical tags,
-progress/cancel/resume). The review UI, mistakes-as-puzzles and lessons are next.
+**Status:** Phase 3 complete — chess.com sync, local library and game viewer are joined by the
+local Stockfish WASM analysis pipeline and the game review UI (eval chart, mistake cards,
+best-line viewer, board arrows, quick/deep analysis with progress/cancel/resume).
+Mistakes-as-puzzles and lessons are next.
 
 ## What works now
 
@@ -25,6 +26,10 @@ progress/cancel/resume). The review UI, mistakes-as-puzzles and lessons are next
   classification (`best`, `good`, `inaccuracy`, `mistake`, `blunder`), tactical mistake tags
   (`missed_mate`, `allowed_mate`, `missed_capture`, `allowed_capture`, `missed_fork`), and
   per-game progress, cancellation and resume.
+- Game review: choose Quick (depth 12) or Deep (depth 18) analysis, watch progress or cancel and
+  resume later; review accuracy stats, an interactive evaluation chart, mistake cards with tags
+  and explanations, classification marks in the move list, best-line tokens that preview
+  positions, and green/red board arrows for the best move and the played mistake.
 
 ## Quick start
 
@@ -60,8 +65,8 @@ handler forwards to chess.com with a server User-Agent:
 `SharedArrayBuffer` or cross-origin isolation, so it runs on mobile Safari. Stockfish engine code
 is GPLv3; see `public/engine/NOTICE.md` and `public/engine/Copying.txt` for source links and the
 license. Analysis code lives in `src/features/analysis/` (`StockfishEngine` worker wrapper,
-`eval` math/classification, `tags` heuristics, `analyzeGame` pipeline) and
-`src/db/analysisRepositories.ts`.
+`eval` math/classification, `tags` heuristics, `analyzeGame` pipeline), review UI in
+`src/features/review/`, and storage helpers in `src/db/analysisRepositories.ts`.
 
 ## Design
 

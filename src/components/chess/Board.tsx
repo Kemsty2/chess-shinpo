@@ -1,11 +1,20 @@
 import { cx } from '../ui/cx';
-import { fenToSquares, orientSquares, type Orientation } from './board-utils';
+import { arrowSvgGeometry, fenToSquares, orientSquares, type Orientation } from './board-utils';
 import styles from './Board.module.css';
+
+export type BoardArrowTone = 'best' | 'mistake';
+
+export interface BoardArrow {
+  from: string;
+  to: string;
+  tone: BoardArrowTone;
+}
 
 export interface BoardProps {
   fen: string;
   orientation?: Orientation;
   lastMove?: { from: string; to: string } | null;
+  arrows?: BoardArrow[];
   ariaLabel?: string;
   className?: string;
 }
@@ -23,10 +32,14 @@ export function Board({
   fen,
   orientation = 'white',
   lastMove = null,
+  arrows = [],
   ariaLabel = 'Chess board',
   className,
 }: BoardProps) {
   const squares = orientSquares(fenToSquares(fen), orientation);
+  const arrowItems = arrows
+    .map((arrow) => ({ arrow, geometry: arrowSvgGeometry(arrow, orientation) }))
+    .filter((item) => item.geometry !== null);
 
   return (
     <div className={cx(styles.board, className)} role="img" aria-label={ariaLabel}>
@@ -73,6 +86,29 @@ export function Board({
           );
         })}
       </div>
+      {arrowItems.length > 0 && (
+        <svg className={styles.arrowLayer} viewBox="0 0 8 8" aria-hidden="true" focusable="false">
+          {arrowItems.map(({ arrow, geometry }) =>
+            geometry ? (
+              <g
+                key={`${arrow.tone}-${arrow.from}-${arrow.to}`}
+                data-arrow={`${arrow.from}-${arrow.to}`}
+                data-tone={arrow.tone}
+                className={arrow.tone === 'best' ? styles.arrowBest : styles.arrowMistake}
+              >
+                <line
+                  className={styles.arrowShaft}
+                  x1={geometry.line.x1}
+                  y1={geometry.line.y1}
+                  x2={geometry.line.x2}
+                  y2={geometry.line.y2}
+                />
+                <polygon className={styles.arrowHead} points={geometry.head} />
+              </g>
+            ) : null,
+          )}
+        </svg>
+      )}
     </div>
   );
 }
