@@ -143,8 +143,11 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   Progress stats (`features/progress/stats.ts`) are pure helpers over analyses/games/moveEvals/
   puzzles/reviewEvents: average accuracy of the last 10 games, blunder rate over the user's
   moves, puzzle solve rate, consecutive active days, blunder rate by phase (opening ≤10,
-  middlegame 11–30, endgame ≥31), and recent activity. Home shows a due-review/weakest-theme
-  card when puzzles exist.
+  middlegame 11–30, endgame ≥31), and recent activity. Home (`features/home/homeData.ts` +
+  widgets) shows onboarding steps when empty, or a dashboard with the last game (result,
+  accuracy, delta vs previous analyzed game, mistake summary, accuracy sparkline, review/analyze
+  CTA), Today's review (due count, weakest theme, solve attempts), streak/analyzed stats, and
+  recent games with links into the review.
 - **Settings & backup:** `settings` IndexedDB table (`id: 'local'`) stores analysis depth and
   classification thresholds; `getSettings` falls back to defaults if missing/corrupt.
   `GameDetailPage` loads settings with the game analysis and passes them into `GameViewer`

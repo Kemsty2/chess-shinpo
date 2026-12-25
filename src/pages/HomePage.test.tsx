@@ -124,11 +124,12 @@ describe('HomePage', () => {
       await screen.findByRole('heading', { name: 'Welcome back, @alexmorgan' }),
     ).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'vs. marco' })).toBeInTheDocument();
-    expect(screen.getByText('84.5%')).toBeInTheDocument();
-    expect(screen.getByText('+6.5 vs previous analyzed game')).toBeInTheDocument();
-    expect(screen.getByText('1 inaccuracy · 1 mistake · 1 blunder')).toBeInTheDocument();
+    const lastGame = screen.getByRole('region', { name: 'Last game' });
+    expect(within(lastGame).getByText('84.5%')).toBeInTheDocument();
+    expect(within(lastGame).getByText('+6.5 vs previous analyzed game')).toBeInTheDocument();
+    expect(within(lastGame).getByText('1 inaccuracy · 1 mistake · 1 blunder')).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: 'Accuracy trend across last 2 analyzed games' }),
+      within(lastGame).getByRole('img', { name: 'Accuracy trend across last 2 analyzed games' }),
     ).toBeInTheDocument();
 
     const recentList = screen.getByRole('list', { name: 'Recent games' });
@@ -167,6 +168,30 @@ describe('HomePage', () => {
     expect(screen.getByRole('button', { name: 'Open games' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Analyze last game' }));
     expect(await screen.findByText('Game detail marker')).toBeInTheDocument();
+  });
+
+  it('surfaces failed, paused and analyzed-without-score recent games', async () => {
+    const user = userEvent.setup();
+    await saveUsername('alexmorgan');
+    const latest = makeGame(GAME_DRAW, 1000);
+    const middle = makeGame(GAME_WIN, 1001);
+    const oldest = makeGame(GAME_LOSS, 1002);
+    await db.games.bulkPut([latest, middle, oldest]);
+    await db.analyses.bulkPut([
+      makeAnalysis({ gameId: latest.id, status: 'failed', accuracy: null, completedAt: null }),
+      makeAnalysis({ gameId: middle.id, status: 'cancelled', accuracy: null, completedAt: null }),
+      makeAnalysis({ gameId: oldest.id, status: 'done', accuracy: null, completedAt: 2000 }),
+    ]);
+    renderHome();
+
+    const recentList = await screen.findByRole('list', { name: 'Recent games' });
+    expect(within(recentList).getByText('Analysis failed')).toBeInTheDocument();
+    expect(within(recentList).getByText('Paused')).toBeInTheDocument();
+    expect(within(recentList).getByText('Analyzed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyze last game' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'All games' }));
+    expect(screen.getByText('Games marker')).toBeInTheDocument();
   });
 
   it('shows the sync-first hero when a profile has no games yet', async () => {

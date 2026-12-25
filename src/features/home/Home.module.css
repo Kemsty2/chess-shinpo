@@ -1,0 +1,580 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+}
+
+.loadingBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ---------- Onboarding ---------- */
+.heroCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+}
+
+.overlineOnInk {
+  font-family: var(--font-score);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-ink-2);
+}
+
+.heroTitle {
+  max-width: 22ch;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.4vw, 38px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.heroText {
+  max-width: 52ch;
+  font-size: var(--text-md);
+  line-height: 1.6;
+  color: var(--on-ink-2);
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+.stepsCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sectionTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: var(--leading-snug);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sectionText {
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--text-2);
+}
+
+.stepsList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepItem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.stepNumber {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--green-soft);
+  color: var(--text);
+  font-family: var(--font-score);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stepTitle {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.stepText {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+/* ---------- Last game hero ---------- */
+.lastGameCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+}
+
+.lastGameHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.resultPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-score);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.resultWin {
+  background: var(--success-tint);
+  color: var(--success);
+}
+
+.resultLoss {
+  background: var(--blunder-tint);
+  color: var(--blunder);
+}
+
+.resultDraw {
+  background: var(--inaccuracy-tint);
+  color: var(--inaccuracy);
+}
+
+.lastGameBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  align-items: end;
+}
+
+.lastGameInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lastGameTitle {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.6vw, 36px);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+  color: var(--on-ink);
+  overflow-wrap: anywhere;
+}
+
+.lastGameMeta {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--on-ink-2);
+}
+
+.lastGameSummary {
+  max-width: 52ch;
+  margin-top: var(--space-2);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--on-ink);
+}
+
+.lastGameDepth {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--on-ink-2);
+}
+
+.lastGameScore {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.accuracyValue {
+  font-family: var(--font-score);
+  font-size: clamp(44px, 7vw, 60px);
+  font-weight: 700;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-ink);
+}
+
+.accuracyValueMuted {
+  font-family: var(--font-score);
+  font-size: clamp(44px, 7vw, 60px);
+  font-weight: 700;
+  line-height: 0.9;
+  color: var(--on-ink-2);
+  opacity: 0.55;
+}
+
+.accuracyLabel {
+  font-family: var(--font-score);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--on-ink-2);
+}
+
+.accuracyDelta {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--on-ink-2);
+}
+
+.accuracyDelta[data-trend='up'] {
+  color: var(--coral);
+}
+
+.sparkline {
+  width: 132px;
+  height: 38px;
+  margin-top: var(--space-2);
+  overflow: visible;
+}
+
+.sparklineLine {
+  stroke: var(--coral);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sparklineDot {
+  fill: var(--coral);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.lastGameActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- Dashboard grid ---------- */
+.homeGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.homeSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* ---------- Today's review ---------- */
+.reviewCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+}
+
+.reviewCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kickerOnCoral {
+  font-family: var(--font-score);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-coral);
+  opacity: 0.78;
+}
+
+.reviewTitle {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+  color: var(--on-coral);
+}
+
+.reviewText {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--on-coral);
+}
+
+.reviewMeta {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--on-coral);
+  opacity: 0.82;
+}
+
+/* ---------- Recent games ---------- */
+.recentCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.recentList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recentList li + li {
+  border-top: 1px solid var(--border);
+}
+
+.gameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.gameRow:hover {
+  background: var(--surface-2);
+}
+
+.resultBadge {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-score);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.gameMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.opponent {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rating {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.gameMeta {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gameSide {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.gameAccuracy {
+  font-family: var(--font-score);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.gameStatus {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.gameStatusPill {
+  padding: 4px 9px;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.chevron {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--text-3);
+}
+
+.chevron svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* ---------- Start practice + stats ---------- */
+.startCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kicker {
+  font-family: var(--font-score);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.cardActions {
+  margin-top: var(--space-2);
+}
+
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.statCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.statLabel {
+  font-family: var(--font-score);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.statValue {
+  font-family: var(--font-score);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.statHint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+@media (max-width: 900px) {
+  .homeGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .homeSide {
+    order: -1;
+  }
+
+  .stepsList {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .heroCard,
+  .lastGameCard,
+  .reviewCard {
+    padding: var(--space-5);
+  }
+
+  .lastGameBody {
+    grid-template-columns: 1fr;
+  }
+
+  .lastGameScore {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .statValue {
+    font-size: 30px;
+  }
+}

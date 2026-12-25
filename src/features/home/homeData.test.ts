@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_DRAW, GAME_LOSS, GAME_WIN } from '../../test/fixtures/chesscom';
-import {
-  makeAnalysis,
-  makeGame,
-  makePuzzle,
-  makePuzzleEvent,
-} from '../../test/fixtures/puzzles';
+import { makeAnalysis, makeGame, makePuzzle, makePuzzleEvent } from '../../test/fixtures/puzzles';
 import {
   buildHomePracticeStats,
   buildLastGameInsight,
@@ -106,15 +101,18 @@ describe('buildLastGameInsight', () => {
   });
 
   it('handles an unanalyzed last game while keeping historical sparkline points', () => {
-    const recent = buildRecentGames([older, latest, oldest], baseAnalyses);
-    const insight = buildLastGameInsight(recent[0] ?? null, baseAnalyses, [older, latest, oldest]);
+    const historical = [
+      makeAnalysis({ gameId: older.id, accuracy: 78, completedAt: 2000, updatedAt: 2000 }),
+    ];
+    const recent = buildRecentGames([older, latest], historical);
+    const insight = buildLastGameInsight(recent[0] ?? null, historical, [older, latest]);
     expect(insight?.analysis).toBeNull();
     expect(insight?.accuracy).toBeNull();
     expect(insight?.accuracyDelta).toBeNull();
     expect(insight?.mistakeSummary).toBeNull();
-    expect(insight?.sparkline).toHaveLength(2);
+    expect(insight?.sparkline.map((point) => point.accuracy)).toEqual([78]);
 
-    expect(buildLastGameInsight(null, baseAnalyses, [older, latest])).toBeNull();
+    expect(buildLastGameInsight(null, historical, [older, latest])).toBeNull();
   });
 });
 
@@ -129,15 +127,15 @@ describe('format helpers', () => {
   });
 
   it('formats mistake summaries with clean-game fallback', () => {
-    expect(
-      formatMistakeSummary({ best: 10, good: 5, inaccuracy: 0, mistake: 0, blunder: 0 }),
-    ).toBe('Clean game — no mistakes flagged.');
-    expect(
-      formatMistakeSummary({ best: 10, good: 5, inaccuracy: 2, mistake: 1, blunder: 0 }),
-    ).toBe('2 inaccuracies · 1 mistake · 0 blunders');
-    expect(
-      formatMistakeSummary({ best: 1, good: 1, inaccuracy: 1, mistake: 3, blunder: 2 }),
-    ).toBe('1 inaccuracy · 3 mistakes · 2 blunders');
+    expect(formatMistakeSummary({ best: 10, good: 5, inaccuracy: 0, mistake: 0, blunder: 0 })).toBe(
+      'Clean game — no mistakes flagged.',
+    );
+    expect(formatMistakeSummary({ best: 10, good: 5, inaccuracy: 2, mistake: 1, blunder: 0 })).toBe(
+      '2 inaccuracies · 1 mistake · 0 blunders',
+    );
+    expect(formatMistakeSummary({ best: 1, good: 1, inaccuracy: 1, mistake: 3, blunder: 2 })).toBe(
+      '1 inaccuracy · 3 mistakes · 2 blunders',
+    );
   });
 });
 

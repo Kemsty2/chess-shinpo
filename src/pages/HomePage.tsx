@@ -2,55 +2,47 @@ import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { Skeleton } from '../components/ui/Feedback';
 import { PageHeader } from '../components/ui/PageHeader';
 import { ArrowRightIcon } from '../components/ui/icons';
-import { listPuzzles } from '../db/puzzleRepositories';
-import { getGameCount, getProfile } from '../db/repositories';
-import { isPuzzleDue } from '../features/puzzles/srs';
-import { summarizeThemes, weakestTheme } from '../features/puzzles/summary';
-import { THEME_LABELS } from '../features/puzzles/types';
-import styles from './pages.module.css';
+import { LastGameCard } from '../features/home/LastGameCard';
+import { RecentGamesCard } from '../features/home/RecentGamesCard';
+import { TodayReviewCard } from '../features/home/TodayReviewCard';
+import {
+  buildHomePracticeStats,
+  buildLastGameInsight,
+  buildRecentGames,
+  loadHomeSnapshot,
+  type HomePracticeStats,
+  type HomeSnapshot,
+  type RecentGame,
+  type LastGameInsight,
+} from '../features/home/homeData';
+import styles from '../features/home/Home.module.css';
 
-export function HomePage() {
+function Onboarding({
+  hasProfile,
+  stats,
+  puzzles,
+}: {
+  hasProfile: boolean;
+  stats: HomePracticeStats;
+  puzzles: HomeSnapshot['puzzles'];
+}) {
   const navigate = useNavigate();
-  const profile = useLiveQuery(async () => (await getProfile()) ?? null, []);
-  const gameCount = useLiveQuery(
-    async () => (profile ? getGameCount(profile.chesscomUsername) : 0),
-    [profile],
-  );
-  const puzzleSnapshot = useLiveQuery(
-    async () => ({ puzzles: await listPuzzles(), now: Date.now() }),
-    [],
-  );
-  const puzzles = puzzleSnapshot?.puzzles;
-  const count = gameCount ?? 0;
-  const hasGames = Boolean(profile) && count > 0;
-  const gameWord = count === 1 ? 'game' : 'games';
-  const now = puzzleSnapshot?.now ?? 0;
-  const reviewSummaries = puzzles ? summarizeThemes(puzzles, now) : [];
-  const weakest = weakestTheme(reviewSummaries);
-  const dueCount = puzzles ? puzzles.filter((puzzle) => isPuzzleDue(puzzle, now)).length : 0;
 
   return (
-    <div className={styles.page}>
-      <PageHeader
-        overline="Chess study"
-        title="Welcome to Chess Shinpo"
-        description="Review your chess.com games, see where you lost ground, and practice the exact positions you got wrong."
-      />
-
-      <Card variant="ink" className={styles.heroCard} role="region" aria-label="Library overview">
-        <span className={styles.overlineOnInk}>{profile ? 'Your library' : 'Get started'}</span>
+    <>
+      <Card variant="ink" className={styles.heroCard} role="region" aria-label="Get started">
+        <span className={styles.overlineOnInk}>Get started</span>
         <h2 className={styles.heroTitle}>
-          {hasGames
-            ? `${count} ${gameWord} ready to explore.`
-            : profile
-              ? 'Your library is ready for its first game.'
-              : 'Turn your last game into your next lesson.'}
+          {hasProfile
+            ? 'Your library is ready for its first game.'
+            : 'Turn your last game into your next lesson.'}
         </h2>
         <p className={styles.heroText}>
-          {hasGames
-            ? 'Open your library to replay games, analyze them locally with Stockfish, review the mistakes that swung the game, and drill the exact positions you got wrong.'
+          {hasProfile
+            ? 'Sync your public chess.com games to start reviewing them. Stockfish will analyze every move locally and turn your mistakes into practice.'
             : 'Sync your public chess.com games, analyze them locally with Stockfish, and review your mistakes move by move.'}
         </p>
         <div className={styles.heroActions}>
@@ -59,30 +51,171 @@ export function HomePage() {
             onClick={() => navigate('/games')}
             iconRight={<ArrowRightIcon />}
           >
-            {hasGames ? 'Browse games' : 'Go to games'}
+            Go to games
           </Button>
         </div>
       </Card>
 
-      {puzzles && puzzles.length > 0 && (
-        <Card variant="coral" className={styles.reviewCard} aria-label="Today's review">
-          <div className={styles.reviewCopy}>
-            <span className={styles.kickerOnCoral}>Today&apos;s review</span>
-            <h2 className={styles.reviewTitle}>
-              {dueCount > 0
-                ? `${dueCount} ${dueCount === 1 ? 'puzzle' : 'puzzles'} due`
-                : "You're caught up"}
-            </h2>
-            <p className={styles.reviewText}>
-              {weakest
-                ? `Weakest theme: ${THEME_LABELS[weakest.theme]} · ${Math.round(weakest.averageDrop)}% average loss.`
-                : 'Review your mistakes from recent games.'}
-            </p>
+      <Card className={styles.stepsCard} aria-labelledby="how-it-works-heading">
+        <h2 id="how-it-works-heading" className={styles.sectionTitle}>
+          How it works
+        </h2>
+        <ol className={styles.stepsList}>
+          <li className={styles.stepItem}>
+            <span className={styles.stepNumber} aria-hidden="true">
+              1
+            </span>
+            <div>
+              <h3 className={styles.stepTitle}>Sync</h3>
+              <p className={styles.stepText}>
+                Connect your public chess.com username and import recent games.
+              </p>
+            </div>
+          </li>
+          <li className={styles.stepItem}>
+            <span className={styles.stepNumber} aria-hidden="true">
+              2
+            </span>
+            <div>
+              <h3 className={styles.stepTitle}>Analyze</h3>
+              <p className={styles.stepText}>
+                Stockfish reviews each move locally in your browser and scores every mistake.
+              </p>
+            </div>
+          </li>
+          <li className={styles.stepItem}>
+            <span className={styles.stepNumber} aria-hidden="true">
+              3
+            </span>
+            <div>
+              <h3 className={styles.stepTitle}>Practice</h3>
+              <p className={styles.stepText}>
+                The positions you got wrong become spaced-repetition puzzles and theme lessons.
+              </p>
+            </div>
+          </li>
+        </ol>
+      </Card>
+
+      {puzzles.length > 0 && (
+        <TodayReviewCard
+          dueCount={stats.dueCount}
+          weakest={stats.weakest}
+          puzzlesSolved={stats.puzzlesSolved}
+          puzzleAttempts={stats.puzzleAttempts}
+        />
+      )}
+    </>
+  );
+}
+
+function Dashboard({
+  snapshot,
+  recent,
+  insight,
+  stats,
+}: {
+  snapshot: HomeSnapshot;
+  recent: RecentGame[];
+  insight: LastGameInsight | null;
+  stats: HomePracticeStats;
+}) {
+  const navigate = useNavigate();
+  const gameWord = stats.totalGames === 1 ? 'game' : 'games';
+
+  return (
+    <>
+      {insight && <LastGameCard insight={insight} />}
+
+      <div className={styles.homeGrid}>
+        <RecentGamesCard items={recent} />
+
+        <div className={styles.homeSide}>
+          {snapshot.puzzles.length > 0 ? (
+            <TodayReviewCard
+              dueCount={stats.dueCount}
+              weakest={stats.weakest}
+              puzzlesSolved={stats.puzzlesSolved}
+              puzzleAttempts={stats.puzzleAttempts}
+            />
+          ) : (
+            <Card className={styles.startCard} aria-labelledby="start-practice-heading">
+              <span className={styles.kicker}>Practice</span>
+              <h2 id="start-practice-heading" className={styles.sectionTitle}>
+                No puzzles yet
+              </h2>
+              <p className={styles.sectionText}>
+                Analyze a game to turn your mistakes into puzzles you can drill.
+              </p>
+              <div className={styles.cardActions}>
+                <Button variant="secondary" onClick={() => navigate('/games')}>
+                  Open games
+                </Button>
+              </div>
+            </Card>
+          )}
+
+          <div className={styles.statGrid} role="group" aria-label="Study stats">
+            <Card className={styles.statCard}>
+              <span className={styles.statLabel}>Streak</span>
+              <span className={styles.statValue}>{stats.streakDays}</span>
+              <span className={styles.statHint}>
+                {stats.streakDays === 0
+                  ? 'Solve or analyze today'
+                  : stats.streakDays === 1
+                    ? 'Active day'
+                    : 'Consecutive active days'}
+              </span>
+            </Card>
+            <Card className={styles.statCard}>
+              <span className={styles.statLabel}>Analyzed</span>
+              <span className={styles.statValue}>{stats.analyzedGames}</span>
+              <span className={styles.statHint}>
+                of {stats.totalGames} {gameWord} analyzed
+              </span>
+            </Card>
           </div>
-          <Button variant="dark" onClick={() => navigate('/puzzles')}>
-            {dueCount > 0 ? 'Start due review' : 'Open puzzles'}
-          </Button>
-        </Card>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function HomeContent({ snapshot }: { snapshot: HomeSnapshot }) {
+  const recent = buildRecentGames(snapshot.games, snapshot.analyses);
+  const insight = buildLastGameInsight(recent[0] ?? null, snapshot.analyses, snapshot.games);
+  const stats = buildHomePracticeStats(snapshot);
+  const hasGames = Boolean(snapshot.profile) && snapshot.games.length > 0;
+
+  if (!hasGames) {
+    return (
+      <Onboarding hasProfile={Boolean(snapshot.profile)} stats={stats} puzzles={snapshot.puzzles} />
+    );
+  }
+
+  return <Dashboard snapshot={snapshot} recent={recent} insight={insight} stats={stats} />;
+}
+
+export function HomePage() {
+  const snapshot = useLiveQuery(async () => loadHomeSnapshot(), []);
+  const profile = snapshot?.profile ?? null;
+  const title = profile ? `Welcome back, @${profile.chesscomUsername}` : 'Welcome to Chess Shinpo';
+  const description = profile
+    ? 'Review your latest game, clear today’s puzzles, and keep your study streak alive.'
+    : 'Review your chess.com games, see where you lost ground, and practice the exact positions you got wrong.';
+
+  return (
+    <div className={styles.page}>
+      <PageHeader overline="Chess study" title={title} description={description} />
+      {snapshot === undefined ? (
+        <div className={styles.loadingBlock} role="status">
+          <Skeleton width="100%" height={220} />
+          <Skeleton width="55%" height={18} />
+          <Skeleton width="100%" height={160} />
+          <span className="sr-only">Loading home…</span>
+        </div>
+      ) : (
+        <HomeContent snapshot={snapshot} />
       )}
     </div>
   );

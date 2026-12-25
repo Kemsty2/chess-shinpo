@@ -42,8 +42,12 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
     Missed fork, Positional play) with concept notes, tips, your example positions, and a
     “Drill this theme” action.
   - Progress dashboard with average accuracy (last 10), blunder rate, puzzle solve stats,
-    activity streak, accuracy trend chart, blunder rate by phase, theme mastery, recent activity,
-    and a Home “Today's review” card.
+    activity streak, accuracy trend chart, blunder rate by phase, theme mastery, and recent
+    activity.
+  - Meaningful Home dashboard: last-game summary (result, accuracy, delta, mistake counts,
+    accuracy sparkline, review/analyze CTA), Today's review with weakest theme and solve stats,
+    streak/analyzed counters, recent games list, and guided onboarding steps before the first
+    sync.
 - Settings & data controls (IndexedDB schema v4 with `settings`):
   - Chess.com account sync panel, analysis depth (Quick 12 / Deep 18) and classification
     thresholds (win % drop) with validation and restore-defaults; new analyses use these
