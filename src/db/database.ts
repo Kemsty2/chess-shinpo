@@ -1,10 +1,12 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Table } from 'dexie';
+import type { EngineScore, MistakeTag, MoveClassification } from '../features/analysis/types';
 
 export type UserColor = 'white' | 'black';
 export type GameOutcome = 'win' | 'loss' | 'draw';
 export type GameResult = '1-0' | '0-1' | '1/2-1/2';
 export type TimeClass = 'bullet' | 'blitz' | 'rapid' | 'daily' | 'unknown';
 export type AnalysisStatus = 'pending' | 'done' | 'failed';
+export type AnalysisRunStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
 
 export interface GamePlayer {
   username: string;
@@ -51,10 +53,69 @@ export interface SyncMonthEntity {
   gameCount: number;
 }
 
+export interface AnalysisEntity {
+  gameId: string;
+  depth: number;
+  status: AnalysisRunStatus;
+  totalMoves: number;
+  analyzedMoves: number;
+  /** Coarse accuracy: mean win percentage retained across moves (0-100), or null for no moves. */
+  accuracy: number | null;
+  averageCpLoss: number | null;
+  counts: Record<MoveClassification, number>;
+  error: string | null;
+  createdAt: number;
+  updatedAt: number;
+  completedAt: number | null;
+}
+
+export interface MoveEvalEntity {
+  gameId: string;
+  /** 1-based half-move number from the start of the game. */
+  ply: number;
+  moveNumber: number;
+  color: 'w' | 'b';
+  san: string;
+  uci: string;
+  from: string;
+  to: string;
+  fenBefore: string;
+  fenAfter: string;
+  /** Side-to-move (mover) perspective. */
+  evalBefore: EngineScore;
+  /** Side-to-move (opponent) perspective. */
+  evalAfter: EngineScore;
+  bestMove: string | null;
+  bestMoveSan: string | null;
+  playedBest: boolean;
+  moverWinPercentBefore: number;
+  moverWinPercentAfter: number;
+  winPercentDrop: number;
+  cpLoss: number;
+  classification: MoveClassification;
+  tags: MistakeTag[];
+  depth: number;
+}
+
+export interface EvalCacheEntity {
+  /** `${normalizedFen}|${requestedDepth}` */
+  key: string;
+  fen: string;
+  depth: number;
+  reachedDepth: number;
+  score: EngineScore;
+  bestMove: string | null;
+  pv: string[];
+  createdAt: number;
+}
+
 export class ChessShinpoDB extends Dexie {
   games!: EntityTable<GameEntity, 'id'>;
   profile!: EntityTable<ProfileEntity, 'id'>;
   syncMonths!: EntityTable<SyncMonthEntity, 'url'>;
+  analyses!: EntityTable<AnalysisEntity, 'gameId'>;
+  moveEvals!: Table<MoveEvalEntity, [string, number]>;
+  evalCache!: EntityTable<EvalCacheEntity, 'key'>;
 
   constructor(name = 'chess-shinpo') {
     super(name);
@@ -62,6 +123,14 @@ export class ChessShinpoDB extends Dexie {
       games: 'id, username, endTime, timeClass, userOutcome, [username+endTime]',
       profile: 'id',
       syncMonths: 'url, username',
+    });
+    this.version(2).stores({
+      games: 'id, username, endTime, timeClass, userOutcome, [username+endTime]',
+      profile: 'id',
+      syncMonths: 'url, username',
+      analyses: 'gameId, status, updatedAt',
+      moveEvals: '[gameId+ply], gameId, classification',
+      evalCache: 'key, fen, createdAt',
     });
   }
 }

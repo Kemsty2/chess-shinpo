@@ -1,4 +1,7 @@
+import { isAbortError, throwIfAborted } from '../../lib/abort';
 import type { ChesscomGameRecord } from './gameMapper';
+
+export { isAbortError, throwIfAborted };
 
 export const CHESSCOM_PROXY_BASE = '/api/chesscom';
 
@@ -17,20 +20,6 @@ export class ChesscomApiError extends Error {
     this.name = 'ChesscomApiError';
     this.code = code;
     this.status = status;
-  }
-}
-
-export function isAbortError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { name?: unknown }).name === 'AbortError'
-  );
-}
-
-export function throwIfAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) {
-    throw new DOMException('The operation was aborted.', 'AbortError');
   }
 }
 

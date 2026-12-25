@@ -16,6 +16,7 @@ describe('parsePgn', () => {
       san: 'e4',
       from: 'e2',
       to: 'e4',
+      uci: 'e2e4',
       fenBefore: START_FEN,
     });
     expect(parsed.moves[0]?.fenAfter).toContain('4P3');
@@ -26,6 +27,7 @@ describe('parsePgn', () => {
       san: 'Bxf7+',
       from: 'c4',
       to: 'f7',
+      uci: 'c4f7',
     });
     expect(parsed.moves[1]).toMatchObject({ ply: 2, moveNumber: 1, color: 'b', san: 'e5' });
     expect(parsed.moves[21]).toMatchObject({

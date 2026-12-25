@@ -49,15 +49,15 @@ describe('detectMistakeTags', () => {
   });
 
   it('detects allowing a forced mate but not delivering checkmate', () => {
-    expect(
-      detectMistakeTags(context({ evalAfter: { type: 'mate', value: 2 } })),
-    ).toContain('allowed_mate');
-    expect(
-      detectMistakeTags(context({ evalAfter: { type: 'mate', value: 0 } })),
-    ).not.toContain('allowed_mate');
-    expect(
-      detectMistakeTags(context({ evalAfter: { type: 'mate', value: -2 } })),
-    ).not.toContain('allowed_mate');
+    expect(detectMistakeTags(context({ evalAfter: { type: 'mate', value: 2 } }))).toContain(
+      'allowed_mate',
+    );
+    expect(detectMistakeTags(context({ evalAfter: { type: 'mate', value: 0 } }))).not.toContain(
+      'allowed_mate',
+    );
+    expect(detectMistakeTags(context({ evalAfter: { type: 'mate', value: -2 } }))).not.toContain(
+      'allowed_mate',
+    );
   });
 
   it('detects a missed capture and ignores lines where the played move captures', () => {
@@ -142,12 +142,38 @@ describe('detectMistakeTags', () => {
       }),
     );
     expect(tags).toEqual(
-      expect.arrayContaining([
-        'missed_mate',
-        'allowed_mate',
-        'allowed_capture',
-        'missed_fork',
-      ]),
+      expect.arrayContaining(['missed_mate', 'allowed_mate', 'allowed_capture', 'missed_fork']),
     );
+  });
+
+  it('ignores malformed or illegal moves when checking captures and forks', () => {
+    expect(
+      detectMistakeTags(
+        context({
+          fenBefore: 'not a fen',
+          playedUci: 'e2e4',
+          bestMove: 'e2e4',
+          classification: 'mistake',
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      detectMistakeTags(
+        context({
+          playedUci: 'd2d4',
+          bestMove: 'e2e5',
+          classification: 'mistake',
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      detectMistakeTags(
+        context({
+          playedUci: 'd2d4',
+          bestMove: 'a8a7',
+          classification: 'mistake',
+        }),
+      ),
+    ).toEqual([]);
   });
 });

@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChessShinpoDB, type GameEntity } from '../../db/database';
-import {
-  getAnalysis,
-  getMoveEvals,
-} from '../../db/analysisRepositories';
+import { getAnalysis, getMoveEvals } from '../../db/analysisRepositories';
 import { getGame, upsertGames } from '../../db/repositories';
 import { USERNAME, makeRecord } from '../../test/fixtures/chesscom';
 import { FakeEngine } from '../../test/fixtures/analysis';
@@ -31,10 +28,7 @@ function normalizedPositions(pgn: string): string[] {
   });
 }
 
-function makeEngineForPgn(
-  pgn: string,
-  specs: Array<EngineEvaluation | null>,
-): FakeEngine {
+function makeEngineForPgn(pgn: string, specs: Array<EngineEvaluation | null>): FakeEngine {
   const fens = normalizedPositions(pgn);
   const byFen = new Map<string, EngineEvaluation>();
   specs.forEach((spec, index) => {
@@ -372,9 +366,7 @@ describe('analyzeGame', () => {
     await upsertGames([game], db);
     const engine = new FakeEngine();
 
-    await expect(
-      analyzeGame({ gameId: game.id, engine, db, now: () => 8000 }),
-    ).rejects.toThrow();
+    await expect(analyzeGame({ gameId: game.id, engine, db, now: () => 8000 })).rejects.toThrow();
 
     const analysis = await getAnalysis(game.id, db);
     expect(analysis).toMatchObject({
@@ -424,9 +416,9 @@ describe('analyzeGame', () => {
 
     const game = gameFor('[Event "Test"]\n\n1. e4 *', 'invalid-depth');
     await upsertGames([game], db);
-    await expect(
-      analyzeGame({ gameId: game.id, engine, db, depth: 0 }),
-    ).rejects.toThrow('Analysis depth must be a positive integer.');
+    await expect(analyzeGame({ gameId: game.id, engine, db, depth: 0 })).rejects.toThrow(
+      'Analysis depth must be a positive integer.',
+    );
     expect(engine.calls).toEqual([]);
   });
 });

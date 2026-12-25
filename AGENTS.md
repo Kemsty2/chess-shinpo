@@ -3,8 +3,9 @@
 Chess Shinpo is a phone-first PWA that imports your public chess.com games, analyzes your
 mistakes locally with Stockfish, and turns them into lessons and puzzles.
 
-**Current milestone: Phase 1 complete — chess.com sync, IndexedDB library, filters, PGN game
-viewer. Next: Phase 2 — Stockfish WASM analysis pipeline.**
+**Current milestone: Phase 2 complete — chess.com sync, IndexedDB library, filters, PGN game
+viewer, and the local Stockfish WASM analysis pipeline (eval math, classification, tags,
+cache/progress/cancel/resume). Next: Phase 3 — game review UI.**
 
 ## Commands
 
@@ -46,7 +47,8 @@ Notes:
 
 ```
 docs/design/           DESIGN.md, design-tokens.json, tokens.css, design-preview.html
-public/                favicon.svg, icons/ (192, 512, maskable 512, apple-touch 180)
+public/                favicon.svg, icons/ (192, 512, maskable 512, apple-touch 180),
+                       engine/ (Stockfish 19 lite single-threaded WASM + GPLv3 notice)
 server/                chesscom-proxy.ts + tests (allowlisted chess.com fetch proxy)
 functions/api/chesscom/[[path]].ts   Cloudflare Pages Function adapter for the proxy
 src/
@@ -56,17 +58,21 @@ src/
     chess/             Board + board-utils (FEN → squares, orientation)
     ui/                Button, IconButton, SeverityBadge, Card, Chip, Pill,
                        ProgressBar, Feedback (Skeleton/EmptyState/ErrorState), PageHeader, icons
-  db/                  Dexie database schema + repositories (profile, games, syncMonths)
+  db/                  Dexie database schema (v2) + repositories
+                       (profile, games, syncMonths, analyses, moveEvals, evalCache)
   features/
     import/            chess.com client, game mapper, sync service, SyncPanel
     games/             GamesPage (library + filters), GameDetailPage, GameViewer,
                        pgn parser, formatting helpers
+    analysis/          Stockfish WASM worker wrapper, UCI/FEN helpers, eval math,
+                       classification, mistake tags, resumable analyzeGame pipeline
+  lib/                 shared helpers (abort errors)
   pages/               HomePage + placeholder Puzzles/Progress/404
   styles/              fonts.css, tokens.css, global.css
   test/                Vitest setup + fixtures
   App.tsx              AppRoutes + BrowserRouter App
   main.tsx             Entry: fonts, tokens, global CSS, render
-tests/e2e/             Playwright shell + games tests
+tests/e2e/             Playwright shell, games, and real-engine smoke tests
 ```
 
 ## Data flow & API rules
@@ -85,8 +91,18 @@ tests/e2e/             Playwright shell + games tests
 - **Sync:** `syncChesscomGames` fetches the latest N archive months (default 6; options 3/6/12/all),
   always refreshes the latest month, skips already-synced older months, upserts games by `uuid`
   (fallback URL), and only keeps standard chess games involving the user.
-- **PGN viewer:** parse with `chess.js`; moves carry before/after FEN; viewer supports buttons,
-  keyboard (←/→, Home/End) and autoplay; board orientation follows the user's color.
+- **PGN viewer:** parse with `chess.js`; moves carry before/after FEN (and UCI); viewer supports
+  buttons, keyboard (←/→, Home/End) and autoplay; board orientation follows the user's color.
+- **Engine analysis:** served from `public/engine/stockfish-19-lite-single.{js,wasm}` (Stockfish
+  19.0.2 lite single-threaded; no SharedArrayBuffer/COOP-COEP; GPLv3 notice in
+  `public/engine/NOTICE.md`). Do not swap to a multi-threaded build without adding cross-origin
+  isolation headers. Engine output is treated as side-to-move POV; normalize FENs (`fen.ts`),
+  handle checkmate/draw terminals with `chess.js` before calling the engine, cache by
+  normalized FEN + depth in `evalCache`, and persist each analyzed move + analysis progress as
+  it completes. `analyzeGame` skips completed same-depth analyses, resumes cancelled/failed runs
+  from saved rows/cache, marks aborts `cancelled` (game stays `pending`), and marks failures
+  `failed`. Classification defaults: win% drop 10 / 20 / 30 → inaccuracy / mistake / blunder;
+  engine best move is always `best`; tags only apply to inaccuracy/mistake/blunder.
 - **Add tests** for new behavior; keep coverage ≥ 80% (lines, branches, functions, statements).
 
 ## Design system rules
@@ -123,7 +139,7 @@ tests/e2e/             Playwright shell + games tests
 
 - [x] Phase 0: scaffold, design tokens, primitives, PWA shell.
 - [x] Phase 1: chess.com sync + proxy, IndexedDB library, filters, PGN game viewer.
-- [ ] Phase 2: Stockfish WASM Web Worker analysis pipeline (eval math, classification, tags).
+- [x] Phase 2: Stockfish WASM Web Worker analysis pipeline (eval math, classification, tags).
 - [ ] Phase 3: Game review UI (eval chart, mistake cards, board arrows, line viewer).
 - [ ] Phase 4: puzzle generation, lessons/themes, spaced repetition, review dashboard.
 - [ ] Phase 5: progress charts, settings, backup export/import, accessibility/PWA polish.

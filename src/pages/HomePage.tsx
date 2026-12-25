@@ -18,7 +18,7 @@ const PHASES = [
   'Polish & release',
 ] as const;
 
-const COMPLETED_PHASES = 3;
+const COMPLETED_PHASES = 4;
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -51,7 +51,7 @@ export function HomePage() {
           </h2>
           <p className={styles.heroText}>
             {hasGames
-              ? 'Open your library to replay games move by move. Local engine analysis and mistake-driven puzzles come next.'
+              ? 'Open your library to replay games move by move. Local engine analysis is ready; game review and mistake-driven puzzles come next.'
               : 'Sync your public chess.com games, replay them move by move, and get ready for local analysis.'}
           </p>
           <div className={styles.heroActions}>

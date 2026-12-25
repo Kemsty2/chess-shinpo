@@ -113,9 +113,7 @@ describe('evaluation cache repository', () => {
       await getCachedEval('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 18, db),
     ).toBeNull();
     expect(
-      await db.evalCache.get(
-        'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1|12',
-      ),
+      await db.evalCache.get('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1|12'),
     ).toMatchObject({ createdAt: 1234, depth: 12, reachedDepth: 11 });
   });
 
@@ -155,16 +153,17 @@ describe('move evaluation repository', () => {
     await saveMoveEvals([move2, move1], db);
     expect(await getMoveEvals('game-loss-1', db)).toEqual([move1, move2]);
 
-    const corrected = makeMove({ classification: 'mistake', tags: ['missed_capture'], cpLoss: 300 });
+    const corrected = makeMove({
+      classification: 'mistake',
+      tags: ['missed_capture'],
+      cpLoss: 300,
+    });
     await saveMoveEval(corrected, db);
     expect(await getMoveEvals('game-loss-1', db)).toEqual([corrected, move2]);
   });
 
   it('clears moves for one game only', async () => {
-    await saveMoveEvals(
-      [makeMove(), makeMove({ gameId: 'other-game', ply: 1 })],
-      db,
-    );
+    await saveMoveEvals([makeMove(), makeMove({ gameId: 'other-game', ply: 1 })], db);
     await clearMoveEvals('game-loss-1', db);
     expect(await getMoveEvals('game-loss-1', db)).toEqual([]);
     expect(await getMoveEvals('other-game', db)).toHaveLength(1);

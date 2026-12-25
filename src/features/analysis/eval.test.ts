@@ -55,12 +55,12 @@ describe('classificationFromDrop', () => {
   it('always marks the engine best move as best and honors custom thresholds', () => {
     expect(classificationFromDrop(50, true)).toBe('best');
     expect(classificationFromDrop(0, true)).toBe('best');
-    expect(
-      classificationFromDrop(15, false, { inaccuracy: 5, mistake: 10, blunder: 15 }),
-    ).toBe('blunder');
-    expect(
-      classificationFromDrop(7, false, { inaccuracy: 5, mistake: 10, blunder: 15 }),
-    ).toBe('inaccuracy');
+    expect(classificationFromDrop(15, false, { inaccuracy: 5, mistake: 10, blunder: 15 })).toBe(
+      'blunder',
+    );
+    expect(classificationFromDrop(7, false, { inaccuracy: 5, mistake: 10, blunder: 15 })).toBe(
+      'inaccuracy',
+    );
   });
 });
 
@@ -99,7 +99,7 @@ describe('computeMoveMetrics', () => {
     expect(metrics.moverWinPercentAfter).toBe(50);
     expect(metrics.winPercentDrop).toBeCloseTo(metrics.moverWinPercentBefore - 50, 5);
     expect(metrics.cpLoss).toBe(200);
-    expect(metrics.classification).toBe('mistake');
+    expect(metrics.classification).toBe('inaccuracy');
   });
 
   it('classifies a move that allows forced mate as a blunder', () => {

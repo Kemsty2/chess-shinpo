@@ -6,9 +6,9 @@ A responsive, offline-capable PWA that imports your public chess.com games, anal
 mistakes locally with Stockfish, and builds a personal puzzle bank from the positions you got
 wrong.
 
-**Status:** Phase 1 complete — sync your public chess.com games into a local library, filter
-them, and replay any game move by move. Local engine analysis and mistake-driven puzzles are
-next.
+**Status:** Phase 2 complete — chess.com sync, local library and game viewer are joined by the
+local Stockfish WASM analysis pipeline (evaluation cache, move classification, tactical tags,
+progress/cancel/resume). The review UI, mistakes-as-puzzles and lessons are next.
 
 ## What works now
 
@@ -19,6 +19,12 @@ next.
 - Responsive game viewer: board oriented to your color, last-move highlight, score sheet,
   first/prev/play/next/last controls, keyboard (←/→, Home/End), autoplay.
 - Light “Clubhouse” and dark “Night Club” themes, installable PWA, offline shell.
+- Local Stockfish 19 single-threaded WASM engine served from `public/engine/`, with a Web Worker
+  UCI client and IndexedDB schema v2 (`analyses`, `moveEvals`, `evalCache`).
+- Analysis pipeline: per-position FEN + depth evaluation cache, win-percentage-drop move
+  classification (`best`, `good`, `inaccuracy`, `mistake`, `blunder`), tactical mistake tags
+  (`missed_mate`, `allowed_mate`, `missed_capture`, `allowed_capture`, `missed_fork`), and
+  per-game progress, cancellation and resume.
 
 ## Quick start
 
@@ -48,6 +54,14 @@ handler forwards to chess.com with a server User-Agent:
 - `vite.config.ts` — mounts it in dev and preview servers.
 - `functions/api/chesscom/[[path]].ts` — Cloudflare Pages Function adapter for production.
   Deploying to another host requires an equivalent serverless function for `/api/chesscom/*`.
+
+**Engine & license:** `public/engine/` contains the unmodified Stockfish.js `19.0.2`
+“lite single-threaded” WASM build (`stockfish-19-lite-single.js` + `.wasm`). It needs no
+`SharedArrayBuffer` or cross-origin isolation, so it runs on mobile Safari. Stockfish engine code
+is GPLv3; see `public/engine/NOTICE.md` and `public/engine/Copying.txt` for source links and the
+license. Analysis code lives in `src/features/analysis/` (`StockfishEngine` worker wrapper,
+`eval` math/classification, `tags` heuristics, `analyzeGame` pipeline) and
+`src/db/analysisRepositories.ts`.
 
 ## Design
 

@@ -15,6 +15,8 @@ export interface ParsedMove {
   san: string;
   from: string;
   to: string;
+  /** UCI notation including promotion suffix when present. */
+  uci: string;
   fenBefore: string;
   fenAfter: string;
 }
@@ -52,6 +54,7 @@ export function parsePgn(pgn: string): ParsedGame {
     san: move.san,
     from: move.from,
     to: move.to,
+    uci: `${move.from}${move.to}${move.promotion ?? ''}`,
     fenBefore: move.before,
     fenAfter: move.after,
   }));

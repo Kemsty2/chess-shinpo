@@ -232,6 +232,7 @@ describe('StockfishEngine', () => {
     const { worker, engine } = setup();
     const first = engine.evaluate({ fen: START_FEN, depth: 4 });
     const second = engine.evaluate({ fen: AFTER_E4_FEN, depth: 4 });
+    worker.emit('uciok');
 
     engine.dispose();
     engine.dispose();

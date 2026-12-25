@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  getTerminalEvaluation,
-  normalizeFen,
-  positionCacheKey,
-  uciToSan,
-} from './fen';
+import { getTerminalEvaluation, normalizeFen, positionCacheKey, uciToSan } from './fen';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const FOOLS_MATE_FEN = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
