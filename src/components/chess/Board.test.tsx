@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { Board } from './Board';
 import { arrowSvgGeometry, fenToSquares, orientSquares, squareCenter } from './board-utils';
 import styles from './Board.module.css';
@@ -145,6 +145,60 @@ describe('Board component', () => {
     );
     expect(container.querySelectorAll('[data-arrow]')).toHaveLength(0);
     expect(container.querySelector('svg')).toBeNull();
+  });
+
+  it('renders interactive squares with labels, selection and legal move hints', () => {
+    const onSquareClick = vi.fn();
+    const { container } = render(
+      <Board
+        fen={START_FEN}
+        interactive
+        selectedSquare="e2"
+        legalSquares={['e3', 'e4', 'd4']}
+        onSquareClick={onSquareClick}
+      />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Chess board' })).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+
+    const e2 = screen.getByRole('button', { name: 'e2, white pawn' });
+    expect(e2).toHaveAttribute('aria-pressed', 'true');
+    expect(e2).toHaveAttribute('data-square', 'e2');
+    fireEvent.click(e2);
+    expect(onSquareClick).toHaveBeenCalledWith('e2');
+
+    const e4 = screen.getByRole('button', { name: 'e4, empty' });
+    expect(e4).toHaveAttribute('data-legal', 'true');
+    expect(e4.querySelector('[data-move-dot]')).not.toBeNull();
+
+    const d4 = screen.getByRole('button', { name: 'd4, empty' });
+    expect(d4).toHaveAttribute('data-legal', 'true');
+    fireEvent.click(d4);
+    expect(onSquareClick).toHaveBeenCalledWith('d4');
+
+    expect(screen.getByRole('button', { name: 'e7, black pawn' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'e1, white king' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'a8, black rook' })).not.toHaveAttribute('data-legal');
+
+    expect(container.querySelectorAll('[data-legal]')).toHaveLength(3);
+  });
+
+  it('marks capture destinations with a capture ring', () => {
+    const { container } = render(
+      <Board
+        fen="4k3/8/8/8/8/8/4r3/4K3 w - - 0 1"
+        interactive
+        selectedSquare="e1"
+        legalSquares={['e2']}
+        onSquareClick={vi.fn()}
+        orientation="black"
+      />,
+    );
+    const e2 = screen.getByRole('button', { name: /^e2, / });
+    expect(e2).toHaveAttribute('data-legal', 'true');
+    expect(e2.querySelector('[data-capture-dot]')).not.toBeNull();
+    expect(container.querySelector('[data-square="e1"]')).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
