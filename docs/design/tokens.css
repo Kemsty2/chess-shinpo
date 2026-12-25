@@ -1,0 +1,185 @@
+/* Chess Shinpo — design tokens
+ * Canonical source: design-tokens.json. Copy into src/styles/tokens.css at scaffold time.
+ * Light ("Clubhouse") is the default. Dark ("Night Club") applies via [data-theme="dark"]
+ * or via prefers-color-scheme when no explicit theme is set.
+ */
+
+:root {
+  /* Color — Clubhouse (light) */
+  --bg: #f7f4ee;
+  --surface: #fdfbf7;
+  --surface-2: #e9efea;
+  --surface-3: #dce8df;
+  --ink: #1e3329;
+  --ink-2: #284235;
+  --border: #dcd6c9;
+  --border-strong: #b9b1a2;
+  --text: #1c2b23;
+  --text-2: #4e5d54;
+  --text-3: #5c6a61;
+  --on-ink: #f7f4ee;
+  --on-ink-2: #c6d2c9;
+  --green: #2f5d49;
+  --green-hover: #264c3b;
+  --green-pressed: #1e3e30;
+  --green-soft: #dce8df;
+  --coral: #f19b85;
+  --coral-hover: #e9876f;
+  --on-coral: #1f3329;
+  --focus: #2f5d49;
+  --overlay: rgba(20, 33, 27, 0.45);
+
+  /* Semantic */
+  --success: #2f5d49;
+  --success-tint: #dce8df;
+  --inaccuracy: #7f5200;
+  --inaccuracy-tint: #f6e7c5;
+  --inaccuracy-border: #e5c67f;
+  --mistake: #a63f18;
+  --mistake-tint: #fbe2d6;
+  --mistake-border: #efb69f;
+  --blunder: #a32626;
+  --blunder-tint: #f8d9d6;
+  --blunder-border: #e6a09b;
+
+  /* Board */
+  --board-light: #eedfc5;
+  --board-dark: #b0855b;
+  --board-highlight: #f4d774;
+  --board-last-move: rgba(244, 215, 116, 0.55);
+  --board-dot: rgba(28, 43, 35, 0.22);
+  --arrow-best: #2f5d49;
+  --arrow-mistake: #a32626;
+
+  /* Shadow */
+  --shadow-sm: 0 1px 2px rgba(28, 43, 35, 0.06);
+  --shadow-md: 0 8px 24px rgba(28, 43, 35, 0.08);
+  --shadow-sheet: 0 -12px 32px rgba(28, 43, 35, 0.16);
+
+  /* Typography */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-score: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 36px;
+  --text-4xl: 44px;
+  --text-hero: 52px;
+
+  --leading-tight: 1.08;
+  --leading-snug: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.6;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radius */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 28px;
+  --radius-full: 999px;
+
+  /* Motion */
+  --dur-instant: 120ms;
+  --dur-fast: 180ms;
+  --dur-base: 240ms;
+  --dur-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1.2);
+
+  /* Layout */
+  --topbar-h: 56px;
+  --bottomnav-h: 64px;
+  --content-max: 1280px;
+  --board-max: 560px;
+  --panel-w: 360px;
+  --gutter-mobile: 16px;
+  --gutter-tablet: 24px;
+  --gutter-desktop: 32px;
+  --touch-target: 44px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* Breakpoints (reference: 480 / 768 / 1024 / 1280) */
+}
+
+[data-theme='dark'] {
+  --bg: #10201a;
+  --surface: #172b22;
+  --surface-2: #20382c;
+  --surface-3: #274737;
+  --ink: #0b1611;
+  --ink-2: #13261d;
+  --border: #304a3d;
+  --border-strong: #466457;
+  --text: #f2efe7;
+  --text-2: #c3cfc6;
+  --text-3: #94a69b;
+  --on-ink: #f2efe7;
+  --on-ink-2: #b9c9be;
+  --green: #7cc2a4;
+  --green-hover: #93d2b7;
+  --green-pressed: #69b393;
+  --green-soft: #1f3a2e;
+  --coral: #f19b85;
+  --coral-hover: #f7af9c;
+  --on-coral: #1f3329;
+  --focus: #9bd6be;
+  --overlay: rgba(0, 0, 0, 0.6);
+
+  --success: #7cc2a4;
+  --success-tint: #1f3a2e;
+  --inaccuracy: #e3b45c;
+  --inaccuracy-tint: #3a2f18;
+  --inaccuracy-border: #6b5524;
+  --mistake: #f09a6b;
+  --mistake-tint: #3d2419;
+  --mistake-border: #70412c;
+  --blunder: #f18984;
+  --blunder-tint: #3d1d1d;
+  --blunder-border: #733534;
+
+  --board-light: #e7d6ba;
+  --board-dark: #9c7550;
+  --board-highlight: #f4d774;
+  --board-last-move: rgba(244, 215, 116, 0.45);
+  --board-dot: rgba(242, 239, 231, 0.25);
+  --arrow-best: #3e9b74;
+  --arrow-mistake: #c94a43;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --shadow-sheet: 0 -12px 32px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 0ms;
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+}

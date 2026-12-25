@@ -1,0 +1,100 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import App, { AppRoutes } from './App';
+import { ThemeProvider } from './app/ThemeProvider';
+
+function renderAt(path = '/') {
+  return render(
+    <ThemeProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </ThemeProvider>,
+  );
+}
+
+describe('App shell', () => {
+  it('renders the home dashboard and both navigations', () => {
+    renderAt('/');
+
+    expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Turn your last game into your next lesson.' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Local-only')).toBeInTheDocument();
+    expect(screen.getByText('Design system & preview')).toBeInTheDocument();
+    expect(screen.getByText('Polish & release')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Import & replay' })).toBeInTheDocument();
+
+    const primaryNav = screen.getByRole('navigation', { name: 'Primary' });
+    expect(within(primaryNav).getByRole('link', { name: 'Home' })).toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Games' })).toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Puzzles' })).toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Progress' })).toBeInTheDocument();
+
+    const mobileNav = document.querySelector<HTMLElement>('nav[aria-label="Primary mobile"]');
+    expect(mobileNav).not.toBeNull();
+    expect(
+      within(mobileNav!).getByRole('link', { name: 'Home', hidden: true }),
+    ).toBeInTheDocument();
+
+    expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute(
+      'href',
+      '#main-content',
+    );
+    expect(screen.getByRole('link', { name: /Chess Shinpo/ })).toBeInTheDocument();
+  });
+
+  it('navigates between pages from the top and bottom navigation', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+
+    const primaryNav = screen.getByRole('navigation', { name: 'Primary' });
+
+    await user.click(within(primaryNav).getByRole('link', { name: 'Games' }));
+    expect(screen.getByRole('heading', { name: 'Your games' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Chess.com username')).toBeInTheDocument();
+
+    await user.click(within(primaryNav).getByRole('link', { name: 'Puzzles' }));
+    expect(screen.getByRole('heading', { name: 'Your puzzles' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
+
+    await user.click(within(primaryNav).getByRole('link', { name: 'Progress' }));
+    expect(screen.getByRole('heading', { name: 'Your progress' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'No progress data yet' })).toBeInTheDocument();
+
+    await user.click(within(primaryNav).getByRole('link', { name: 'Home' }));
+    expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Go to games' }));
+    expect(screen.getByRole('heading', { name: 'Your games' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Chess.com username')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: /Chess Shinpo/ }));
+    expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
+  });
+
+  it('renders the not-found page for unknown routes', () => {
+    renderAt('/does-not-exist');
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Nothing here' })).toBeInTheDocument();
+  });
+
+  it('toggles the theme from the app header', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+
+    await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+
+    await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+  });
+
+  it('renders through the default App entry with BrowserRouter', () => {
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
+  });
+});

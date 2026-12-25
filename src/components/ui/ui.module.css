@@ -1,0 +1,477 @@
+/* Chess Shinpo — UI primitives (consumes tokens.css only) */
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard),
+    transform var(--dur-instant) var(--ease-standard);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.btn svg {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+
+.primary {
+  background: var(--green);
+  color: var(--surface);
+}
+
+[data-theme='dark'] .primary {
+  color: var(--bg);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--green-hover);
+}
+
+.primary:active:not(:disabled) {
+  background: var(--green-pressed);
+}
+
+.secondary {
+  background: transparent;
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--green-soft);
+}
+
+.accent {
+  background: var(--coral);
+  color: var(--on-coral);
+}
+
+.accent:hover:not(:disabled) {
+  background: var(--coral-hover);
+}
+
+.dark {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.dark:hover:not(:disabled) {
+  background: var(--ink-2);
+}
+
+.light {
+  background: var(--on-ink);
+  color: var(--ink);
+}
+
+.light:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.ghost {
+  background: transparent;
+  color: var(--text-2);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.danger {
+  background: transparent;
+  border-color: var(--blunder-border);
+  color: var(--blunder);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--blunder-tint);
+}
+
+.btnSm {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.btnLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Icon buttons ---------- */
+.iconBtn {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text-2);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.iconBtn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.iconBtn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.iconBtn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.iconBtnSoft {
+  border-color: transparent;
+  background: var(--surface-2);
+}
+
+.iconBtnCoral {
+  border-color: var(--coral);
+  background: var(--coral);
+  color: var(--on-coral);
+}
+
+.iconBtnCoral:hover:not(:disabled) {
+  background: var(--coral-hover);
+  border-color: var(--coral-hover);
+  color: var(--on-coral);
+}
+
+.iconBtnSm {
+  width: 36px;
+  height: 36px;
+}
+
+.iconBtnSm svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Severity badges ---------- */
+.sev {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-family: var(--font-score);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sevSym {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.sevCount {
+  margin-left: 2px;
+  font-weight: 700;
+}
+
+.sevInaccuracy {
+  color: var(--inaccuracy);
+  background: var(--inaccuracy-tint);
+  border-color: var(--inaccuracy-border);
+}
+
+.sevMistake {
+  color: var(--mistake);
+  background: var(--mistake-tint);
+  border-color: var(--mistake-border);
+}
+
+.sevBlunder {
+  color: var(--blunder);
+  background: var(--blunder-tint);
+  border-color: var(--blunder-border);
+}
+
+.sevBest {
+  color: var(--success);
+  background: var(--success-tint);
+  border-color: transparent;
+}
+
+/* ---------- Cards ---------- */
+.card {
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+}
+
+.cardSurface {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.cardInk {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.cardCoral {
+  background: var(--coral);
+  color: var(--on-coral);
+}
+
+/* ---------- Chips & pills ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.chipNeutral {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.chipGreen {
+  background: var(--green-soft);
+  color: var(--text);
+}
+
+.chipCoral {
+  background: var(--coral);
+  color: var(--on-coral);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 15px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.pill:hover {
+  border-color: var(--green);
+  color: var(--text);
+}
+
+.pill svg {
+  width: 15px;
+  height: 15px;
+}
+
+.pillActive,
+.pillActive:hover {
+  border-color: var(--coral);
+  background: var(--coral);
+  color: var(--on-coral);
+}
+
+.pillActive:hover {
+  background: var(--coral-hover);
+  border-color: var(--coral-hover);
+}
+
+/* ---------- Progress & skeleton ---------- */
+.progress {
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+  transition: width var(--dur-base) var(--ease-standard);
+}
+
+.progressCoral {
+  background: var(--coral);
+}
+
+.skeleton {
+  border-radius: var(--radius-full);
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 25%,
+    var(--surface-3) 45%,
+    var(--surface-2) 65%
+  );
+  background-size: 220% 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -220% 0;
+  }
+}
+
+/* ---------- Empty / error states ---------- */
+.emptyState,
+.errorState {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.errorState {
+  border-style: solid;
+  border-color: var(--blunder-border);
+  background: var(--blunder-tint);
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.emptyIcon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.errorIcon {
+  color: var(--blunder);
+  background: var(--surface);
+}
+
+.emptyTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: var(--leading-snug);
+  letter-spacing: -0.01em;
+}
+
+.emptyDescription {
+  max-width: 54ch;
+  font-size: 14px;
+  line-height: var(--leading-relaxed);
+  color: var(--text-2);
+}
+
+.errorState .emptyDescription {
+  color: var(--text);
+}
+
+.emptyAction {
+  margin-top: var(--space-1);
+}
+
+/* ---------- Page header ---------- */
+.pageHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pageOverline {
+  font-family: var(--font-score);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.pageTitle {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.pageDescription {
+  max-width: 64ch;
+  font-size: var(--text-md);
+  line-height: var(--leading-relaxed);
+  color: var(--text-2);
+}

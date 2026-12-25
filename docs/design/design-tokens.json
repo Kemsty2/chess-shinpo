@@ -1,0 +1,273 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "name": "Chess Shinpo",
+  "version": "0.1.0",
+  "direction": "Clubhouse Editorial",
+  "description": "Cream + forest green + coral clubhouse UI with condensed scoreboard typography. Light is the default; dark is the Night Club variant.",
+  "themes": {
+    "light": {
+      "name": "Clubhouse",
+      "color": {
+        "bg": "#F7F4EE",
+        "surface": "#FDFBF7",
+        "surface-2": "#E9EFEA",
+        "surface-3": "#DCE8DF",
+        "ink": "#1E3329",
+        "ink-2": "#284235",
+        "border": "#DCD6C9",
+        "border-strong": "#B9B1A2",
+        "text": "#1C2B23",
+        "text-2": "#4E5D54",
+        "text-3": "#5C6A61",
+        "on-ink": "#F7F4EE",
+        "on-ink-2": "#C6D2C9",
+        "green": "#2F5D49",
+        "green-hover": "#264C3B",
+        "green-pressed": "#1E3E30",
+        "green-soft": "#DCE8DF",
+        "coral": "#F19B85",
+        "coral-hover": "#E9876F",
+        "on-coral": "#1F3329",
+        "focus": "#2F5D49",
+        "overlay": "rgba(20, 33, 27, 0.45)"
+      },
+      "semantic": {
+        "success": "#2F5D49",
+        "success-tint": "#DCE8DF",
+        "inaccuracy": "#7F5200",
+        "inaccuracy-tint": "#F6E7C5",
+        "inaccuracy-border": "#E5C67F",
+        "mistake": "#A63F18",
+        "mistake-tint": "#FBE2D6",
+        "mistake-border": "#EFB69F",
+        "blunder": "#A32626",
+        "blunder-tint": "#F8D9D6",
+        "blunder-border": "#E6A09B"
+      },
+      "board": {
+        "light": "#EEDFC5",
+        "dark": "#B0855B",
+        "highlight": "#F4D774",
+        "last-move": "rgba(244, 215, 116, 0.55)",
+        "legal-dot": "rgba(28, 43, 35, 0.22)",
+        "arrow-best": "#2F5D49",
+        "arrow-mistake": "#A32626"
+      },
+      "shadow": {
+        "sm": "0 1px 2px rgba(28, 43, 35, 0.06)",
+        "md": "0 8px 24px rgba(28, 43, 35, 0.08)",
+        "sheet": "0 -12px 32px rgba(28, 43, 35, 0.16)"
+      }
+    },
+    "dark": {
+      "name": "Night Club",
+      "color": {
+        "bg": "#10201A",
+        "surface": "#172B22",
+        "surface-2": "#20382C",
+        "surface-3": "#274737",
+        "ink": "#0B1611",
+        "ink-2": "#13261D",
+        "border": "#304A3D",
+        "border-strong": "#466457",
+        "text": "#F2EFE7",
+        "text-2": "#C3CFC6",
+        "text-3": "#94A69B",
+        "on-ink": "#F2EFE7",
+        "on-ink-2": "#B9C9BE",
+        "green": "#7CC2A4",
+        "green-hover": "#93D2B7",
+        "green-pressed": "#69B393",
+        "green-soft": "#1F3A2E",
+        "coral": "#F19B85",
+        "coral-hover": "#F7AF9C",
+        "on-coral": "#1F3329",
+        "focus": "#9BD6BE",
+        "overlay": "rgba(0, 0, 0, 0.6)"
+      },
+      "semantic": {
+        "success": "#7CC2A4",
+        "success-tint": "#1F3A2E",
+        "inaccuracy": "#E3B45C",
+        "inaccuracy-tint": "#3A2F18",
+        "inaccuracy-border": "#6B5524",
+        "mistake": "#F09A6B",
+        "mistake-tint": "#3D2419",
+        "mistake-border": "#70412C",
+        "blunder": "#F18984",
+        "blunder-tint": "#3D1D1D",
+        "blunder-border": "#733534"
+      },
+      "board": {
+        "light": "#E7D6BA",
+        "dark": "#9C7550",
+        "highlight": "#F4D774",
+        "last-move": "rgba(244, 215, 116, 0.45)",
+        "legal-dot": "rgba(242, 239, 231, 0.25)",
+        "arrow-best": "#3E9B74",
+        "arrow-mistake": "#C94A43"
+      },
+      "shadow": {
+        "sm": "0 1px 2px rgba(0, 0, 0, 0.35)",
+        "md": "0 10px 28px rgba(0, 0, 0, 0.35)",
+        "sheet": "0 -12px 32px rgba(0, 0, 0, 0.5)"
+      }
+    }
+  },
+  "typography": {
+    "families": {
+      "display": {
+        "value": "'Fraunces', Georgia, 'Times New Roman', serif",
+        "usage": "Screen titles, lesson titles, greeting headlines, wordmark"
+      },
+      "ui": {
+        "value": "'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif",
+        "usage": "Body, controls, inputs, navigation labels"
+      },
+      "score": {
+        "value": "'Barlow Condensed', 'Arial Narrow', sans-serif",
+        "usage": "KPI numerals, overlines, severity stamps, uppercase labels"
+      },
+      "mono": {
+        "value": "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+        "usage": "Move list, evaluations, clocks, ratings (tabular)"
+      }
+    },
+    "sizes": {
+      "xs": "12px",
+      "sm": "13px",
+      "md": "15px",
+      "base": "16px",
+      "lg": "18px",
+      "xl": "22px",
+      "2xl": "28px",
+      "3xl": "36px",
+      "4xl": "44px",
+      "hero": "52px"
+    },
+    "lineHeights": {
+      "tight": "1.08",
+      "snug": "1.25",
+      "normal": "1.5",
+      "relaxed": "1.6"
+    },
+    "weights": {
+      "regular": "400",
+      "medium": "500",
+      "semibold": "600",
+      "bold": "700"
+    },
+    "roles": {
+      "display": {
+        "family": "display",
+        "size": "clamp(28px, 4vw, 44px)",
+        "weight": "600",
+        "lineHeight": "tight",
+        "letterSpacing": "-0.01em"
+      },
+      "heading": {
+        "family": "display",
+        "size": "22px",
+        "weight": "600",
+        "lineHeight": "snug"
+      },
+      "body": {
+        "family": "ui",
+        "size": "15px",
+        "weight": "400",
+        "lineHeight": "normal"
+      },
+      "bodyLarge": {
+        "family": "ui",
+        "size": "16px",
+        "weight": "400",
+        "lineHeight": "normal"
+      },
+      "label": {
+        "family": "ui",
+        "size": "13px",
+        "weight": "600",
+        "lineHeight": "snug"
+      },
+      "overline": {
+        "family": "score",
+        "size": "12px",
+        "weight": "600",
+        "lineHeight": "snug",
+        "letterSpacing": "0.08em",
+        "textTransform": "uppercase"
+      },
+      "score": {
+        "family": "score",
+        "size": "clamp(44px, 6vw, 64px)",
+        "weight": "700",
+        "lineHeight": "tight",
+        "fontVariantNumeric": "tabular-nums"
+      },
+      "move": {
+        "family": "mono",
+        "size": "14px",
+        "weight": "400",
+        "lineHeight": "snug",
+        "fontVariantNumeric": "tabular-nums"
+      },
+      "eval": {
+        "family": "mono",
+        "size": "13px",
+        "weight": "500",
+        "lineHeight": "snug",
+        "fontVariantNumeric": "tabular-nums"
+      }
+    }
+  },
+  "spacing": {
+    "1": "4px",
+    "2": "8px",
+    "3": "12px",
+    "4": "16px",
+    "5": "20px",
+    "6": "24px",
+    "8": "32px",
+    "10": "40px",
+    "12": "48px",
+    "16": "64px"
+  },
+  "radius": {
+    "sm": "10px",
+    "md": "16px",
+    "lg": "24px",
+    "xl": "28px",
+    "full": "999px"
+  },
+  "motion": {
+    "duration": {
+      "instant": "120ms",
+      "fast": "180ms",
+      "base": "240ms",
+      "slow": "320ms"
+    },
+    "easing": {
+      "standard": "cubic-bezier(0.2, 0, 0, 1)",
+      "emphasized": "cubic-bezier(0.2, 0, 0, 1.2)"
+    }
+  },
+  "layout": {
+    "topbarHeight": "56px",
+    "bottomNavHeight": "64px",
+    "contentMax": "1280px",
+    "boardMax": "560px",
+    "panelWidth": "360px",
+    "gutterMobile": "16px",
+    "gutterTablet": "24px",
+    "gutterDesktop": "32px",
+    "touchTarget": "44px",
+    "focusWidth": "2px",
+    "focusOffset": "2px"
+  },
+  "breakpoints": {
+    "sm": "480px",
+    "md": "768px",
+    "lg": "1024px",
+    "xl": "1280px"
+  }
+}
