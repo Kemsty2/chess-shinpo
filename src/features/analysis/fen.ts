@@ -34,7 +34,16 @@ export function normalizeFen(fen: string): string | null {
   if (!CASTLING_PATTERN.test(castling)) return null;
   if (!EN_PASSANT_PATTERN.test(enPassant)) return null;
   if (!DIGITS_PATTERN.test(halfmove) || !DIGITS_PATTERN.test(fullmove)) return null;
-  return `${placement} ${turn} ${castling} ${enPassant} 0 1`;
+
+  const normalized = `${placement} ${turn} ${castling} ${enPassant} 0 1`;
+  try {
+    // Structural validation: rank/file sizes, kings, castling and en-passant
+    // consistency are all enforced by chess.js.
+    new Chess(normalized);
+  } catch {
+    return null;
+  }
+  return normalized;
 }
 
 export function positionCacheKey(fen: string, depth: number): string | null {

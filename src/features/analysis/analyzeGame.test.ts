@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChessShinpoDB, type GameEntity } from '../../db/database';
-import { getAnalysis, getMoveEvals } from '../../db/analysisRepositories';
+import { getAnalysis, getMoveEvals, setGameAnalysisStatus } from '../../db/analysisRepositories';
 import { getGame, upsertGames } from '../../db/repositories';
 import { USERNAME, makeRecord } from '../../test/fixtures/chesscom';
 import { FakeEngine } from '../../test/fixtures/analysis';
@@ -242,9 +242,11 @@ describe('analyzeGame', () => {
     const first = await analyzeGame({ gameId: game.id, engine, db, depth: 8, now: () => 1000 });
     expect(engine.calls).toHaveLength(2);
 
+    await setGameAnalysisStatus(game.id, 'pending', db);
     const second = await analyzeGame({ gameId: game.id, engine, db, depth: 8, now: () => 2000 });
     expect(engine.calls).toHaveLength(2);
     expect(second).toEqual(first);
+    expect((await getGame(game.id, db))?.analysisStatus).toBe('done');
 
     const progress: AnalysisProgress[] = [];
     const forced = await analyzeGame({
@@ -318,6 +320,155 @@ describe('analyzeGame', () => {
     expect(new Set(engine.calls.map((call) => call.fen)).size).toBe(5);
     expect((await getMoveEvals(game.id, db)).map((move) => move.ply)).toEqual([1, 2, 3, 4]);
     expect((await getGame(game.id, db))?.analysisStatus).toBe('done');
+  });
+
+  it('re-analyzes when a re-synced game has a new PGN', async () => {
+    const pgnA = '[Event "Test"]\n\n1. e4 *';
+    const pgnB = '[Event "Test"]\n\n1. e4 e5 *';
+    const game = gameFor(pgnA, 'changed-pgn');
+    await upsertGames([game], db);
+    const engine = bestMoveEngine(pgnB);
+
+    const first = await analyzeGame({ gameId: game.id, engine, db, depth: 8, now: () => 1000 });
+    expect(first.moves).toHaveLength(1);
+    expect(engine.calls).toHaveLength(2);
+
+    await upsertGames([gameFor(pgnB, 'changed-pgn')], db);
+    const second = await analyzeGame({ gameId: game.id, engine, db, depth: 8, now: () => 2000 });
+
+    expect(second.analysis).toMatchObject({ status: 'done', totalMoves: 2, analyzedMoves: 2 });
+    expect(second.moves.map((move) => move.uci)).toEqual(['e2e4', 'e7e5']);
+    expect(engine.calls).toHaveLength(3);
+    expect((await getGame(game.id, db))?.analysisStatus).toBe('done');
+  });
+
+  it('re-runs classifications when thresholds change at the same depth', async () => {
+    const pgn = '[Event "Test"]\n\n1. e4 *';
+    const game = gameFor(pgn, 'thresholds-game');
+    await upsertGames([game], db);
+    const engine = makeEngineForPgn(pgn, [
+      { score: { type: 'cp', value: 0 }, bestMove: null, pv: [], depth: 0 },
+      { score: { type: 'cp', value: 100 }, bestMove: null, pv: [], depth: 0 },
+    ]);
+
+    const first = await analyzeGame({ gameId: game.id, engine, db, depth: 8, now: () => 1000 });
+    expect(first.moves[0]?.classification).toBe('good');
+    expect(first.analysis.thresholds).toEqual({ inaccuracy: 10, mistake: 20, blunder: 30 });
+    expect(engine.calls).toHaveLength(2);
+
+    const second = await analyzeGame({
+      gameId: game.id,
+      engine,
+      db,
+      depth: 8,
+      thresholds: { inaccuracy: 5, mistake: 20, blunder: 30 },
+      now: () => 2000,
+    });
+    expect(second.moves[0]?.classification).toBe('inaccuracy');
+    expect(second.analysis.thresholds).toEqual({ inaccuracy: 5, mistake: 20, blunder: 30 });
+    expect(engine.calls).toHaveLength(2);
+  });
+
+  it('keeps saved progress when cancelled while replaying existing rows', async () => {
+    const pgn = '[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 *';
+    const game = gameFor(pgn, 'resume-replay-abort');
+    await upsertGames([game], db);
+    const engine = bestMoveEngine(pgn);
+    const controller = new AbortController();
+
+    await expect(
+      analyzeGame({
+        gameId: game.id,
+        engine,
+        db,
+        depth: 8,
+        signal: controller.signal,
+        onProgress: (entry) => {
+          if (entry.completedMoves === 2) controller.abort();
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(engine.calls).toHaveLength(3);
+
+    const replayController = new AbortController();
+    await expect(
+      analyzeGame({
+        gameId: game.id,
+        engine,
+        db,
+        depth: 8,
+        signal: replayController.signal,
+        onProgress: (entry) => {
+          if (entry.completedMoves === 1) replayController.abort();
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(await getAnalysis(game.id, db)).toMatchObject({
+      status: 'cancelled',
+      analyzedMoves: 2,
+      totalMoves: 4,
+    });
+    expect((await getMoveEvals(game.id, db)).map((move) => move.ply)).toEqual([1, 2]);
+    expect(engine.calls).toHaveLength(3);
+
+    const result = await analyzeGame({
+      gameId: game.id,
+      engine,
+      db,
+      depth: 8,
+      now: () => 5000,
+    });
+    expect(result.analysis.status).toBe('done');
+    expect(result.analysis.analyzedMoves).toBe(4);
+    expect(engine.calls).toHaveLength(5);
+  });
+
+  it('treats an abort raised during the final progress callback as cancelled', async () => {
+    const pgn = '[Event "Test"]\n\n1. e4 *';
+    const game = gameFor(pgn, 'abort-last');
+    await upsertGames([game], db);
+    const engine = bestMoveEngine(pgn);
+    const controller = new AbortController();
+
+    await expect(
+      analyzeGame({
+        gameId: game.id,
+        engine,
+        db,
+        depth: 8,
+        signal: controller.signal,
+        onProgress: () => controller.abort(),
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(await getAnalysis(game.id, db)).toMatchObject({
+      status: 'cancelled',
+      analyzedMoves: 1,
+      totalMoves: 1,
+    });
+    expect((await getMoveEvals(game.id, db)).map((move) => move.ply)).toEqual([1]);
+    expect((await getGame(game.id, db))?.analysisStatus).toBe('pending');
+  });
+
+  it('ignores errors thrown by the progress callback', async () => {
+    const pgn = '[Event "Test"]\n\n1. e4 *';
+    const game = gameFor(pgn, 'progress-throws');
+    await upsertGames([game], db);
+    const engine = bestMoveEngine(pgn);
+
+    const result = await analyzeGame({
+      gameId: game.id,
+      engine,
+      db,
+      depth: 8,
+      onProgress: () => {
+        throw new Error('ui broken');
+      },
+    });
+
+    expect(result.analysis.status).toBe('done');
+    expect(result.moves).toHaveLength(1);
   });
 
   it('does nothing when the signal is already aborted', async () => {

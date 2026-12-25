@@ -33,6 +33,7 @@ function makeAnalysis(overrides: Partial<AnalysisEntity> = {}): AnalysisEntity {
   return {
     gameId: 'game-loss-1',
     depth: 12,
+    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
     status: 'done',
     totalMoves: 22,
     analyzedMoves: 22,
@@ -128,6 +129,22 @@ describe('evaluation cache repository', () => {
       ),
     ).rejects.toThrow('Invalid FEN');
   });
+
+  it('prunes the oldest entries when the cache exceeds its limit', async () => {
+    const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const evaluation = {
+      score: { type: 'cp' as const, value: 0 },
+      bestMove: null,
+      pv: [],
+      depth: 4,
+    };
+    await putCachedEval(fen, 12, evaluation, db, 1, 1);
+    await putCachedEval(fen, 18, evaluation, db, 2, 1);
+
+    expect(await getCachedEval(fen, 12, db)).toBeNull();
+    expect(await getCachedEval(fen, 18, db)).toMatchObject({ score: { type: 'cp', value: 0 } });
+    expect(await db.evalCache.count()).toBe(1);
+  });
 });
 
 describe('analysis repository', () => {
@@ -182,6 +199,20 @@ describe('setGameAnalysisStatus', () => {
     expect((await getGame(game.id, db))?.analysisStatus).toBe('failed');
 
     await expect(setGameAnalysisStatus('missing-game', 'done', db)).resolves.toBeUndefined();
+  });
+
+  it('preserves an existing analysis status when games are re-synced (upserted)', async () => {
+    const game = gameFrom(GAME_LOSS);
+    await upsertGames([game], db);
+    await setGameAnalysisStatus(game.id, 'done', db);
+
+    const resynced = gameFrom(GAME_LOSS, 2000);
+    expect(resynced.analysisStatus).toBe('pending');
+    await upsertGames([resynced], db);
+
+    const stored = await getGame(game.id, db);
+    expect(stored?.analysisStatus).toBe('done');
+    expect(stored?.importedAt).toBe(2000);
   });
 });
 

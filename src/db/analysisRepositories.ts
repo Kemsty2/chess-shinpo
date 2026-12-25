@@ -26,12 +26,15 @@ export async function getCachedEval(
   };
 }
 
+export const EVAL_CACHE_MAX_ENTRIES = 20_000;
+
 export async function putCachedEval(
   fen: string,
   depth: number,
   evaluation: EngineEvaluation,
   db: ChessShinpoDB = defaultDb,
   createdAt: number = Date.now(),
+  maxEntries: number = EVAL_CACHE_MAX_ENTRIES,
 ): Promise<void> {
   const key = positionCacheKey(fen, depth);
   const normalized = normalizeFen(fen);
@@ -49,6 +52,15 @@ export async function putCachedEval(
     createdAt,
   };
   await db.evalCache.put(row);
+
+  const count = await db.evalCache.count();
+  if (count > maxEntries) {
+    const excess = count - Math.max(1, maxEntries);
+    const oldestKeys = await db.evalCache.orderBy('createdAt').limit(excess).primaryKeys();
+    if (oldestKeys.length > 0) {
+      await db.evalCache.bulkDelete(oldestKeys);
+    }
+  }
 }
 
 export async function getAnalysis(

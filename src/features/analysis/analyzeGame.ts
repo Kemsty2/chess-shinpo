@@ -16,7 +16,7 @@ import {
 } from '../../db/analysisRepositories';
 import { getGame } from '../../db/repositories';
 import { isAbortError, throwIfAborted } from '../../lib/abort';
-import { parsePgn, type ParsedGame } from '../games/pgn';
+import { parsePgn, type ParsedGame, type ParsedMove } from '../games/pgn';
 import { computeMoveMetrics } from './eval';
 import { getTerminalEvaluation, normalizeFen, uciToSan } from './fen';
 import { detectMistakeTags } from './tags';
@@ -82,6 +82,48 @@ function summarizeMoves(moves: MoveEvalEntity[]): {
   };
 }
 
+function thresholdsEqual(
+  stored: ClassificationThresholds | undefined,
+  requested: ClassificationThresholds,
+): boolean {
+  if (!stored) return false;
+  return (
+    stored.inaccuracy === requested.inaccuracy &&
+    stored.mistake === requested.mistake &&
+    stored.blunder === requested.blunder
+  );
+}
+
+function isReusableMove(row: MoveEvalEntity, move: ParsedMove, depth: number): boolean {
+  return (
+    row.depth === depth &&
+    row.san === move.san &&
+    row.uci === move.uci &&
+    row.fenBefore === move.fenBefore &&
+    row.fenAfter === move.fenAfter
+  );
+}
+
+function movesMatchParsed(moves: MoveEvalEntity[], parsed: ParsedGame, depth: number): boolean {
+  if (moves.length !== parsed.moves.length) return false;
+  return moves.every((row, index) => {
+    const move = parsed.moves[index];
+    return move !== undefined && row.ply === move.ply && isReusableMove(row, move, depth);
+  });
+}
+
+function notifyProgress(
+  callback: ((progress: AnalysisProgress) => void) | undefined,
+  progress: AnalysisProgress,
+): void {
+  if (!callback) return;
+  try {
+    callback(progress);
+  } catch {
+    // Observer errors must never abort or fail the analysis itself.
+  }
+}
+
 /**
  * Analyzes one stored game with the given engine, persisting progress after
  * every move. Evaluations are cached by normalized FEN + depth, and an
@@ -112,20 +154,8 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   }
 
   const existing = await getAnalysis(gameId, db);
-  if (
-    !force &&
-    existing &&
-    existing.status === 'done' &&
-    existing.depth === depth &&
-    existing.analyzedMoves === existing.totalMoves
-  ) {
-    const moves = await getMoveEvals(gameId, db);
-    if (moves.length === existing.totalMoves) {
-      return { analysis: existing, moves };
-    }
-  }
-
   const timestamp = now();
+
   let parsed: ParsedGame;
   try {
     parsed = parsePgn(game.pgn);
@@ -133,6 +163,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     const failed: AnalysisEntity = {
       gameId,
       depth,
+      thresholds: { ...thresholds },
       status: 'failed',
       totalMoves: 0,
       analyzedMoves: 0,
@@ -150,12 +181,35 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   }
 
   const totalMoves = parsed.moves.length;
-  const resumingSameDepth = existing !== null && existing.depth === depth && !force;
-  if (force || (existing !== null && existing.depth !== depth)) {
+  const sameThresholds = existing !== null && thresholdsEqual(existing.thresholds, thresholds);
+
+  if (
+    !force &&
+    existing &&
+    existing.status === 'done' &&
+    existing.depth === depth &&
+    sameThresholds &&
+    existing.totalMoves === totalMoves &&
+    existing.analyzedMoves === existing.totalMoves
+  ) {
+    const storedMoves = await getMoveEvals(gameId, db);
+    if (movesMatchParsed(storedMoves, parsed, depth)) {
+      await setGameAnalysisStatus(gameId, 'done', db);
+      return { analysis: existing, moves: storedMoves };
+    }
+  }
+
+  const resumingSameRun =
+    existing !== null &&
+    existing.depth === depth &&
+    sameThresholds &&
+    existing.totalMoves === totalMoves &&
+    !force;
+  if (!resumingSameRun) {
     await clearMoveEvals(gameId, db);
   }
 
-  const existingRows = resumingSameDepth ? await getMoveEvals(gameId, db) : [];
+  const existingRows = resumingSameRun ? await getMoveEvals(gameId, db) : [];
   const existingByPly = new Map<number, MoveEvalEntity>();
   for (const row of existingRows) {
     existingByPly.set(row.ply, row);
@@ -164,6 +218,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   let analysis: AnalysisEntity = {
     gameId,
     depth,
+    thresholds: { ...thresholds },
     status: 'running',
     totalMoves,
     analyzedMoves: 0,
@@ -171,7 +226,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     averageCpLoss: null,
     counts: emptyCounts(),
     error: null,
-    createdAt: resumingSameDepth && existing ? existing.createdAt : timestamp,
+    createdAt: resumingSameRun && existing ? existing.createdAt : timestamp,
     updatedAt: timestamp,
     completedAt: null,
   };
@@ -190,7 +245,8 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     const memo = evaluationMemo.get(memoKey);
     if (memo) return memo;
 
-    const terminal = getTerminalEvaluation(normalized);
+    // Use the original FEN for terminal detection so the fifty-move counter is preserved.
+    const terminal = getTerminalEvaluation(fen);
     if (terminal) {
       evaluationMemo.set(memoKey, terminal);
       return terminal;
@@ -223,14 +279,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       }
 
       const reusable = existingByPly.get(move.ply);
-      if (
-        reusable &&
-        reusable.depth === depth &&
-        reusable.san === move.san &&
-        reusable.uci === move.uci &&
-        reusable.fenBefore === move.fenBefore &&
-        reusable.fenAfter === move.fenAfter
-      ) {
+      if (reusable && isReusableMove(reusable, move, depth)) {
         moves.push(reusable);
         completedMoves += 1;
         analysis = {
@@ -240,7 +289,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
           updatedAt: now(),
         };
         await saveAnalysis(analysis, db);
-        onProgress?.({
+        notifyProgress(onProgress, {
           gameId,
           completedMoves,
           totalMoves,
@@ -304,7 +353,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
         updatedAt: now(),
       };
       await saveAnalysis(analysis, db);
-      onProgress?.({
+      notifyProgress(onProgress, {
         gameId,
         completedMoves,
         totalMoves,
@@ -313,6 +362,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       });
     }
 
+    throwIfAborted(signal);
     const completedAt = now();
     analysis = {
       ...analysis,
@@ -327,13 +377,15 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     await setGameAnalysisStatus(gameId, 'done', db);
     return { analysis, moves };
   } catch (error) {
+    const savedMoves = await getMoveEvals(gameId, db);
+    const summary = summarizeMoves(savedMoves);
     if (isAbortError(error)) {
       const stoppedAt = now();
       analysis = {
         ...analysis,
         status: 'cancelled',
-        analyzedMoves: completedMoves,
-        ...summarizeMoves(moves),
+        analyzedMoves: savedMoves.length,
+        ...summary,
         error: null,
         updatedAt: stoppedAt,
         completedAt: null,
@@ -346,8 +398,8 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     analysis = {
       ...analysis,
       status: 'failed',
-      analyzedMoves: completedMoves,
-      ...summarizeMoves(moves),
+      analyzedMoves: savedMoves.length,
+      ...summary,
       error: error instanceof Error ? error.message : 'Analysis failed.',
       updatedAt: failedAt,
       completedAt: null,

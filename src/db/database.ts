@@ -1,5 +1,10 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
-import type { EngineScore, MistakeTag, MoveClassification } from '../features/analysis/types';
+import type {
+  ClassificationThresholds,
+  EngineScore,
+  MistakeTag,
+  MoveClassification,
+} from '../features/analysis/types';
 
 export type UserColor = 'white' | 'black';
 export type GameOutcome = 'win' | 'loss' | 'draw';
@@ -56,6 +61,7 @@ export interface SyncMonthEntity {
 export interface AnalysisEntity {
   gameId: string;
   depth: number;
+  thresholds: ClassificationThresholds;
   status: AnalysisRunStatus;
   totalMoves: number;
   analyzedMoves: number;

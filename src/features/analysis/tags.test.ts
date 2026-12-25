@@ -126,6 +126,15 @@ describe('detectMistakeTags', () => {
       }),
     );
     expect(notFork).not.toContain('missed_fork');
+
+    const playedFork = detectMistakeTags(
+      context({
+        fenBefore: 'r3k1q1/8/8/3N4/8/8/8/4K3 w - - 0 1',
+        playedUci: 'd5c7',
+        bestMove: 'd5f6',
+      }),
+    );
+    expect(playedFork).not.toContain('missed_fork');
   });
 
   it('combines multiple tactical tags', () => {

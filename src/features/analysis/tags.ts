@@ -108,7 +108,7 @@ export function detectMistakeTags(context: MistakeTagContext): MistakeTag[] {
     if (isCapture(context.fenBefore, bestMove) && !isCapture(context.fenBefore, playedUci)) {
       tags.push('missed_capture');
     }
-    if (createsFork(context.fenBefore, bestMove)) {
+    if (createsFork(context.fenBefore, bestMove) && !createsFork(context.fenBefore, playedUci)) {
       tags.push('missed_fork');
     }
   }

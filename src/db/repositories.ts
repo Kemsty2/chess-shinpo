@@ -60,8 +60,18 @@ export async function upsertGames(
   db: ChessShinpoDB = defaultDb,
 ): Promise<number> {
   if (games.length === 0) return 0;
-  await db.games.bulkPut(games);
-  return games.length;
+  // A re-sync re-fetches the latest month; keep an existing analysis status
+  // instead of resetting already-analyzed games back to pending.
+  const existing = await db.games.bulkGet(games.map((game) => game.id));
+  const merged = games.map((game, index) => {
+    const previous = existing[index];
+    if (game.analysisStatus === 'pending' && previous) {
+      return { ...game, analysisStatus: previous.analysisStatus };
+    }
+    return game;
+  });
+  await db.games.bulkPut(merged);
+  return merged.length;
 }
 
 export interface GameFilters {

@@ -82,8 +82,12 @@ export class StockfishEngine implements EngineClient {
       job.cleanup = () => signal?.removeEventListener('abort', onAbort);
 
       this.queue.push(job);
-      this.startWorkerIfNeeded();
-      this.processQueue();
+      try {
+        this.startWorkerIfNeeded();
+        this.processQueue();
+      } catch (error) {
+        this.handleWorkerError(this.toWorkerError(error));
+      }
     });
   }
 
@@ -161,14 +165,28 @@ export class StockfishEngine implements EngineClient {
     if (!job) return;
     this.active = job;
     this.info = null;
-    worker.postMessage(`position fen ${job.fen}`);
-    worker.postMessage(`go depth ${job.depth}`);
+    try {
+      worker.postMessage(`position fen ${job.fen}`);
+      worker.postMessage(`go depth ${job.depth}`);
+    } catch (error) {
+      this.handleWorkerError(this.toWorkerError(error));
+    }
+  }
+
+  private toWorkerError(error: unknown): Error {
+    return error instanceof Error
+      ? error
+      : new Error('Could not communicate with the Stockfish worker.');
   }
 
   private handleAbort(job: PendingJob): void {
     job.aborted = true;
     if (this.active === job) {
-      this.worker?.postMessage('stop');
+      try {
+        this.worker?.postMessage('stop');
+      } catch (error) {
+        this.handleWorkerError(this.toWorkerError(error));
+      }
       return;
     }
     const index = this.queue.indexOf(job);

@@ -16,9 +16,9 @@ class FakeWorker implements EngineWorker {
   readonly messages: string[] = [];
   terminated = false;
 
-  postMessage(message: string): void {
+  postMessage: (message: string) => void = (message: string) => {
     this.messages.push(message);
-  }
+  };
 
   terminate(): void {
     this.terminated = true;
@@ -226,6 +226,54 @@ describe('StockfishEngine', () => {
     worker.fail();
     await expect(promise).rejects.toThrow('Stockfish worker failed to load.');
     expect(worker.terminated).toBe(true);
+  });
+
+  it('cleans up when worker construction throws synchronously', async () => {
+    const workingWorker = new FakeWorker();
+    let attempts = 0;
+    const factory = vi.fn(() => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('worker blocked');
+      return workingWorker;
+    });
+    const engine = new StockfishEngine({ createWorker: factory });
+
+    await expect(engine.evaluate({ fen: START_FEN, depth: 4 })).rejects.toThrow('worker blocked');
+
+    const retry = engine.evaluate({ fen: AFTER_E4_FEN, depth: 4 });
+    expect(factory).toHaveBeenCalledTimes(2);
+    workingWorker.emit('uciok');
+    expect(workingWorker.messages).toEqual(['uci', `position fen ${AFTER_E4_FEN}`, 'go depth 4']);
+    workingWorker.emit('info depth 4 score cp 0 pv e2e4');
+    workingWorker.emit('bestmove e2e4');
+    await expect(retry).resolves.toMatchObject({ bestMove: 'e2e4' });
+  });
+
+  it('rejects and terminates when sending a command throws synchronously', async () => {
+    const brokenWorker = new FakeWorker();
+    const originalPost = brokenWorker.postMessage.bind(brokenWorker);
+    brokenWorker.postMessage = (message: string) => {
+      if (message.startsWith('go ')) throw new Error('go failed');
+      originalPost(message);
+    };
+    const workingWorker = new FakeWorker();
+    let attempts = 0;
+    const factory = vi.fn(() => {
+      attempts += 1;
+      return attempts === 1 ? brokenWorker : workingWorker;
+    });
+    const engine = new StockfishEngine({ createWorker: factory });
+
+    const first = engine.evaluate({ fen: START_FEN, depth: 4 });
+    brokenWorker.emit('uciok');
+    await expect(first).rejects.toThrow('go failed');
+    expect(brokenWorker.terminated).toBe(true);
+
+    const retry = engine.evaluate({ fen: START_FEN, depth: 4 });
+    workingWorker.emit('uciok');
+    workingWorker.emit('info depth 4 score cp 0 pv e2e4');
+    workingWorker.emit('bestmove e2e4');
+    await expect(retry).resolves.toMatchObject({ bestMove: 'e2e4' });
   });
 
   it('disposes the worker and rejects active and queued evaluations', async () => {

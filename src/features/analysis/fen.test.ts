@@ -21,6 +21,9 @@ describe('normalizeFen', () => {
     expect(normalizeFen(START_FEN.replace(' - ', ' z9 '))).toBeNull();
     expect(normalizeFen(START_FEN.replace(/ 0 1$/, ' x 1'))).toBeNull();
     expect(normalizeFen(START_FEN.replace(/^rnbqkbnr/, 'rnbqkbnrX'))).toBeNull();
+    expect(normalizeFen('8/8/8/8/8/8/8/8 w - - 0 1')).toBeNull();
+    expect(normalizeFen(`${START_FEN.split(' ')[0]}/8 w - - 0 1`)).toBeNull();
+    expect(normalizeFen('4k3/8/8/8/8/8/8/4K3 w - e3 0 1')).toBeNull();
   });
 });
 
@@ -42,8 +45,8 @@ describe('getTerminalEvaluation', () => {
     });
   });
 
-  it('returns a drawn score for stalemate and insufficient material', () => {
-    for (const fen of [STALEMATE_FEN, BARE_KINGS_FEN]) {
+  it('returns a drawn score for stalemate, insufficient material and fifty-move draws', () => {
+    for (const fen of [STALEMATE_FEN, BARE_KINGS_FEN, '4k3/8/8/8/8/8/8/R3K3 w - - 100 60']) {
       expect(getTerminalEvaluation(fen)).toEqual({
         score: { type: 'cp', value: 0 },
         bestMove: null,
