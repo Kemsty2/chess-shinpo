@@ -1,9 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db/database';
-import { makePuzzle } from '../test/fixtures/puzzles';
+import { saveUsername } from '../db/repositories';
+import { GAME_DRAW, GAME_LOSS, GAME_WIN } from '../test/fixtures/chesscom';
+import { makeAnalysis, makeGame, makePuzzle, makePuzzleEvent } from '../test/fixtures/puzzles';
 import { HomePage } from './HomePage';
 
 async function clearDb() {
@@ -27,6 +29,7 @@ function renderHome() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/games" element={<div>Games marker</div>} />
+        <Route path="/games/:gameId" element={<div>Game detail marker</div>} />
         <Route path="/puzzles" element={<div>Puzzles marker</div>} />
       </Routes>
     </MemoryRouter>,
@@ -42,19 +45,21 @@ afterEach(async () => {
 });
 
 describe('HomePage', () => {
-  it('shows the onboarding copy without build-status clutter or puzzles', async () => {
+  it('guides a new user with the onboarding hero and how it works steps', async () => {
     renderHome();
     expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Turn your last game into your next lesson.' }),
+      await screen.findByRole('heading', { name: 'Turn your last game into your next lesson.' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How it works' })).toBeInTheDocument();
+    expect(screen.getByText(/Connect your public chess.com username/)).toBeInTheDocument();
     expect(screen.queryByText('Build progress')).not.toBeInTheDocument();
     expect(screen.queryByText('of 7 phases')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Import & replay' })).not.toBeInTheDocument();
     expect(screen.queryByText("Today's review")).not.toBeInTheDocument();
   });
 
-  it('shows due review and the weakest theme when puzzles exist', async () => {
+  it('shows due review, weakest theme and solved copy when puzzles exist', async () => {
     const user = userEvent.setup();
     await db.puzzles.bulkPut([
       makePuzzle({
@@ -72,12 +77,16 @@ describe('HomePage', () => {
         dueAt: Date.now() + 100_000,
       }),
     ]);
+    await db.reviewEvents.add(
+      makePuzzleEvent({ id: undefined, puzzleId: 'due', result: 'solved', reviewedAt: Date.now() }),
+    );
     renderHome();
 
     expect(await screen.findByRole('heading', { name: '1 puzzle due' })).toBeInTheDocument();
     expect(
       screen.getByText('Weakest theme: Missed capture · 40% average loss.'),
     ).toBeInTheDocument();
+    expect(screen.getByText('Solved 1 of 1 review attempt.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start due review' }));
     expect(screen.getByText('Puzzles marker')).toBeInTheDocument();
   });
@@ -90,5 +99,84 @@ describe('HomePage', () => {
     expect(await screen.findByRole('heading', { name: "You're caught up" })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open puzzles' }));
     expect(screen.getByText('Puzzles marker')).toBeInTheDocument();
+  });
+
+  it('shows a meaningful dashboard for a library with analyzed games', async () => {
+    const user = userEvent.setup();
+    await saveUsername('alexmorgan');
+    const older = makeGame(GAME_WIN, 1000);
+    const latest = makeGame(GAME_DRAW, 1001);
+    const oldest = makeGame(GAME_LOSS, 1002);
+    await db.games.bulkPut([older, latest, oldest]);
+    await db.analyses.bulkPut([
+      makeAnalysis({ gameId: older.id, accuracy: 78, completedAt: 2000, updatedAt: 2000 }),
+      makeAnalysis({
+        gameId: latest.id,
+        accuracy: 84.5,
+        completedAt: 3000,
+        updatedAt: 3000,
+        counts: { best: 20, good: 5, inaccuracy: 1, mistake: 1, blunder: 1 },
+      }),
+    ]);
+    renderHome();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back, @alexmorgan' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'vs. marco' })).toBeInTheDocument();
+    expect(screen.getByText('84.5%')).toBeInTheDocument();
+    expect(screen.getByText('+6.5 vs previous analyzed game')).toBeInTheDocument();
+    expect(screen.getByText('1 inaccuracy · 1 mistake · 1 blunder')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Accuracy trend across last 2 analyzed games' }),
+    ).toBeInTheDocument();
+
+    const recentList = screen.getByRole('list', { name: 'Recent games' });
+    expect(within(recentList).getAllByRole('link')).toHaveLength(3);
+    expect(within(recentList).getByRole('link', { name: /vs\. marco/ })).toHaveAttribute(
+      'href',
+      '/games/game-draw-3',
+    );
+    expect(within(recentList).getByText('vs. priyas')).toBeInTheDocument();
+    expect(within(recentList).getByText('78.0%')).toBeInTheDocument();
+    expect(within(recentList).getByText('Not analyzed')).toBeInTheDocument();
+
+    const stats = screen.getByRole('group', { name: 'Study stats' });
+    expect(within(stats).getByText('Streak')).toBeInTheDocument();
+    expect(within(stats).getByText('Analyzed')).toBeInTheDocument();
+    expect(within(stats).getByText('of 3 games analyzed')).toBeInTheDocument();
+
+    expect(screen.getByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Review last game' }));
+    expect(await screen.findByText('Game detail marker')).toBeInTheDocument();
+  });
+
+  it('invites the user to analyze a game when the last game has no analysis', async () => {
+    const user = userEvent.setup();
+    await saveUsername('alexmorgan');
+    const game = makeGame(GAME_LOSS, 1000);
+    await db.games.put(game);
+    renderHome();
+
+    expect(await screen.findByRole('heading', { name: 'vs. danielk' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Not analyzed yet. Run Stockfish locally to find the moments that decided this game.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open games' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Analyze last game' }));
+    expect(await screen.findByText('Game detail marker')).toBeInTheDocument();
+  });
+
+  it('shows the sync-first hero when a profile has no games yet', async () => {
+    await saveUsername('alexmorgan');
+    renderHome();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Your library is ready for its first game.' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome back, @alexmorgan' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go to games' })).toBeInTheDocument();
   });
 });

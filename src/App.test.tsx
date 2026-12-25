@@ -16,12 +16,12 @@ function renderAt(path = '/') {
 }
 
 describe('App shell', () => {
-  it('renders the home dashboard and both navigations', () => {
+  it('renders the home dashboard and both navigations', async () => {
     renderAt('/');
 
     expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Turn your last game into your next lesson.' }),
+      await screen.findByRole('heading', { name: 'Turn your last game into your next lesson.' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Local-only')).toBeInTheDocument();
     expect(screen.queryByText('Build progress')).not.toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('App shell', () => {
     await user.click(within(primaryNav).getByRole('link', { name: 'Home' }));
     expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Go to games' }));
+    await user.click(await screen.findByRole('button', { name: 'Go to games' }));
     expect(screen.getByRole('heading', { name: 'Your games' })).toBeInTheDocument();
     expect(await screen.findByLabelText('Chess.com username')).toBeInTheDocument();
 
