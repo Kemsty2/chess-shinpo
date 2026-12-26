@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback';
+import { cx } from '../../components/ui/cx';
 import { IconButton } from '../../components/ui/IconButton';
 import { ChevronLeftIcon, PuzzleIcon } from '../../components/ui/icons';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { useNextStep } from '../games/useNextStep';
 import { PuzzleSession } from './PuzzleSession';
 import { getDuePuzzles } from './summary';
@@ -27,12 +27,17 @@ export function PuzzlePlayPage() {
   const needsNextStep = puzzles !== undefined && (puzzles.length === 0 || duePuzzles.length === 0);
   const { step: nextStep, error: nextStepError } = useNextStep(needsNextStep);
 
+  const pageTitle = activeTheme === 'all' ? 'Solve puzzles' : THEME_LABELS[activeTheme];
+  const backHref = activeTheme === 'all' ? '/puzzles' : `/puzzles?theme=${activeTheme}`;
+
   const backBar = (
     <div className={styles.playTop}>
-      <IconButton label="Back to puzzle overview" onClick={() => navigate('/puzzles')}>
+      <IconButton label="Back to puzzle overview" onClick={() => navigate(backHref)}>
         <ChevronLeftIcon />
       </IconButton>
-      <span className={styles.kicker}>Puzzles</span>
+      <span className={styles.kicker}>
+        {activeTheme === 'all' ? 'Puzzles' : THEME_LABELS[activeTheme]}
+      </span>
     </div>
   );
 
@@ -89,17 +94,9 @@ export function PuzzlePlayPage() {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={cx(styles.page, styles.playPage)}>
       {backBar}
-      <PageHeader
-        overline="Puzzle practice"
-        title={activeTheme === 'all' ? 'Solve puzzles' : THEME_LABELS[activeTheme]}
-        description={
-          activeTheme === 'all'
-            ? 'Find the best move in positions from your own games.'
-            : `Practice ${THEME_LABELS[activeTheme]} positions from your games.`
-        }
-      />
+      <h1 className="sr-only">{pageTitle}</h1>
 
       {error && (
         <div className={styles.syncWarning} role="alert">
@@ -119,7 +116,7 @@ export function PuzzlePlayPage() {
         nextStep={nextStep}
         nextStepError={nextStepError}
         onSelectAllThemes={() => navigate('/puzzles/play')}
-        onBackToPuzzles={() => navigate('/puzzles')}
+        onBackToPuzzles={() => navigate(backHref)}
       />
     </div>
   );

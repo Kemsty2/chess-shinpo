@@ -94,6 +94,31 @@ describe('PuzzleTrainer', () => {
     await userEvent.setup().click(within(moves).getByRole('button', { name: 'Next move' }));
     expect(within(moves).getByText('4... Nf6')).toBeInTheDocument();
     expect(container.querySelector('[data-square="f6"]')?.textContent).not.toBe('');
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Replay previous move' }));
+    expect(screen.getByRole('heading', { name: 'Watch the previous move' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'White to play' }, { timeout: 2500 }),
+    ).toBeInTheDocument();
+  });
+
+  it('announces legal destinations after selecting a piece', async () => {
+    const user = userEvent.setup();
+    render(
+      <PuzzleTrainer
+        puzzle={makePuzzle()}
+        index={0}
+        total={1}
+        onReview={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
+    expect(screen.getByText('Legal moves: d3, d4.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
+    expect(screen.queryByText('Legal moves: d3, d4.')).not.toBeInTheDocument();
   });
 
   it('surfaces save failures and lets the learner retry', async () => {
@@ -320,16 +345,17 @@ describe('PuzzleTrainer', () => {
       />,
     );
 
-    const nav = screen.getByRole('group', { name: 'Puzzle navigation' });
-    expect(within(nav).getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next puzzle' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Previous puzzle' }));
+    expect(onPrevious).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
     await user.click(screen.getByRole('button', { name: 'd4, empty' }));
-    await waitFor(() => expect(within(nav).getByRole('button', { name: 'Next' })).toBeEnabled());
-
-    await user.click(within(nav).getByRole('button', { name: 'Previous' }));
-    expect(onPrevious).toHaveBeenCalledTimes(1);
-    await user.click(within(nav).getByRole('button', { name: 'Next' }));
+    const next = await screen.findByRole('button', { name: 'Next puzzle' });
+    await waitFor(() => expect(next).toBeEnabled());
+    await user.click(next);
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
@@ -356,6 +382,11 @@ describe('PuzzleTrainer', () => {
     expect(screen.getByRole('img', { name: 'Puzzle board after your move' })).toBeInTheDocument();
     expect(container.querySelector('[data-square="c4"]')?.textContent).not.toBe('');
     expect(container.querySelector('[data-arrow]')).toBeNull();
+    const actions = screen.getByRole('group', { name: 'Puzzle actions' });
+    expect(within(actions).getByRole('button', { name: 'Retry puzzle' })).toBeInTheDocument();
+    expect(within(actions).getByRole('button', { name: 'Show solution' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Not quite — try again' })).toHaveFocus();
+    expect(screen.getByText('You played 5. c4. That is not the best move.')).toBeInTheDocument();
     expect(onReview).not.toHaveBeenCalled();
 
     // The board stays on the failed position until the learner retries.
@@ -370,8 +401,45 @@ describe('PuzzleTrainer', () => {
       expect(screen.getByRole('button', { name: 'See results' })).toBeInTheDocument(),
     );
     expect(screen.queryByRole('button', { name: 'Retry puzzle' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Correct!' })).toHaveFocus();
+    expect(screen.getByText('A capture was available. Best was 5. d4.')).toBeInTheDocument();
     expect(onReview).toHaveBeenCalledTimes(1);
     expect(onReview).toHaveBeenCalledWith('solved');
+  });
+
+  it('keeps a revealed puzzle marked as missed when retried and solved', async () => {
+    const user = userEvent.setup();
+    const onReview = vi.fn().mockResolvedValue(undefined);
+    const onAnswer = vi.fn();
+    render(
+      <PuzzleTrainer
+        puzzle={makePuzzle()}
+        index={0}
+        total={2}
+        onAnswer={onAnswer}
+        onReview={onReview}
+        onNext={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Show solution' }));
+    expect(await screen.findByRole('heading', { name: 'Best move: 5. d4' })).toHaveFocus();
+    expect(screen.getByText('A capture was available. Best was 5. d4.')).toBeInTheDocument();
+    await waitFor(() => expect(onReview).toHaveBeenCalledWith('failed'));
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Retry puzzle' }));
+    expect(screen.getByRole('heading', { name: 'White to play' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
+    await user.click(screen.getByRole('button', { name: 'd4, empty' }));
+
+    expect(screen.getByRole('heading', { name: 'Solved on retry' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/stays marked as missed and will return for review/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next puzzle' })).toBeInTheDocument();
+    expect(onReview).toHaveBeenCalledTimes(1);
+    expect(onAnswer).toHaveBeenCalledTimes(1);
   });
 
   it('navigates the moves played on the puzzle', async () => {

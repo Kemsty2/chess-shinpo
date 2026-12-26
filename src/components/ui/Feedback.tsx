@@ -36,7 +36,7 @@ export function EmptyState({ title, description, icon, action, className }: Empt
           {icon}
         </span>
       )}
-      <h3 className={styles.emptyTitle}>{title}</h3>
+      <h2 className={styles.emptyTitle}>{title}</h2>
       <p className={styles.emptyDescription}>{description}</p>
       {action && <div className={styles.emptyAction}>{action}</div>}
     </div>
@@ -63,7 +63,7 @@ export function ErrorState({
       <span className={cx(styles.emptyIcon, styles.errorIcon)} aria-hidden="true">
         <AlertIcon />
       </span>
-      <h3 className={styles.emptyTitle}>{title}</h3>
+      <h2 className={styles.emptyTitle}>{title}</h2>
       <p className={styles.emptyDescription}>{description}</p>
       <div className={styles.emptyAction}>
         <Button variant="secondary" size="sm" onClick={onRetry}>

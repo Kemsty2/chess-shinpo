@@ -29,6 +29,10 @@ export function PuzzlesPage() {
     () => summaries.reduce((sum, summary) => sum + summary.dueCount, 0),
     [summaries],
   );
+  const activeSummary =
+    activeTheme === 'all' ? null : summaries.find((summary) => summary.theme === activeTheme);
+  const visibleTotal = activeTheme === 'all' ? (puzzles?.length ?? 0) : (activeSummary?.count ?? 0);
+  const visibleThemes = activeTheme === 'all' ? summaries.length : 1;
 
   // Only read the library for empty-state CTAs; skip the live query while due
   // puzzles are already available for the overview.
@@ -131,18 +135,22 @@ export function PuzzlesPage() {
             {totalDue} <span className="sr-only">due</span>
           </span>
         </Pill>
-        {summaries.map((summary) => (
-          <Pill
-            key={summary.theme}
-            active={activeTheme === summary.theme}
-            onClick={() => selectTheme(summary.theme)}
-          >
-            {THEME_LABELS[summary.theme]}{' '}
-            <span className={styles.pillCount}>
-              {summary.dueCount} <span className="sr-only">due</span>
-            </span>
-          </Pill>
-        ))}
+        {summaries.map((summary) => {
+          const isEmpty = summary.dueCount === 0 && activeTheme !== summary.theme;
+          return (
+            <Pill
+              key={summary.theme}
+              active={activeTheme === summary.theme}
+              className={isEmpty ? styles.pillQuiet : undefined}
+              onClick={() => selectTheme(summary.theme)}
+            >
+              {THEME_LABELS[summary.theme]}{' '}
+              <span className={styles.pillCount}>
+                {summary.dueCount} <span className="sr-only">due</span>
+              </span>
+            </Pill>
+          );
+        })}
       </div>
 
       {duePuzzles.length > 0 ? (
@@ -154,8 +162,8 @@ export function PuzzlesPage() {
             </h2>
             <p className={styles.startText}>
               {activeTheme === 'all'
-                ? 'Solve positions taken from your own games. Your progress is saved as you go.'
-                : `Practice ${THEME_LABELS[activeTheme]} mistakes from your games.`}
+                ? 'Solve positions from your own games. Progress saves as you go.'
+                : `Practice ${THEME_LABELS[activeTheme].toLowerCase()} positions from your games.`}
             </p>
             <dl className={styles.startStats}>
               <div className={styles.startStat}>
@@ -164,17 +172,17 @@ export function PuzzlesPage() {
               </div>
               <div className={styles.startStat}>
                 <dt>Total</dt>
-                <dd>{allPuzzles.length}</dd>
+                <dd>{visibleTotal}</dd>
               </div>
               <div className={styles.startStat}>
                 <dt>Themes</dt>
-                <dd>{summaries.length}</dd>
+                <dd>{visibleThemes}</dd>
               </div>
             </dl>
           </div>
           <div className={styles.startActions}>
-            <Button variant="accent" onClick={startPuzzle} iconRight={<ArrowRightIcon />}>
-              Start Puzzle
+            <Button variant="primary" onClick={startPuzzle} iconRight={<ArrowRightIcon />}>
+              Start puzzles
             </Button>
           </div>
         </section>

@@ -74,7 +74,7 @@ test('turns analyzed mistakes into puzzles, lessons and progress', async ({ page
   await primaryNav.getByRole('link', { name: 'Practice' }).click();
   await expect(page).toHaveURL(/\/puzzles$/);
   await expect(page.getByRole('heading', { name: 'Your puzzles' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start Puzzle' }).click();
+  await page.getByRole('button', { name: 'Start puzzles' }).click();
   await expect(page).toHaveURL(/\/puzzles\/play$/);
   await expect(page.getByRole('heading', { name: /to play$/ })).toBeVisible({ timeout: 15_000 });
 

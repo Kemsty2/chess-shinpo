@@ -3,15 +3,18 @@ import { Link } from 'react-router-dom';
 import { Board, type BoardArrow } from '../../components/chess/Board';
 import { Button } from '../../components/ui/Button';
 import { Chip } from '../../components/ui/Chip';
+import { cx } from '../../components/ui/cx';
 import { IconButton } from '../../components/ui/IconButton';
-import { ChevronLeftIcon, ChevronRightIcon } from '../../components/ui/icons';
+import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from '../../components/ui/icons';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { GameEntity, PuzzleEntity, PuzzleReviewResult } from '../../db/database';
 import { parseUciMove } from '../analysis/uci';
 import { formatMoveLabel } from '../review/review';
 import {
+  explainPuzzle,
   findPuzzleMove,
   legalDestinations,
+  puzzleBestLineSan,
   puzzlePreviousMove,
   puzzlePrompt,
   type PuzzleMove,
@@ -54,10 +57,18 @@ type Phase = 'solving' | 'wrong' | 'success' | 'revealed';
 
 type FeedbackState =
   | { type: 'wrong'; moveLabel: string }
-  | { type: 'success' }
+  | { type: 'success'; firstTry: boolean }
   | { type: 'revealed'; bestLabel: string };
 
-const INTRO_MOVE_MS = 450;
+const INTRO_MOVE_MS = 900;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 export function PuzzleTrainer({
   puzzle,
@@ -101,13 +112,20 @@ export function PuzzleTrainer({
   const [viewIndex, setViewIndex] = useState(() =>
     initialAnswer ? initialTimeline.length - 1 : previousMove ? initialTimeline.length - 1 : 0,
   );
-  const [introDone, setIntroDone] = useState(() => Boolean(initialAnswer) || !previousMove);
+  const [introDone, setIntroDone] = useState(
+    () => Boolean(initialAnswer) || !previousMove || prefersReducedMotion(),
+  );
   const [phase, setPhase] = useState<Phase>(() =>
     initialAnswer ? (initialAnswer.correct ? 'success' : 'revealed') : 'solving',
   );
+  const [recordedOutcome, setRecordedOutcome] = useState<'solved' | 'failed' | null>(() =>
+    initialAnswer ? (initialAnswer.correct ? 'solved' : 'failed') : null,
+  );
   const [feedback, setFeedback] = useState<FeedbackState | null>(() => {
     if (!initialAnswer) return null;
-    return initialAnswer.correct ? { type: 'success' } : { type: 'revealed', bestLabel };
+    return initialAnswer.correct
+      ? { type: 'success', firstTry: true }
+      : { type: 'revealed', bestLabel };
   });
   const [wrongDisplay, setWrongDisplay] = useState<{
     fen: string;
@@ -116,7 +134,9 @@ export function PuzzleTrainer({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const promptRef = useRef<HTMLHeadingElement>(null);
+  const feedbackRef = useRef<HTMLHeadingElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const previousPhaseRef = useRef<Phase>(phase);
 
   // The session remounts the trainer for each puzzle; restore focus to the
   // prompt after navigation instead of dropping it on the document body.
@@ -127,11 +147,22 @@ export function PuzzleTrainer({
   // Simulate the opponent's previous move before the puzzle becomes solvable.
   useEffect(() => {
     if (introDone || !previousMove) return;
-    const timer = window.setTimeout(() => {
-      setIntroDone(true);
-    }, INTRO_MOVE_MS);
+    const timer = window.setTimeout(
+      () => setIntroDone(true),
+      prefersReducedMotion() ? 0 : INTRO_MOVE_MS,
+    );
     return () => window.clearTimeout(timer);
   }, [introDone, previousMove]);
+
+  // Move keyboard focus to the visible result after the board stops being
+  // interactive, so focus never falls back to the document body.
+  useEffect(() => {
+    if (previousPhaseRef.current === phase) return;
+    previousPhaseRef.current = phase;
+    if (phase === 'wrong' || phase === 'success' || phase === 'revealed') {
+      feedbackRef.current?.focus();
+    }
+  }, [phase]);
 
   const introPlaying = Boolean(previousMove && !introDone);
   const currentEntry =
@@ -151,7 +182,7 @@ export function PuzzleTrainer({
       : (currentEntry?.lastMove ?? null);
   const currentLabel = currentEntry?.label ?? 'Starting position';
   const viewingLatest = viewIndex === timeline.length - 1;
-  const completed = phase === 'success' || phase === 'revealed';
+  const completed = phase === 'success' || phase === 'revealed' || recordedOutcome === 'failed';
   const canInteract = !introPlaying && phase === 'solving' && viewingLatest;
   const navigationLocked = saving || Boolean(saveError);
   const moveNavLocked = phase === 'wrong' || navigationLocked;
@@ -201,10 +232,14 @@ export function PuzzleTrainer({
       ];
       setTimeline(nextTimeline);
       setViewIndex(nextTimeline.length - 1);
-      setFeedback({ type: 'success' });
+      const firstTry = recordedOutcome === null;
+      setFeedback({ type: 'success', firstTry });
       setPhase('success');
-      onAnswer?.({ correct: true, moveUci: move.uci, timeline: nextTimeline });
-      void persist('solved');
+      if (firstTry) {
+        setRecordedOutcome('solved');
+        onAnswer?.({ correct: true, moveUci: move.uci, timeline: nextTimeline });
+        void persist('solved');
+      }
       return;
     }
 
@@ -284,6 +319,16 @@ export function PuzzleTrainer({
     }
   };
 
+  const replayIntro = () => {
+    if (!previousMove || phase !== 'solving') return;
+    setSelected(null);
+    setWrongDisplay(null);
+    setFeedback(null);
+    setTimeline(baseTimeline);
+    setViewIndex(baseTimeline.length - 1);
+    setIntroDone(false);
+  };
+
   const revealSolution = () => {
     if (introPlaying || phase === 'success' || phase === 'revealed') return;
     const best = parseUciMove(puzzle.bestMove);
@@ -311,19 +356,36 @@ export function PuzzleTrainer({
     setWrongDisplay(null);
     setFeedback({ type: 'revealed', bestLabel });
     setPhase('revealed');
-    onAnswer?.({ correct: false, moveUci: solutionMove?.uci ?? null, timeline: nextTimeline });
-    void persist('failed');
+    if (recordedOutcome === null) {
+      setRecordedOutcome('failed');
+      onAnswer?.({ correct: false, moveUci: solutionMove?.uci ?? null, timeline: nextTimeline });
+      void persist('failed');
+    }
   };
 
   const progressValue = ((index + (completed ? 1 : 0)) / Math.max(1, total)) * 100;
   const orientation = puzzle.sideToMove === 'b' ? 'black' : 'white';
   const isLast = index + 1 >= total;
-  const promptTitle = introPlaying ? 'Watch the previous move' : puzzlePrompt(puzzle);
+  const promptTitle = introPlaying
+    ? 'Watch the previous move'
+    : phase === 'success'
+      ? 'Puzzle solved'
+      : phase === 'revealed'
+        ? 'Solution revealed'
+        : puzzlePrompt(puzzle);
   const promptHint = introPlaying
     ? previousMove
       ? `Opponent plays ${previousMove.label}.`
       : 'Watch the previous move.'
-    : 'Find the best move.';
+    : phase === 'wrong'
+      ? 'Not the best move. Try again.'
+      : phase === 'success'
+        ? feedback?.type === 'success' && !feedback.firstTry
+          ? 'Good recovery. Still marked missed.'
+          : 'You found the best move.'
+        : phase === 'revealed'
+          ? 'Review the best move below.'
+          : 'Find the best move. Tap or drag a piece.';
   const boardLabel = introPlaying
     ? 'Puzzle board before the previous move'
     : phase === 'wrong'
@@ -334,65 +396,97 @@ export function PuzzleTrainer({
           ? 'Puzzle board'
           : `Puzzle board at ${currentLabel}`;
 
-  const showRetry = !saveError && (feedback?.type === 'wrong' || phase === 'revealed');
+  const canReveal = !introPlaying && !saveError && (phase === 'solving' || phase === 'wrong');
+  const showRetry =
+    !introPlaying && !saveError && (feedback?.type === 'wrong' || phase === 'revealed');
   const showNext = !saveError && (phase === 'success' || phase === 'revealed');
-  const statusMessage =
-    phase === 'success'
-      ? 'Success'
-      : phase === 'revealed'
-        ? `Best move: ${bestLabel}`
-        : feedback?.type === 'wrong'
-          ? `Incorrect — try again. You played ${feedback.moveLabel}.`
-          : '';
+  const showPreviousPuzzle = Boolean(onPrevious) && index > 0;
+  const showActions = showRetry || canReveal || showNext;
+  const legalMoveAnnouncement =
+    selected && legalSquares.length > 0 ? `Legal moves: ${legalSquares.join(', ')}.` : '';
+  const bestLineSan = puzzleBestLineSan(puzzle);
+  const bestLineText = bestLineSan.length > 1 ? `Best line: ${bestLineSan.join(' ')}` : null;
+
+  let feedbackTitle = '';
+  let feedbackBody = '';
+  let feedbackDetail: string | null = null;
+  let feedbackTone: string | undefined;
+  if (phase === 'wrong' && feedback?.type === 'wrong') {
+    feedbackTitle = 'Not quite — try again';
+    feedbackBody = `You played ${feedback.moveLabel}. That is not the best move.`;
+    feedbackDetail = 'Try another move, or show the solution to see the best move.';
+    feedbackTone = styles.feedbackWrong;
+  } else if (phase === 'success' && feedback?.type === 'success') {
+    feedbackTitle = feedback.firstTry ? 'Correct!' : 'Solved on retry';
+    feedbackBody = feedback.firstTry
+      ? explainPuzzle(puzzle)
+      : `Good recovery. This puzzle stays marked as missed and will return for review. ${explainPuzzle(puzzle)}`;
+    feedbackDetail = bestLineText;
+    feedbackTone = styles.feedbackSuccess;
+  } else if (phase === 'revealed') {
+    feedbackTitle = `Best move: ${bestLabel}`;
+    feedbackBody = explainPuzzle(puzzle);
+    feedbackDetail = bestLineText;
+    feedbackTone = styles.feedbackRevealed;
+  }
+  const showFeedback = Boolean(feedbackTitle);
+
+  const statusMessage = introPlaying
+    ? previousMove
+      ? `Watch the previous move. Opponent plays ${previousMove.label}.`
+      : 'Watch the previous move.'
+    : phase === 'wrong' && feedback?.type === 'wrong'
+      ? `Incorrect — try again. You played ${feedback.moveLabel}.`
+      : phase === 'success' && feedback?.type === 'success'
+        ? feedback.firstTry
+          ? 'Correct.'
+          : 'Solved on retry. This puzzle stays marked as missed.'
+        : phase === 'revealed'
+          ? `Best move: ${bestLabel}`
+          : `${promptTitle}. ${promptHint}`;
 
   return (
     <section className={styles.trainer} aria-label="Puzzle trainer">
       <span className="sr-only" role="status">
         {statusMessage}
       </span>
+      <span className="sr-only" aria-live="polite">
+        {legalMoveAnnouncement}
+      </span>
       <div className={styles.trainerHead}>
         <div className={styles.trainerTitle}>
-          <span className={styles.kicker}>Due review</span>
+          <div className={styles.trainerTopline}>
+            <span className={styles.kicker}>Due review</span>
+            <Chip>{THEME_LABELS[puzzle.theme]}</Chip>
+            <span className={styles.counter}>
+              Puzzle {index + 1} of {total}
+            </span>
+          </div>
           <h2 ref={promptRef} tabIndex={-1} className={styles.prompt}>
             {promptTitle}
           </h2>
           <p className={styles.promptHint}>{promptHint}</p>
-          {previousMove && !introPlaying && (
-            <p className={styles.source}>Previous move: {previousMove.label}</p>
-          )}
-          {sourceLabel && (
-            <p className={styles.source}>
-              {sourceHref ? <Link to={sourceHref}>{sourceLabel}</Link> : sourceLabel}
-            </p>
-          )}
         </div>
-        <div className={styles.trainerMeta}>
-          <Chip>{THEME_LABELS[puzzle.theme]}</Chip>
-          <span className={styles.counter}>
-            Puzzle {index + 1} of {total}
-          </span>
-          <div className={styles.navRow} role="group" aria-label="Puzzle navigation">
+        {showPreviousPuzzle && (
+          <div className={styles.trainerMeta}>
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={onPrevious}
-              disabled={index === 0 || !onPrevious || navigationLocked || phase === 'wrong'}
+              disabled={navigationLocked || phase === 'wrong'}
             >
-              Previous
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={onNext}
-              disabled={!completed || navigationLocked}
-            >
-              {isLast ? 'Results' : 'Next'}
+              Previous puzzle
             </Button>
           </div>
-        </div>
+        )}
       </div>
 
-      <ProgressBar value={progressValue} tone="coral" label="Puzzle session progress" />
+      <ProgressBar
+        className={styles.trainerProgress}
+        value={progressValue}
+        tone="coral"
+        label="Puzzle session progress"
+      />
 
       <div ref={boardRef} className={styles.boardFrame}>
         <Board
@@ -409,80 +503,103 @@ export function PuzzleTrainer({
         />
       </div>
 
-      {!introPlaying && (
-        <div
-          className={styles.solutionNav}
-          role="group"
-          aria-label="Puzzle moves"
-          onKeyDown={handleMoveNavKeyDown}
-        >
-          <div className={styles.solutionControls}>
-            <IconButton
-              label="Previous move"
-              variant="soft"
-              size="sm"
-              disabled={viewIndex === 0 || moveNavLocked}
-              onClick={() => goToMove(viewIndex - 1)}
-            >
-              <ChevronLeftIcon />
-            </IconButton>
-            <span className={styles.solutionLabel} aria-live="polite">
-              {currentLabel}
-            </span>
-            <IconButton
-              label="Next move"
-              variant="soft"
-              size="sm"
-              disabled={viewIndex >= timeline.length - 1 || moveNavLocked}
-              onClick={() => goToMove(viewIndex + 1)}
-            >
-              <ChevronRightIcon />
-            </IconButton>
+      <div className={styles.trainerSide}>
+        {showFeedback && (
+          <div className={cx(styles.feedback, feedbackTone)}>
+            <h3 ref={feedbackRef} tabIndex={-1} className={styles.feedbackTitle}>
+              {feedbackTitle}
+            </h3>
+            <p className={styles.explanation}>{feedbackBody}</p>
+            {feedbackDetail && <p className={styles.feedbackDetail}>{feedbackDetail}</p>}
+          </div>
+        )}
+
+        {showActions && (
+          <div className={styles.primaryActions} role="group" aria-label="Puzzle actions">
             {showRetry && (
               <Button
                 variant="secondary"
-                size="sm"
+                size="md"
                 disabled={navigationLocked}
                 onClick={retryPuzzle}
               >
                 Retry puzzle
               </Button>
             )}
+            {canReveal && (
+              <Button variant="secondary" size="md" onClick={revealSolution}>
+                Show solution
+              </Button>
+            )}
             {showNext && (
-              <Button variant="accent" size="sm" loading={saving} onClick={onNext}>
+              <Button variant="accent" size="md" loading={saving} onClick={onNext}>
                 {isLast ? 'See results' : 'Next puzzle'}
               </Button>
             )}
           </div>
-        </div>
-      )}
+        )}
 
-      {!introPlaying && phase !== 'success' && phase !== 'revealed' && (
-        <div className={styles.trainerActions}>
-          {canInteract && (
-            <p className={styles.boardHint}>
-              Drag a piece to a highlighted square, or tap the piece then the square.
-            </p>
-          )}
-          <Button variant="secondary" size="sm" onClick={revealSolution}>
-            Show solution
-          </Button>
-        </div>
-      )}
-
-      {!introPlaying && saveError && (
-        <div className={styles.saveError} role="alert">
-          <p>Could not save this review. Your progress was not recorded.</p>
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={saving}
-            onClick={() => void persist(phase === 'success' ? 'solved' : 'failed')}
+        {!introPlaying && (
+          <div
+            className={styles.solutionNav}
+            role="group"
+            aria-label="Puzzle moves"
+            onKeyDown={handleMoveNavKeyDown}
           >
-            Retry save
-          </Button>
-        </div>
-      )}
+            <div className={styles.solutionControls}>
+              <IconButton
+                label="Previous move"
+                variant="soft"
+                disabled={viewIndex === 0 || moveNavLocked}
+                onClick={() => goToMove(viewIndex - 1)}
+              >
+                <ChevronLeftIcon />
+              </IconButton>
+              <span className={styles.solutionLabel} aria-live="polite">
+                {currentLabel}
+              </span>
+              <IconButton
+                label="Next move"
+                variant="soft"
+                disabled={viewIndex >= timeline.length - 1 || moveNavLocked}
+                onClick={() => goToMove(viewIndex + 1)}
+              >
+                <ChevronRightIcon />
+              </IconButton>
+              {previousMove && phase === 'solving' && (
+                <IconButton label="Replay previous move" variant="soft" onClick={replayIntro}>
+                  <PlayIcon />
+                </IconButton>
+              )}
+            </div>
+          </div>
+        )}
+
+        {!introPlaying && (previousMove || sourceLabel) && (
+          <div className={styles.sessionContext}>
+            {previousMove && <p className={styles.source}>Previous move: {previousMove.label}</p>}
+            {sourceLabel && (
+              <p className={styles.source}>
+                {sourceHref ? <Link to={sourceHref}>{sourceLabel}</Link> : sourceLabel}
+              </p>
+            )}
+          </div>
+        )}
+
+        {!introPlaying && saveError && (
+          <div className={styles.saveError} role="alert">
+            <p>Could not save this review. Your progress was not recorded.</p>
+            <Button
+              variant="secondary"
+              size="md"
+              loading={saving}
+              onClick={() => void persist(phase === 'success' ? 'solved' : 'failed')}
+            >
+              Retry save
+            </Button>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -7,12 +7,7 @@ export function ThemeToggle() {
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
 
   return (
-    <IconButton
-      label={`Switch to ${nextTheme} theme`}
-      variant="outline"
-      size="sm"
-      onClick={toggleTheme}
-    >
+    <IconButton label={`Switch to ${nextTheme} theme`} variant="outline" onClick={toggleTheme}>
       {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
     </IconButton>
   );

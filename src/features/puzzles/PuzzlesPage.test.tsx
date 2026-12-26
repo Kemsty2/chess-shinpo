@@ -97,7 +97,7 @@ describe('PuzzlesPage', () => {
     );
   });
 
-  it('shows the due overview and opens the puzzle page with Start Puzzle', async () => {
+  it('shows the due overview and opens the puzzle page with Start puzzles', async () => {
     const user = userEvent.setup();
     const now = Date.now();
     await db.puzzles.bulkPut([
@@ -132,14 +132,17 @@ describe('PuzzlesPage', () => {
     expect(screen.getByText('Total').nextElementSibling).toHaveTextContent('2');
     expect(screen.getByText('Themes').nextElementSibling).toHaveTextContent('2');
 
-    await user.click(screen.getByRole('button', { name: 'Start Puzzle' }));
+    await user.click(screen.getByRole('button', { name: 'Start puzzles' }));
     expect(screen.getByText('Location: /puzzles/play')).toBeInTheDocument();
     first.unmount();
 
     renderPuzzles('/puzzles?theme=missed_capture');
     expect(await screen.findByRole('heading', { name: '1 puzzle ready' })).toBeInTheDocument();
-    expect(screen.getByText(/Practice Missed capture mistakes/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Start Puzzle' }));
+    expect(screen.getByText(/Practice missed capture positions/)).toBeInTheDocument();
+    expect(screen.getByText('Due').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Total').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Themes').nextElementSibling).toHaveTextContent('1');
+    await user.click(screen.getByRole('button', { name: 'Start puzzles' }));
     expect(screen.getByText('Location: /puzzles/play?theme=missed_capture')).toBeInTheDocument();
   });
 

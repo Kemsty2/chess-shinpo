@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/Feedback';
@@ -46,6 +46,8 @@ export function PuzzleSession({
   const navigate = useNavigate();
   const [sessionState, setSessionState] = useState<SessionState | null>(null);
   const [hasNavigated, setHasNavigated] = useState(false);
+  const summaryHeadingRef = useRef<HTMLHeadingElement>(null);
+  const summaryFocusedRef = useRef(false);
 
   const dueSession = useMemo<SessionState | null>(
     () =>
@@ -110,6 +112,13 @@ export function PuzzleSession({
   const answerValues = session ? Object.values(session.answers) : [];
   const solvedCount = answerValues.filter((answer) => answer.correct).length;
   const missedCount = answerValues.filter((answer) => !answer.correct).length;
+  const isFinished = Boolean(session?.finished);
+
+  useEffect(() => {
+    if (!isFinished || summaryFocusedRef.current) return;
+    summaryFocusedRef.current = true;
+    summaryHeadingRef.current?.focus();
+  }, [isFinished]);
 
   const currentPuzzle =
     session && !session.finished ? puzzlesById.get(session.ids[session.index] ?? '') : undefined;
@@ -132,7 +141,9 @@ export function PuzzleSession({
     return (
       <section className={styles.summaryCard} aria-label="Session summary">
         <span className={styles.kickerOnCoral}>Review complete</span>
-        <h2 className={styles.summaryTitle}>Session complete</h2>
+        <h2 ref={summaryHeadingRef} tabIndex={-1} className={styles.summaryTitle}>
+          Session complete
+        </h2>
         <p className={styles.summaryText}>
           Solved {solvedCount} of {session.ids.length}.
         </p>
@@ -145,7 +156,7 @@ export function PuzzleSession({
           <Button variant="dark" onClick={onBackToPuzzles}>
             Back to puzzles
           </Button>
-          <Button variant="secondary" onClick={() => navigate('/games')}>
+          <Button variant="light" onClick={() => navigate('/games')}>
             Review a game
           </Button>
         </div>

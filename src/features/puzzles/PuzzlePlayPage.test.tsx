@@ -101,7 +101,9 @@ describe('PuzzlePlayPage', () => {
     renderPlay();
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading puzzle…');
-    expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'White to play' }, { timeout: 2500 }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Solve puzzles' })).toBeInTheDocument();
     expect(screen.getByText('Previous move: 4... Nf6')).toBeInTheDocument();
     expect(screen.getByText('Puzzle 1 of 1')).toBeInTheDocument();
@@ -146,7 +148,7 @@ describe('PuzzlePlayPage', () => {
     await seedAnalyzedGame();
     renderPlay();
 
-    await screen.findByRole('heading', { name: 'White to play' });
+    await screen.findByRole('heading', { name: 'White to play' }, { timeout: 2500 });
     await user.click(screen.getByRole('button', { name: 'c2, white pawn' }));
     await user.click(screen.getByRole('button', { name: 'c4, empty' }));
 
@@ -156,7 +158,7 @@ describe('PuzzlePlayPage', () => {
     expect(screen.queryByRole('button', { name: 'See results' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show solution' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Puzzle board after your move' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Results' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Results' })).not.toBeInTheDocument();
     expect(await db.reviewEvents.count()).toBe(0);
 
     // The failed position stays until the learner clicks Retry puzzle.
@@ -199,6 +201,57 @@ describe('PuzzlePlayPage', () => {
       expect(await listReviewEvents(db)).toHaveLength(1);
     });
     expect((await listReviewEvents(db))[0]?.result).toBe('failed');
+  });
+
+  it('keeps a revealed puzzle counted as missed after retrying and solving', async () => {
+    const user = userEvent.setup();
+    await db.puzzles.put(makePuzzle({ id: 'solo', dueAt: Date.now() - 1000 }));
+    renderPlay();
+
+    await screen.findByRole('heading', { name: 'White to play' });
+    await user.click(screen.getByRole('button', { name: 'Show solution' }));
+    await waitFor(async () => {
+      expect(await db.reviewEvents.count()).toBe(1);
+    });
+    const retry = screen.getByRole('button', { name: 'Retry puzzle' });
+    await waitFor(() => expect(retry).toBeEnabled());
+    await user.click(retry);
+
+    expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
+    await user.click(screen.getByRole('button', { name: 'd4, empty' }));
+    const seeResults = await screen.findByRole('button', { name: 'See results' });
+    await waitFor(() => expect(seeResults).toBeEnabled());
+    await user.click(seeResults);
+
+    expect(screen.getByRole('heading', { name: 'Session complete' })).toHaveFocus();
+    expect(screen.getByText('Solved 0 of 1.')).toBeInTheDocument();
+    expect(screen.getByText(/Missed puzzles return in about/)).toBeInTheDocument();
+    expect(await db.reviewEvents.count()).toBe(1);
+    expect((await listReviewEvents(db))[0]).toMatchObject({ result: 'failed' });
+    const [stored] = await listPuzzles(db);
+    expect(stored).toMatchObject({ timesSolved: 0, timesFailed: 1, lastResult: 'failed' });
+  });
+
+  it('returns to the active theme filter after a themed session', async () => {
+    const user = userEvent.setup();
+    await db.puzzles.put(
+      makePuzzle({
+        id: 'themed',
+        theme: 'missed_capture',
+        themes: ['missed_capture'],
+        dueAt: Date.now() - 1000,
+      }),
+    );
+    renderPlay('/puzzles/play?theme=missed_capture');
+
+    await screen.findByRole('heading', { name: 'White to play' });
+    await user.click(screen.getByRole('button', { name: 'Show solution' }));
+    const seeResults = await screen.findByRole('button', { name: 'See results' });
+    await waitFor(() => expect(seeResults).toBeEnabled());
+    await user.click(seeResults);
+    await user.click(screen.getByRole('button', { name: 'Back to puzzles' }));
+    expect(screen.getByText('Location: /puzzles?theme=missed_capture')).toBeInTheDocument();
   });
 
   it('walks a multi-puzzle session with progress and a final summary', async () => {
@@ -278,25 +331,24 @@ describe('PuzzlePlayPage', () => {
     renderPlay();
 
     expect(await screen.findByText('Puzzle 1 of 2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Previous puzzle' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next puzzle' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
     await user.click(screen.getByRole('button', { name: 'd4, empty' }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
-    });
+    const nextPuzzle = await screen.findByRole('button', { name: 'Next puzzle' });
+    await waitFor(() => expect(nextPuzzle).toBeEnabled());
     await waitFor(async () => {
       expect(await db.reviewEvents.count()).toBe(1);
     });
 
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(nextPuzzle);
     expect(await screen.findByText('Puzzle 2 of 2')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Previous' }));
+    await user.click(screen.getByRole('button', { name: 'Previous puzzle' }));
     expect(await screen.findByText('Puzzle 1 of 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next puzzle' })).toBeInTheDocument();
     expect(await db.reviewEvents.count()).toBe(1);
 
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next puzzle' }));
     await screen.findByText('Puzzle 2 of 2');
     await user.click(screen.getByRole('button', { name: 'e2, white pawn' }));
     await user.click(screen.getByRole('button', { name: 'e4, empty' }));
@@ -306,6 +358,7 @@ describe('PuzzlePlayPage', () => {
       expect(await db.reviewEvents.count()).toBe(2);
     });
     await user.click(seeResults);
+    expect(screen.getByRole('heading', { name: 'Session complete' })).toHaveFocus();
     expect(screen.getByText('Solved 2 of 2.')).toBeInTheDocument();
   });
 
@@ -333,35 +386,33 @@ describe('PuzzlePlayPage', () => {
     renderPlay();
 
     await screen.findByText('Puzzle 1 of 2');
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Previous puzzle' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next puzzle' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show solution' }));
     await waitFor(() =>
       expect(document.querySelector('[data-arrow="d2-d4"]')).toHaveAttribute('data-tone', 'best'),
     );
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
-    });
+    const nextPuzzle = await screen.findByRole('button', { name: 'Next puzzle' });
+    await waitFor(() => expect(nextPuzzle).toBeEnabled());
 
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(nextPuzzle);
     await screen.findByText('Puzzle 2 of 2');
-    expect(screen.getByRole('button', { name: 'Results' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(screen.queryByRole('button', { name: 'See results' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous puzzle' }));
     expect(await screen.findByText('Puzzle 1 of 2')).toBeInTheDocument();
     expect(document.querySelector('[data-arrow="d2-d4"]')).toHaveAttribute('data-tone', 'best');
 
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next puzzle' }));
     await screen.findByText('Puzzle 2 of 2');
     await user.click(screen.getByRole('button', { name: 'Show solution' }));
     await waitFor(() =>
       expect(document.querySelector('[data-arrow="e2-e4"]')).toHaveAttribute('data-tone', 'best'),
     );
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Results' })).toBeEnabled();
-    });
-    await user.click(screen.getByRole('button', { name: 'Results' }));
+    const seeResults = await screen.findByRole('button', { name: 'See results' });
+    await waitFor(() => expect(seeResults).toBeEnabled());
+    await user.click(seeResults);
 
-    expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Session complete' })).toHaveFocus();
     expect(screen.getByText('Solved 0 of 2.')).toBeInTheDocument();
     await waitFor(async () => {
       expect(await db.reviewEvents.count()).toBe(2);
