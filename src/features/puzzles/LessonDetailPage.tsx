@@ -119,7 +119,7 @@ export function LessonDetailPage() {
           </div>
         </dl>
         <div className={styles.heroActions}>
-          <Button variant="accent" onClick={() => navigate(`/puzzles?theme=${theme}`)}>
+          <Button variant="accent" onClick={() => navigate(`/puzzles/play?theme=${theme}`)}>
             Drill this theme
           </Button>
         </div>

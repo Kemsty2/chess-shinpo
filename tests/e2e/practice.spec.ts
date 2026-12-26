@@ -73,6 +73,9 @@ test('turns analyzed mistakes into puzzles, lessons and progress', async ({ page
   const primaryNav = page.getByRole('navigation', { name: 'Primary' });
   await primaryNav.getByRole('link', { name: 'Practice' }).click();
   await expect(page).toHaveURL(/\/puzzles$/);
+  await expect(page.getByRole('heading', { name: 'Your puzzles' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start Puzzle' }).click();
+  await expect(page).toHaveURL(/\/puzzles\/play$/);
   await expect(page.getByRole('heading', { name: /to play$/ })).toBeVisible({ timeout: 15_000 });
 
   let finished = false;
@@ -90,6 +93,7 @@ test('turns analyzed mistakes into puzzles, lessons and progress', async ({ page
   await expect(page.getByText(/Solved 0 of \d+\./)).toBeVisible();
 
   await page.getByRole('button', { name: 'Back to puzzles' }).click();
+  await expect(page).toHaveURL(/\/puzzles$/);
   await expect(page.getByRole('heading', { name: "You're caught up" })).toBeVisible();
 
   await page.getByRole('link', { name: 'Lessons' }).click();

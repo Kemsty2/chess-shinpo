@@ -2,12 +2,11 @@ import { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback';
-import { PuzzleIcon } from '../../components/ui/icons';
+import { ArrowRightIcon, CheckIcon, PuzzleIcon } from '../../components/ui/icons';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Pill } from '../../components/ui/Pill';
 import { useNextStep } from '../games/useNextStep';
 import { PracticeTabs } from './PracticeTabs';
-import { PuzzleSession } from './PuzzleSession';
 import { getDuePuzzles, summarizeThemes } from './summary';
 import { isPuzzleTheme, THEME_LABELS, type PuzzleTheme } from './types';
 import { usePuzzleLibrary } from './usePuzzleLibrary';
@@ -16,7 +15,7 @@ import styles from './Puzzles.module.css';
 export function PuzzlesPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { puzzles, games, now, loading, error, retry } = usePuzzleLibrary();
+  const { puzzles, now, loading, error, retry } = usePuzzleLibrary();
 
   const themeParam = searchParams.get('theme');
   const activeTheme: PuzzleTheme | 'all' = isPuzzleTheme(themeParam) ? themeParam : 'all';
@@ -31,15 +30,19 @@ export function PuzzlesPage() {
     [summaries],
   );
 
-  // Only read the library for empty-state CTAs; skip the live query while a
-  // due session is waiting so the whole games table is not loaded twice.
-  const needsNextStep = puzzles !== undefined && (puzzles.length === 0 || duePuzzles.length === 0);
+  // Only read the library for empty-state CTAs; skip the live query while due
+  // puzzles are already available for the overview.
+  const needsNextStep = puzzles !== undefined && (puzzles.length === 0 || totalDue === 0);
   const { step: nextStep, error: nextStepError } = useNextStep(needsNextStep);
 
   const selectTheme = (theme: PuzzleTheme | 'all') => {
     if (theme === activeTheme) return;
     if (theme === 'all') setSearchParams({});
     else setSearchParams({ theme });
+  };
+
+  const startPuzzle = () => {
+    navigate(activeTheme === 'all' ? '/puzzles/play' : `/puzzles/play?theme=${activeTheme}`);
   };
 
   const header = (
@@ -142,16 +145,74 @@ export function PuzzlesPage() {
         ))}
       </div>
 
-      <PuzzleSession
-        key={activeTheme}
-        theme={activeTheme}
-        puzzles={allPuzzles}
-        duePuzzles={duePuzzles}
-        games={games}
-        nextStep={nextStep}
-        nextStepError={nextStepError}
-        onSelectAllThemes={() => selectTheme('all')}
-      />
+      {duePuzzles.length > 0 ? (
+        <section className={styles.startCard} aria-labelledby="start-puzzle-heading">
+          <div className={styles.startCopy}>
+            <span className={styles.kicker}>Due review</span>
+            <h2 id="start-puzzle-heading" className={styles.startTitle}>
+              {duePuzzles.length === 1 ? '1 puzzle ready' : `${duePuzzles.length} puzzles ready`}
+            </h2>
+            <p className={styles.startText}>
+              {activeTheme === 'all'
+                ? 'Solve positions taken from your own games. Your progress is saved as you go.'
+                : `Practice ${THEME_LABELS[activeTheme]} mistakes from your games.`}
+            </p>
+            <dl className={styles.startStats}>
+              <div className={styles.startStat}>
+                <dt>Due</dt>
+                <dd>{duePuzzles.length}</dd>
+              </div>
+              <div className={styles.startStat}>
+                <dt>Total</dt>
+                <dd>{allPuzzles.length}</dd>
+              </div>
+              <div className={styles.startStat}>
+                <dt>Themes</dt>
+                <dd>{summaries.length}</dd>
+              </div>
+            </dl>
+          </div>
+          <div className={styles.startActions}>
+            <Button variant="accent" onClick={startPuzzle} iconRight={<ArrowRightIcon />}>
+              Start Puzzle
+            </Button>
+          </div>
+        </section>
+      ) : activeTheme !== 'all' ? (
+        <EmptyState
+          icon={<PuzzleIcon />}
+          title="No puzzles due in this theme"
+          description={`No ${THEME_LABELS[activeTheme]} puzzles are due right now. Try another theme or come back after your next review.`}
+          action={
+            <Button variant="secondary" onClick={() => selectTheme('all')}>
+              Show all themes
+            </Button>
+          }
+        />
+      ) : (
+        <EmptyState
+          icon={<CheckIcon />}
+          title="You're caught up"
+          description="No puzzles are due right now. Review a game or browse lessons to add more practice."
+          action={
+            <div className={styles.emptyActions}>
+              {nextStep && (
+                <Button variant="accent" onClick={() => navigate(nextStep.href)}>
+                  {nextStep.actionLabel}
+                </Button>
+              )}
+              {nextStepError && !nextStep && (
+                <Button variant="secondary" onClick={() => navigate('/games')}>
+                  Open games
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => navigate('/lessons')}>
+                Browse lessons
+              </Button>
+            </div>
+          }
+        />
+      )}
     </div>
   );
 }

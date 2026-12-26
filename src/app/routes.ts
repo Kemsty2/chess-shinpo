@@ -15,6 +15,9 @@ export function routeMeta(pathname: string): RouteMeta {
   if (path.startsWith('/games/')) {
     return { title: 'Game review · Chess Shinpo', announcement: 'Game review' };
   }
+  if (path === '/puzzles/play') {
+    return { title: 'Puzzle practice · Chess Shinpo', announcement: 'Puzzle practice' };
+  }
   if (path === '/puzzles') {
     return { title: 'Puzzles · Chess Shinpo', announcement: 'Puzzles page' };
   }

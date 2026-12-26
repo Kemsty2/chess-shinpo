@@ -35,6 +35,7 @@ function renderViewer(
         <Route path="/games/:gameId" element={<GameViewer game={game} {...props} />} />
         <Route path="/games" element={<div>Games list marker</div>} />
         <Route path="/puzzles" element={<div>Practice marker</div>} />
+        <Route path="/puzzles/play" element={<div>Practice marker</div>} />
       </Routes>
     </MemoryRouter>,
   );

@@ -471,7 +471,7 @@ function LoadedViewer({
                 onCancel={cancel}
                 onOpenMistakes={() => setActiveTab('mistakes')}
                 onOpenMoves={() => setActiveTab('moves')}
-                onPractice={() => navigate('/puzzles')}
+                onPractice={() => navigate('/puzzles/play')}
                 onAnalyzeAnother={() => navigate('/games')}
                 defaultDepth={settings.analysisDepth}
               />

@@ -33,6 +33,7 @@ function renderDetail(path: string) {
         <Route path="/lessons/:theme" element={<LessonDetailPage />} />
         <Route path="/lessons" element={<div>Lessons marker</div>} />
         <Route path="/puzzles" element={<LocationMarker />} />
+        <Route path="/puzzles/play" element={<LocationMarker />} />
         <Route path="/games/:gameId" element={<div>Game marker</div>} />
       </Routes>
     </MemoryRouter>,
@@ -124,7 +125,7 @@ describe('LessonDetailPage', () => {
     expect(gameLinks[0]).toHaveAttribute('href', `/games/${encodeURIComponent(game.id)}`);
 
     await user.click(screen.getByRole('button', { name: 'Drill this theme' }));
-    expect(screen.getByText('Location: /puzzles?theme=missed_capture')).toBeInTheDocument();
+    expect(screen.getByText('Location: /puzzles/play?theme=missed_capture')).toBeInTheDocument();
   });
 
   it('falls back to a generic game link when the source game is missing', async () => {

@@ -216,6 +216,76 @@ describe('Board component', () => {
     expect(a8).toHaveFocus();
   });
 
+  it('supports dragging a piece onto a destination square', () => {
+    const onSquareClick = vi.fn();
+    const onSquareDrop = vi.fn();
+    render(
+      <Board
+        fen={START_FEN}
+        interactive
+        onSquareClick={onSquareClick}
+        onSquareDrop={onSquareDrop}
+      />,
+    );
+
+    const e2 = screen.getByRole('button', { name: 'e2, white pawn' });
+    const e4 = screen.getByRole('button', { name: 'e4, empty' });
+    const originalElementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => e4),
+    });
+
+    fireEvent.pointerDown(e2, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(e2, { pointerId: 1, clientX: 10, clientY: 40 });
+    expect(onSquareClick).toHaveBeenCalledWith('e2');
+    expect(e2).toHaveAttribute('data-dragging', 'true');
+    fireEvent.pointerUp(e2, { pointerId: 1, clientX: 10, clientY: 40 });
+    expect(onSquareDrop).toHaveBeenCalledWith('e2', 'e4');
+    expect(e2).not.toHaveAttribute('data-dragging');
+
+    // The trailing click after a drag must not toggle the selection off.
+    fireEvent.click(e2);
+    expect(onSquareClick).toHaveBeenCalledTimes(1);
+    if (originalElementFromPoint) {
+      Object.defineProperty(document, 'elementFromPoint', originalElementFromPoint);
+    } else {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('keeps normal clicks working when the pointer does not drag', () => {
+    const onSquareClick = vi.fn();
+    const onSquareDrop = vi.fn();
+    render(
+      <Board
+        fen={START_FEN}
+        interactive
+        onSquareClick={onSquareClick}
+        onSquareDrop={onSquareDrop}
+      />,
+    );
+
+    const e2 = screen.getByRole('button', { name: 'e2, white pawn' });
+    fireEvent.pointerDown(e2, {
+      pointerId: 2,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerUp(e2, { pointerId: 2, clientX: 11, clientY: 11 });
+    fireEvent.click(e2);
+    expect(onSquareClick).toHaveBeenCalledWith('e2');
+    expect(onSquareDrop).not.toHaveBeenCalled();
+  });
+
   it('marks capture destinations with a capture ring', () => {
     const { container } = render(
       <Board

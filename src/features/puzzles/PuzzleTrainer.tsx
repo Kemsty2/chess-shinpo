@@ -19,19 +19,25 @@ import {
 import { THEME_LABELS } from './types';
 import styles from './Puzzles.module.css';
 
+export interface PuzzleAnswerState {
+  correct: boolean;
+  moveUci: string | null;
+}
+
 export interface PuzzleTrainerProps {
   puzzle: PuzzleEntity;
   index: number;
   total: number;
   sourceLabel?: string;
   sourceHref?: string;
+  /** Answer restored from the session when navigating back to an answered puzzle. */
+  initialAnswer?: PuzzleAnswerState | null;
+  /** Focus the prompt on mount, used after navigating between puzzles. */
+  autoFocus?: boolean;
+  onAnswer?: (answer: PuzzleAnswerState) => void;
   onReview: (result: PuzzleReviewResult) => Promise<void>;
   onNext: () => void;
-}
-
-interface AnswerState {
-  correct: boolean;
-  moveUci: string | null;
+  onPrevious?: () => void;
 }
 
 export function PuzzleTrainer({
@@ -40,22 +46,26 @@ export function PuzzleTrainer({
   total,
   sourceLabel,
   sourceHref,
+  initialAnswer = null,
+  autoFocus = false,
+  onAnswer,
   onReview,
   onNext,
+  onPrevious,
 }: PuzzleTrainerProps) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<AnswerState | null>(null);
+  const [answer, setAnswer] = useState<PuzzleAnswerState | null>(initialAnswer);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const promptRef = useRef<HTMLHeadingElement>(null);
   const feedbackHeadingRef = useRef<HTMLHeadingElement>(null);
 
-  // When the session advances to a new puzzle (the trainer remounts with the
-  // new puzzle's id and a higher index), move focus to its prompt instead of
-  // letting it fall back to the document body when the Next button unmounts.
+  // When the session moves to another puzzle (the trainer remounts with the
+  // new puzzle's id), move focus to its prompt instead of letting it fall back
+  // to the document body when the navigation button unmounts.
   useEffect(() => {
-    if (index > 0) promptRef.current?.focus();
-  }, [index]);
+    if (index > 0 || autoFocus) promptRef.current?.focus();
+  }, [index, autoFocus]);
 
   // After answering, the board becomes non-interactive; move focus to the
   // feedback heading so keyboard and screen-reader users land on the result.
@@ -108,8 +118,10 @@ export function PuzzleTrainer({
   const submitMove = (move: PuzzleMove | null) => {
     if (answer) return;
     const correct = move !== null && isCorrectPuzzleMove(puzzle, move.uci);
-    setAnswer({ correct, moveUci: move?.uci ?? null });
+    const nextAnswer: PuzzleAnswerState = { correct, moveUci: move?.uci ?? null };
+    setAnswer(nextAnswer);
     setSelected(null);
+    onAnswer?.(nextAnswer);
     void persist(correct ? 'solved' : 'failed');
   };
 
@@ -130,8 +142,21 @@ export function PuzzleTrainer({
     setSelected(canSelect ? square : null);
   };
 
+  const handleDrop = (from: string, to: string) => {
+    if (answer || from === to) return;
+    const move = findPuzzleMove(puzzle.fen, from, to);
+    if (move) {
+      submitMove(move);
+      return;
+    }
+    const canSelect = legalDestinations(puzzle.fen, from).length > 0;
+    setSelected(canSelect ? from : null);
+  };
+
   const progressValue = ((index + (answer ? 1 : 0)) / Math.max(1, total)) * 100;
   const orientation = puzzle.sideToMove === 'b' ? 'black' : 'white';
+  const isLast = index + 1 >= total;
+  const navigationLocked = saving || Boolean(saveError);
 
   let feedbackTitle = '';
   if (answer) {
@@ -160,6 +185,19 @@ export function PuzzleTrainer({
           <span className={styles.counter}>
             Puzzle {index + 1} of {total}
           </span>
+          <div className={styles.navRow} role="group" aria-label="Puzzle navigation">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onPrevious}
+              disabled={index === 0 || !onPrevious || navigationLocked}
+            >
+              Previous
+            </Button>
+            <Button variant="secondary" size="sm" onClick={onNext} disabled={navigationLocked}>
+              {isLast ? 'Results' : 'Next'}
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -174,13 +212,16 @@ export function PuzzleTrainer({
           selectedSquare={selected}
           legalSquares={legalSquares}
           onSquareClick={handleSquareClick}
+          onSquareDrop={handleDrop}
           ariaLabel={answer ? 'Puzzle board with solution arrows' : 'Puzzle board'}
         />
       </div>
 
       {!answer && (
         <div className={styles.trainerActions}>
-          <p className={styles.boardHint}>Tap a piece, then a highlighted square.</p>
+          <p className={styles.boardHint}>
+            Drag a piece to a highlighted square, or tap the piece then the square.
+          </p>
           <Button variant="secondary" size="sm" onClick={() => submitMove(null)}>
             Show best move
           </Button>
@@ -213,7 +254,7 @@ export function PuzzleTrainer({
           {!saveError && (
             <div className={styles.feedbackActions}>
               <Button variant="accent" loading={saving} onClick={onNext}>
-                {index + 1 >= total ? 'See results' : 'Next puzzle'}
+                {isLast ? 'See results' : 'Next puzzle'}
               </Button>
             </div>
           )}

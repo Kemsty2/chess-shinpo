@@ -17,6 +17,10 @@ describe('routeMeta', () => {
       title: 'Puzzles · Chess Shinpo',
       announcement: 'Puzzles page',
     });
+    expect(routeMeta('/puzzles/play')).toEqual({
+      title: 'Puzzle practice · Chess Shinpo',
+      announcement: 'Puzzle practice',
+    });
     expect(routeMeta('/lessons')).toEqual({
       title: 'Lessons · Chess Shinpo',
       announcement: 'Lessons page',

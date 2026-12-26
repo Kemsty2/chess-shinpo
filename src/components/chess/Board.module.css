@@ -34,7 +34,16 @@
   font: inherit;
   color: inherit;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
+}
+
+.dragging {
+  z-index: 4;
+  cursor: grabbing;
+}
+
+.dragging .piece {
+  opacity: 0.82;
 }
 
 .squareButton:focus-visible {

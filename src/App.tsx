@@ -6,6 +6,7 @@ import { GameDetailPage } from './features/games/GameDetailPage';
 import { GamesPage } from './features/games/GamesPage';
 import { LessonDetailPage } from './features/puzzles/LessonDetailPage';
 import { LessonsPage } from './features/puzzles/LessonsPage';
+import { PuzzlePlayPage } from './features/puzzles/PuzzlePlayPage';
 import { PuzzlesPage } from './features/puzzles/PuzzlesPage';
 import { ProgressPage } from './features/progress/ProgressPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -21,6 +22,7 @@ export function AppRoutes() {
           <Route path="games" element={<GamesPage />} />
           <Route path="games/:gameId" element={<GameDetailPage />} />
           <Route path="puzzles" element={<PuzzlesPage />} />
+          <Route path="puzzles/play" element={<PuzzlePlayPage />} />
           <Route path="lessons" element={<LessonsPage />} />
           <Route path="lessons/:theme" element={<LessonDetailPage />} />
           <Route path="progress" element={<ProgressPage />} />

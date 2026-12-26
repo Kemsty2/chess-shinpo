@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/Feedback';
@@ -6,7 +6,7 @@ import { CheckIcon, PuzzleIcon } from '../../components/ui/icons';
 import type { GameEntity, PuzzleEntity, PuzzleReviewResult } from '../../db/database';
 import { recordPuzzleReview } from '../../db/puzzleRepositories';
 import type { NextStep } from '../games/nextStep';
-import { PuzzleTrainer } from './PuzzleTrainer';
+import { PuzzleTrainer, type PuzzleAnswerState } from './PuzzleTrainer';
 import { RELEARN_DELAY_MS } from './srs';
 import { THEME_LABELS, type PuzzleTheme } from './types';
 import styles from './Puzzles.module.css';
@@ -14,7 +14,7 @@ import styles from './Puzzles.module.css';
 interface SessionState {
   ids: string[];
   index: number;
-  correct: number;
+  answers: Record<string, PuzzleAnswerState>;
   finished: boolean;
 }
 
@@ -26,11 +26,12 @@ export interface PuzzleSessionProps {
   nextStep: NextStep | undefined;
   nextStepError: string | null;
   onSelectAllThemes: () => void;
+  onBackToPuzzles: () => void;
 }
 
 /**
  * One review session for the active theme. Mounted with `key={theme}` so a
- * filter change starts a clean session, count and first-attempt ledger.
+ * filter change starts a clean session, count and answer ledger.
  */
 export function PuzzleSession({
   theme,
@@ -40,15 +41,21 @@ export function PuzzleSession({
   nextStep,
   nextStepError,
   onSelectAllThemes,
+  onBackToPuzzles,
 }: PuzzleSessionProps) {
   const navigate = useNavigate();
   const [sessionState, setSessionState] = useState<SessionState | null>(null);
-  const countedRef = useRef<Set<string>>(new Set());
+  const [hasNavigated, setHasNavigated] = useState(false);
 
   const dueSession = useMemo<SessionState | null>(
     () =>
       duePuzzles.length > 0
-        ? { ids: duePuzzles.map((puzzle) => puzzle.id), index: 0, correct: 0, finished: false }
+        ? {
+            ids: duePuzzles.map((puzzle) => puzzle.id),
+            index: 0,
+            answers: {},
+            finished: false,
+          }
         : null,
     [duePuzzles],
   );
@@ -58,33 +65,21 @@ export function PuzzleSession({
     [puzzles],
   );
 
-  const updateSession = (updater: (current: SessionState) => SessionState) => {
-    setSessionState((previous) => {
-      const base = previous ?? dueSession;
-      return base ? updater(base) : previous;
-    });
-  };
-
   const handleReview = async (puzzle: PuzzleEntity, result: PuzzleReviewResult): Promise<void> => {
-    const delta = result === 'solved' ? 1 : 0;
-    const firstAttempt = !countedRef.current.has(puzzle.id);
-    if (firstAttempt) {
-      countedRef.current.add(puzzle.id);
-      updateSession((current) => ({ ...current, correct: current.correct + delta }));
-    }
     try {
       const updated = await recordPuzzleReview(puzzle.id, result, Date.now());
       if (!updated) throw new Error('Puzzle not found.');
     } catch (caught) {
-      if (firstAttempt) {
-        countedRef.current.delete(puzzle.id);
-        updateSession((current) => ({
-          ...current,
-          correct: Math.max(0, current.correct - delta),
-        }));
-      }
       throw caught instanceof Error ? caught : new Error('Could not save this review.');
     }
+  };
+
+  const handleAnswer = (puzzleId: string, answer: PuzzleAnswerState) => {
+    setSessionState((previous) => {
+      const base = previous ?? dueSession;
+      if (!base) return previous;
+      return { ...base, answers: { ...base.answers, [puzzleId]: answer } };
+    });
   };
 
   const handleNext = () => {
@@ -96,15 +91,26 @@ export function PuzzleSession({
         ? { ...base, finished: true }
         : { ...base, index: nextIndex };
     });
+    setHasNavigated(true);
   };
 
-  const resetSession = () => {
-    countedRef.current = new Set();
-    setSessionState(null);
+  const handlePrevious = () => {
+    setSessionState((previous) => {
+      const base = previous ?? dueSession;
+      if (!base || base.index === 0) return previous;
+      return { ...base, index: base.index - 1 };
+    });
+    setHasNavigated(true);
   };
+
+  const answerValues = session ? Object.values(session.answers) : [];
+  const solvedCount = answerValues.filter((answer) => answer.correct).length;
+  const missedCount = answerValues.filter((answer) => !answer.correct).length;
+  const skippedCount = session ? Math.max(0, session.ids.length - answerValues.length) : 0;
 
   const currentPuzzle =
     session && !session.finished ? puzzlesById.get(session.ids[session.index] ?? '') : undefined;
+  const currentAnswer = currentPuzzle ? (session?.answers[currentPuzzle.id] ?? null) : null;
   const currentGame = currentPuzzle && games ? games.get(currentPuzzle.gameId) : undefined;
   const opponent = currentGame
     ? currentGame.userColor === 'white'
@@ -117,7 +123,6 @@ export function PuzzleSession({
       : `Move ${currentPuzzle.moveNumber}`
     : undefined;
   const sourceHref = currentGame ? `/games/${encodeURIComponent(currentGame.id)}` : undefined;
-  const missedCount = session?.finished ? session.ids.length - session.correct : 0;
   const relearnMinutes = Math.max(1, Math.round(RELEARN_DELAY_MS / 60_000));
 
   if (session?.finished) {
@@ -126,15 +131,20 @@ export function PuzzleSession({
         <span className={styles.kickerOnCoral}>Review complete</span>
         <h2 className={styles.summaryTitle}>Session complete</h2>
         <p className={styles.summaryText}>
-          Solved {session.correct} of {session.ids.length}.
+          Solved {solvedCount} of {session.ids.length}.
         </p>
+        {skippedCount > 0 && (
+          <p className={styles.summaryText}>
+            {skippedCount} {skippedCount === 1 ? 'puzzle' : 'puzzles'} skipped.
+          </p>
+        )}
         {missedCount > 0 && (
           <p className={styles.summaryText}>
             Missed puzzles return in about {relearnMinutes} minutes for another try.
           </p>
         )}
         <div className={styles.summaryActions}>
-          <Button variant="dark" onClick={resetSession}>
+          <Button variant="dark" onClick={onBackToPuzzles}>
             Back to puzzles
           </Button>
           <Button variant="secondary" onClick={() => navigate('/games')}>
@@ -193,7 +203,7 @@ export function PuzzleSession({
         title="Puzzle unavailable"
         description="This puzzle is no longer in your library. Return to puzzles to pick another."
         action={
-          <Button variant="secondary" onClick={resetSession}>
+          <Button variant="secondary" onClick={onBackToPuzzles}>
             Back to puzzles
           </Button>
         }
@@ -210,11 +220,15 @@ export function PuzzleSession({
         total={session.ids.length}
         sourceLabel={sourceLabel}
         sourceHref={sourceHref}
+        initialAnswer={currentAnswer}
+        autoFocus={hasNavigated}
+        onAnswer={(answer) => handleAnswer(currentPuzzle.id, answer)}
         onReview={(result) => handleReview(currentPuzzle, result)}
         onNext={handleNext}
+        onPrevious={handlePrevious}
       />
       <p className={styles.sessionSolved}>
-        Solved {session.correct} so far · {session.ids.length} in this session
+        Solved {solvedCount} so far · {session.ids.length} in this session
       </p>
     </>
   );

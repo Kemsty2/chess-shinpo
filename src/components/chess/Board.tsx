@@ -1,4 +1,9 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { cx } from '../ui/cx';
 import {
   arrowSvgGeometry,
@@ -28,7 +33,18 @@ export interface BoardProps {
   selectedSquare?: string | null;
   legalSquares?: string[];
   onSquareClick?: (square: string) => void;
+  onSquareDrop?: (from: string, to: string) => void;
 }
+
+interface DragState {
+  from: string;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  active: boolean;
+}
+
+const DRAG_THRESHOLD_PX = 6;
 
 const PIECE_NAMES: Record<string, string> = {
   p: 'pawn',
@@ -60,6 +76,7 @@ export function Board({
   selectedSquare = null,
   legalSquares = [],
   onSquareClick,
+  onSquareDrop,
 }: BoardProps) {
   const squares = orientSquares(fenToSquares(fen), orientation);
   const arrowItems = arrows
@@ -69,7 +86,10 @@ export function Board({
   // Roving tabindex: one square is in the tab order, arrow keys move between
   // squares. Keeps keyboard users from tabbing through all 64 squares.
   const [rovingSquare, setRovingSquare] = useState<string | null>(null);
+  const [draggingSquare, setDraggingSquare] = useState<string | null>(null);
   const squareRefs = useRef(new Map<string, HTMLButtonElement>());
+  const dragRef = useRef<DragState | null>(null);
+  const suppressClickRef = useRef(false);
   const hasSquare = (name: string | null): name is string =>
     name !== null && squares.some((square) => square.square === name);
   const activeSquare = hasSquare(rovingSquare)
@@ -115,6 +135,58 @@ export function Board({
     if (!target) return;
     setRovingSquare(target.square);
     squareRefs.current.get(target.square)?.focus();
+  };
+
+  const squareAtPoint = (clientX: number, clientY: number): string | null => {
+    const element = document
+      .elementFromPoint(clientX, clientY)
+      ?.closest<HTMLElement>('[data-square]');
+    return element?.dataset.square ?? null;
+  };
+
+  const finishDrag = (event: ReactPointerEvent<HTMLButtonElement>, allowDrop: boolean) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDraggingSquare(null);
+    if (!drag.active) return;
+    // A completed drag still emits a click on the source square in most
+    // browsers; swallow that click so it does not toggle the selection off.
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 0);
+    if (!allowDrop) return;
+    const target = squareAtPoint(event.clientX, event.clientY);
+    if (target && target !== drag.from) onSquareDrop?.(drag.from, target);
+  };
+
+  const handlePointerDown = (squareName: string, event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!interactive || !onSquareDrop) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    dragRef.current = {
+      from: squareName,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is an enhancement; dragging still works without it.
+    }
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.active) return;
+    const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+    if (distance < DRAG_THRESHOLD_PX) return;
+    drag.active = true;
+    setDraggingSquare(drag.from);
+    onSquareClick?.(drag.from);
   };
 
   return (
@@ -183,9 +255,24 @@ export function Board({
                 data-legal={isLegal ? 'true' : undefined}
                 aria-label={squareAriaLabel(square)}
                 aria-pressed={isSelected}
+                data-dragging={draggingSquare === square.square ? 'true' : undefined}
                 tabIndex={square.square === activeSquare ? 0 : -1}
-                className={cx(squareClass, styles.squareButton)}
-                onClick={() => onSquareClick?.(square.square)}
+                className={cx(
+                  squareClass,
+                  styles.squareButton,
+                  draggingSquare === square.square && styles.dragging,
+                )}
+                onClick={() => {
+                  if (suppressClickRef.current) {
+                    suppressClickRef.current = false;
+                    return;
+                  }
+                  onSquareClick?.(square.square);
+                }}
+                onPointerDown={(event) => handlePointerDown(square.square, event)}
+                onPointerMove={handlePointerMove}
+                onPointerUp={(event) => finishDrag(event, true)}
+                onPointerCancel={(event) => finishDrag(event, false)}
                 onFocus={() => setRovingSquare(square.square)}
                 onKeyDown={(event) => handleSquareKeyDown(event, square.square)}
               >

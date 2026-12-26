@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { makePuzzle } from '../../test/fixtures/puzzles';
@@ -133,6 +133,106 @@ describe('PuzzleTrainer', () => {
     resolveReview();
     await waitFor(() => expect(next).toBeEnabled());
     await user.click(next);
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits a move when a piece is dragged to a legal square', async () => {
+    const onReview = vi.fn().mockResolvedValue(undefined);
+    const onNext = vi.fn();
+    render(
+      <PuzzleTrainer
+        puzzle={makePuzzle()}
+        index={0}
+        total={1}
+        onReview={onReview}
+        onNext={onNext}
+      />,
+    );
+
+    const d2 = screen.getByRole('button', { name: 'd2, white pawn' });
+    const d4 = screen.getByRole('button', { name: 'd4, empty' });
+    const originalElementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => d4),
+    });
+
+    fireEvent.pointerDown(d2, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(d2, { pointerId: 1, clientX: 10, clientY: 40 });
+    fireEvent.pointerUp(d2, { pointerId: 1, clientX: 10, clientY: 40 });
+
+    expect(await screen.findByRole('heading', { name: 'Correct' })).toBeInTheDocument();
+    expect(onReview).toHaveBeenCalledWith('solved');
+    if (originalElementFromPoint) {
+      Object.defineProperty(document, 'elementFromPoint', originalElementFromPoint);
+    } else {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('keeps the dragged piece selected after an illegal drop', () => {
+    render(
+      <PuzzleTrainer
+        puzzle={makePuzzle()}
+        index={0}
+        total={1}
+        onReview={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    );
+
+    const d2 = screen.getByRole('button', { name: 'd2, white pawn' });
+    const a4 = screen.getByRole('button', { name: 'a4, empty' });
+    const originalElementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => a4),
+    });
+
+    fireEvent.pointerDown(d2, {
+      pointerId: 2,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(d2, { pointerId: 2, clientX: 10, clientY: 40 });
+    fireEvent.pointerUp(d2, { pointerId: 2, clientX: 10, clientY: 40 });
+
+    expect(d2).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('heading', { name: 'Correct' })).not.toBeInTheDocument();
+    if (originalElementFromPoint) {
+      Object.defineProperty(document, 'elementFromPoint', originalElementFromPoint);
+    } else {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('wires previous and next navigation controls', async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onNext = vi.fn();
+    render(
+      <PuzzleTrainer
+        puzzle={makePuzzle()}
+        index={1}
+        total={3}
+        onReview={vi.fn()}
+        onNext={onNext}
+        onPrevious={onPrevious}
+      />,
+    );
+
+    const nav = screen.getByRole('group', { name: 'Puzzle navigation' });
+    await user.click(within(nav).getByRole('button', { name: 'Previous' }));
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+    await user.click(within(nav).getByRole('button', { name: 'Next' }));
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
