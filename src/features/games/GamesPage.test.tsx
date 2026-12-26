@@ -1,13 +1,22 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, type GameEntity } from '../../db/database';
 import { saveLichessUsername, saveUsername, upsertGames } from '../../db/repositories';
 import { GAME_DRAW, GAME_LOSS, GAME_WIN, USERNAME, makeRecord } from '../../test/fixtures/chesscom';
+import { ChesscomApiError } from '../import/chesscom';
 import { mapChesscomGame } from '../import/gameMapper';
+import { syncChesscomGames, type SyncResult } from '../import/sync';
 import { formatGameDate } from './format';
 import { GamesPage } from './GamesPage';
+
+vi.mock('../import/sync', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../import/sync')>();
+  return { ...actual, syncChesscomGames: vi.fn() };
+});
+
+const mockSync = vi.mocked(syncChesscomGames);
 
 function gameFrom(record: Parameters<typeof mapChesscomGame>[0]): GameEntity {
   const mapped = mapChesscomGame(record, USERNAME, 1000);
@@ -31,14 +40,16 @@ function renderGames() {
 }
 
 async function clearDb() {
-  await db.transaction('rw', db.games, db.profile, db.syncMonths, async () => {
+  await db.transaction('rw', db.games, db.profile, db.syncMonths, db.analyses, async () => {
     await db.games.clear();
     await db.profile.clear();
     await db.syncMonths.clear();
+    await db.analyses.clear();
   });
 }
 
 beforeEach(async () => {
+  mockSync.mockReset();
   await clearDb();
 });
 
@@ -58,6 +69,67 @@ describe('GamesPage', () => {
     expect(screen.getByRole('tab', { name: 'PGN file' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Saved games' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'No games yet' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Import games from chess.com, Lichess or a PGN file above to see them here. Chess.com and Lichess syncs only import public standard games that involve you; PGN imports keep every standard game in the file.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('collapses the import panel for an existing library and reopens it', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_LOSS)], db);
+    renderGames();
+
+    const open = await screen.findByRole('button', { name: 'Import or sync games' });
+    expect(screen.queryByLabelText('Chess.com username')).not.toBeInTheDocument();
+
+    await user.click(open);
+    expect(screen.getByLabelText('Chess.com username')).toBeInTheDocument();
+  });
+
+  it('collapses the import panel after an import error', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_LOSS)], db);
+    mockSync.mockRejectedValueOnce(new ChesscomApiError('network', 'Could not reach chess.com.'));
+    renderGames();
+
+    await user.click(await screen.findByRole('button', { name: 'Import or sync games' }));
+    await user.click(screen.getByRole('button', { name: 'Sync games' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach chess.com");
+
+    await user.click(screen.getByRole('button', { name: 'View library' }));
+    expect(await screen.findByRole('button', { name: 'Import or sync games' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Chess.com username')).not.toBeInTheDocument();
+  });
+
+  it('collapses the import panel after an empty sync result', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_LOSS)], db);
+    const emptyResult: SyncResult = {
+      username: USERNAME,
+      monthsFetched: 1,
+      monthsSkipped: 0,
+      savedGames: 0,
+      skippedGames: 2,
+      totalGames: 1,
+    };
+    mockSync.mockResolvedValueOnce(emptyResult);
+    renderGames();
+
+    await user.click(await screen.findByRole('button', { name: 'Import or sync games' }));
+    await user.click(screen.getByRole('button', { name: 'Sync games' }));
+    expect(
+      await screen.findByText(
+        'No standard chess.com games found for alexmorgan in this range. Try a wider range or add a PGN file.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'View library' }));
+    expect(await screen.findByRole('button', { name: 'Import or sync games' })).toBeInTheDocument();
   });
 
   it('lists games imported from chess.com, Lichess and PGN files together', async () => {

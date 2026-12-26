@@ -13,6 +13,37 @@
   gap: var(--space-4);
 }
 
+.syncBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.syncBarCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.syncBarTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.syncBarMeta {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
 .libraryHead {
   display: flex;
   align-items: flex-end;

@@ -3,12 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProfileEntity } from '../../db/database';
 import { ARCHIVE_DEC } from '../../test/fixtures/chesscom';
 import { ChesscomApiError } from './chesscom';
-import { syncChesscomGames, type SyncOptions, type SyncProgress, type SyncResult } from './sync';
+import {
+  SyncInterruptedError,
+  syncChesscomGames,
+  type SyncOptions,
+  type SyncProgress,
+  type SyncResult,
+} from './sync';
 import { SyncPanel } from './SyncPanel';
 
-vi.mock('./sync', () => ({
-  syncChesscomGames: vi.fn(),
-}));
+vi.mock('./sync', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./sync')>();
+  return { ...actual, syncChesscomGames: vi.fn() };
+});
 
 const mockSync = vi.mocked(syncChesscomGames);
 
@@ -48,6 +55,7 @@ describe('SyncPanel', () => {
     const input = screen.getByLabelText('Chess.com username');
     expect(input).toHaveValue('alexmorgan');
     expect(screen.getByText(/Last synced/)).toBeInTheDocument();
+    expect(screen.getByText('Last 6 months')).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: 'a' } });
     expect(screen.queryByText(/Last synced/)).not.toBeInTheDocument();
@@ -63,19 +71,31 @@ describe('SyncPanel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('disables sync when the username is empty and resets banners on edits', () => {
+  it('disables sync when empty and hides the range picker behind More options', () => {
     render(<SyncPanel profile={null} />);
     const input = screen.getByLabelText('Chess.com username');
     expect(screen.getByRole('button', { name: 'Sync games' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'All' })).not.toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: '   ' } });
     expect(screen.getByRole('button', { name: 'Sync games' })).toBeDisabled();
-    expect(screen.queryByText(/Last synced/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
+    expect(screen.getByText(/6 months is usually enough/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '3 months' }));
+    expect(screen.getByText('Last 3 months')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide options' }));
+    expect(screen.queryByRole('button', { name: 'All' })).not.toBeInTheDocument();
   });
 
   it('shows progress while syncing and a success summary when done', async () => {
     let onProgress: SyncOptions['onProgress'];
     let resolveSync: ((value: SyncResult) => void) | undefined;
+    const onImported = vi.fn();
+    const onBusyChange = vi.fn();
     mockSync.mockImplementation((options) => {
       onProgress = options.onProgress;
       return new Promise<SyncResult>((resolve) => {
@@ -83,7 +103,8 @@ describe('SyncPanel', () => {
       });
     });
 
-    render(<SyncPanel profile={PROFILE} />);
+    render(<SyncPanel profile={PROFILE} onImported={onImported} onBusyChange={onBusyChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
 
@@ -94,6 +115,7 @@ describe('SyncPanel', () => {
         signal: expect.any(AbortSignal),
       }),
     );
+    expect(onBusyChange).toHaveBeenCalledWith(true);
     expect(screen.getByRole('button', { name: 'Syncing…' })).toBeDisabled();
     expect(screen.getByText('Preparing sync…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
@@ -136,8 +158,9 @@ describe('SyncPanel', () => {
       });
     });
 
+    const finished = result();
     await act(async () => {
-      resolveSync?.(result());
+      resolveSync?.(finished);
     });
 
     expect(
@@ -145,21 +168,55 @@ describe('SyncPanel', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sync games' })).toBeEnabled();
     expect(screen.queryByText(/Preparing sync/)).not.toBeInTheDocument();
+    expect(onImported).toHaveBeenCalledTimes(1);
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('offers Analyze next game and library actions after a successful sync', async () => {
+    mockSync.mockResolvedValueOnce(result());
+    const onOpenGame = vi.fn();
+    const onBrowseLibrary = vi.fn();
+    render(
+      <SyncPanel
+        profile={PROFILE}
+        analyzeGameId="game-loss-1"
+        onOpenGame={onOpenGame}
+        onBrowseLibrary={onBrowseLibrary}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+    await screen.findByText('Sync complete — 6 games from 2 months. Library: 6 games.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze next game' }));
+    expect(onOpenGame).toHaveBeenCalledWith('game-loss-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'View library' }));
+    expect(onBrowseLibrary).toHaveBeenCalledTimes(1);
   });
 
   it('uses singular wording and handles an account with no games', async () => {
     mockSync.mockResolvedValueOnce(result({ monthsFetched: 0, savedGames: 0, totalGames: 0 }));
-    render(<SyncPanel profile={null} />);
+    const onImported = vi.fn();
+    const onBrowseLibrary = vi.fn();
+    render(<SyncPanel profile={null} onImported={onImported} onBrowseLibrary={onBrowseLibrary} />);
     const input = screen.getByLabelText('Chess.com username');
     fireEvent.change(input, { target: { value: 'newuser' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
 
     expect(
-      await screen.findByText('No public games found for alexmorgan yet.'),
+      await screen.findByText(
+        'No public standard games found for alexmorgan yet. Try another import source or add a PGN file.',
+      ),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Analyze next game' })).not.toBeInTheDocument();
+    expect(onImported).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'View library' }));
+    expect(onBrowseLibrary).toHaveBeenCalledTimes(1);
 
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: '3 months' }));
-    expect(screen.queryByText(/No public games found/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No public standard games found/)).not.toBeInTheDocument();
 
     mockSync.mockResolvedValueOnce(result({ monthsFetched: 1, savedGames: 1, totalGames: 1 }));
     fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
@@ -171,7 +228,22 @@ describe('SyncPanel', () => {
     );
   });
 
-  it('shows friendly API errors in an alert', async () => {
+  it('shows friendly API errors in an alert and retries retryable failures', async () => {
+    mockSync.mockRejectedValueOnce(new ChesscomApiError('network', 'Could not reach chess.com.'));
+    mockSync.mockResolvedValueOnce(result());
+    render(<SyncPanel profile={PROFILE} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't reach chess.com");
+    expect(screen.getByLabelText('Chess.com username')).not.toHaveAttribute('aria-invalid');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/Sync complete/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('hides Try again for a missing username', async () => {
     mockSync.mockRejectedValueOnce(new ChesscomApiError('not_found', 'missing'));
     render(<SyncPanel profile={PROFILE} />);
     fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
@@ -179,6 +251,93 @@ describe('SyncPanel', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("We couldn't find that chess.com username");
     expect(screen.getByLabelText('Chess.com username')).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('explains a partial sync when a later month fails and retries it', async () => {
+    mockSync.mockRejectedValueOnce(
+      new SyncInterruptedError(
+        result({ monthsFetched: 1, savedGames: 4, totalGames: 4 }),
+        new ChesscomApiError('network', 'Could not reach chess.com.'),
+      ),
+    );
+    mockSync.mockResolvedValueOnce(result({ monthsFetched: 1, savedGames: 2, totalGames: 6 }));
+    render(<SyncPanel profile={PROFILE} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Imported 4 games from 1 month before the sync stopped.');
+    expect(alert).toHaveTextContent(
+      "Couldn't reach chess.com. Check your connection and try again.",
+    );
+    expect(alert).toHaveTextContent('Retry to finish the remaining months.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByText('Sync complete — 2 games from 1 month. Library: 6 games.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reports checked months with zero games and all-range copy', async () => {
+    mockSync.mockResolvedValueOnce(result({ monthsFetched: 1, savedGames: 0, totalGames: 0 }));
+    render(<SyncPanel profile={PROFILE} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+
+    expect(
+      await screen.findByText(
+        'No standard chess.com games found for alexmorgan. Try another import source or add a PGN file.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('explains a partial sync that stopped before saving games', async () => {
+    mockSync.mockRejectedValueOnce(
+      new SyncInterruptedError(
+        result({ monthsFetched: 1, savedGames: 0, totalGames: 0 }),
+        new ChesscomApiError('network', 'Could not reach chess.com.'),
+      ),
+    );
+    render(<SyncPanel profile={PROFILE} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Checked 1 month before the sync stopped; 0 standard games imported.',
+    );
+  });
+
+  it('reports a cancellation after some months were already imported', async () => {
+    mockSync.mockRejectedValueOnce(
+      new SyncInterruptedError(
+        result({ monthsFetched: 1, savedGames: 4, totalGames: 4 }),
+        abortError(),
+      ),
+    );
+    render(<SyncPanel profile={PROFILE} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+
+    expect(
+      await screen.findByText(
+        'Sync cancelled after importing 4 games. Your library keeps the games already imported.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reports storage failures with a specific message', async () => {
+    const quota = new DOMException('Quota exceeded', 'QuotaExceededError');
+    mockSync.mockRejectedValueOnce(quota);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<SyncPanel profile={PROFILE} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Your browser storage is full or unavailable. Free up space or export a backup, then try again.',
+    );
+    expect(errorSpy).toHaveBeenCalled();
   });
 
   it('lets the user cancel an in-flight sync', async () => {

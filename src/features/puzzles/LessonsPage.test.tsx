@@ -24,6 +24,7 @@ function renderLessons() {
   return render(
     <MemoryRouter initialEntries={['/lessons']}>
       <Routes>
+        <Route path="/" element={<div>Home marker</div>} />
         <Route path="/lessons" element={<LessonsPage />} />
         <Route path="/lessons/:theme" element={<div>Lesson detail marker</div>} />
         <Route path="/games" element={<div>Games marker</div>} />
@@ -47,8 +48,8 @@ describe('LessonsPage', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading lessons…');
     expect(await screen.findByRole('heading', { name: 'No lessons yet' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Review a game' }));
-    expect(screen.getByText('Games marker')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Import games' }));
+    expect(screen.getByText('Home marker')).toBeInTheDocument();
   });
 
   it('orders lesson themes by weighted loss and links to each lesson', async () => {

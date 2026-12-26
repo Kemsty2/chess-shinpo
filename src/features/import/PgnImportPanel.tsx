@@ -1,21 +1,28 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Pill } from '../../components/ui/Pill';
-import { AlertIcon, CheckIcon } from '../../components/ui/icons';
+import { AlertIcon, ArrowRightIcon, CheckIcon } from '../../components/ui/icons';
 import type { UserColor } from '../../db/database';
+import { isAbortError } from '../../lib/abort';
 import { importPgnFile, PgnImportError, type PgnImportResult } from './pgnImport';
+import {
+  describeUnexpectedImportError,
+  plural,
+  type ImportActionProps,
+  type ImportBannerError,
+} from './importShared';
 import styles from './SyncPanel.module.css';
 
-type ImportStatus = 'idle' | 'importing' | 'success' | 'error';
+type ImportStatus = 'idle' | 'importing' | 'success' | 'info' | 'error';
 
-function plural(count: number, singular: string, pluralForm: string): string {
-  return count === 1 ? singular : pluralForm;
-}
+export type PgnImportPanelProps = ImportActionProps;
+
+const CHOOSE_FILE_ERROR = 'Choose a PGN file first.';
 
 function successMessage(result: PgnImportResult): string {
   if (result.imported === 0) {
     const skipped = result.skipped > 0 ? ` (${result.skipped} skipped)` : '';
-    return `No standard games found in that PGN file${skipped}.`;
+    return `No standard games found in that PGN file${skipped}. Try another export or source.`;
   }
   const skipped = result.skipped > 0 ? `, ${result.skipped} skipped` : '';
   return (
@@ -24,14 +31,31 @@ function successMessage(result: PgnImportResult): string {
   );
 }
 
-export function PgnImportPanel() {
+export function PgnImportPanel({
+  analyzeGameId = null,
+  browseLabel = 'View library',
+  onOpenGame,
+  onBrowseLibrary,
+  onImported,
+  onBusyChange,
+}: PgnImportPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
   const [file, setFile] = useState<File | null>(null);
   const [username, setUsername] = useState('');
   const [fallbackColor, setFallbackColor] = useState<UserColor>('white');
   const [status, setStatus] = useState<ImportStatus>('idle');
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ImportBannerError | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const importing = status === 'importing';
 
@@ -65,28 +89,47 @@ export function PgnImportPanel() {
     if (!file) {
       setStatus('error');
       setMessage(null);
-      setError('Choose a PGN file first.');
+      setError({ kind: 'validation', message: CHOOSE_FILE_ERROR, retryable: false });
       return;
     }
 
     setStatus('importing');
     setError(null);
     setMessage(null);
+    onBusyChange?.(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       const result = await importPgnFile(file, {
         username: username.trim() === '' ? undefined : username,
         fallbackColor,
+        signal: controller.signal,
       });
-      setStatus('success');
+      if (!mountedRef.current) return;
+      setStatus(result.imported === 0 ? 'info' : 'success');
       setMessage(successMessage(result));
+      if (result.imported > 0) onImported?.();
     } catch (importError) {
-      setStatus('error');
-      setError(
+      if (!mountedRef.current || isAbortError(importError)) return;
+      if (!(importError instanceof PgnImportError)) {
+        console.error('PGN import failed:', importError);
+      }
+      const message =
         importError instanceof PgnImportError
           ? importError.message
-          : 'Could not import that PGN file.',
-      );
+          : describeUnexpectedImportError(importError, 'Could not import that PGN file.');
+      setStatus('error');
+      setMessage(null);
+      setError({
+        kind: 'import',
+        message,
+        retryable: !(importError instanceof PgnImportError),
+      });
+    } finally {
+      abortRef.current = null;
+      if (mountedRef.current) onBusyChange?.(false);
     }
   };
 
@@ -94,6 +137,9 @@ export function PgnImportPanel() {
     event.preventDefault();
     if (!importing) void runImport();
   };
+
+  const showSuccess = status === 'success';
+  const showInfo = status === 'info';
 
   return (
     <section className={styles.panel} aria-label="Import PGN games">
@@ -182,14 +228,62 @@ export function PgnImportPanel() {
         {error && (
           <div className={styles.errorBanner} role="alert">
             <AlertIcon />
-            <span>{error}</span>
+            <div className={styles.bannerBody}>
+              <span>{error.message}</span>
+              {!importing && (error.retryable || (error.kind === 'import' && onBrowseLibrary)) && (
+                <div className={styles.bannerActions}>
+                  {error.retryable && (
+                    <Button variant="secondary" size="sm" onClick={() => void runImport()}>
+                      Try again
+                    </Button>
+                  )}
+                  {error.kind === 'import' && onBrowseLibrary && (
+                    <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
+                      {browseLabel}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
-        {message && !importing && (
-          <div className={styles.successBanner} role="status" aria-live="polite">
-            <CheckIcon />
-            <span>{message}</span>
+        {message && !importing && (showSuccess || showInfo) && (
+          <div
+            className={showSuccess ? styles.successBanner : styles.infoBanner}
+            role="status"
+            aria-live="polite"
+          >
+            {showSuccess ? <CheckIcon /> : <AlertIcon />}
+            <div className={styles.bannerBody}>
+              <span>{message}</span>
+              {showSuccess && (analyzeGameId || onBrowseLibrary) && (
+                <div className={styles.bannerActions}>
+                  {analyzeGameId && onOpenGame && (
+                    <Button
+                      variant="accent"
+                      size="sm"
+                      iconRight={<ArrowRightIcon />}
+                      onClick={() => onOpenGame(analyzeGameId)}
+                    >
+                      Analyze next game
+                    </Button>
+                  )}
+                  {onBrowseLibrary && (
+                    <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
+                      {browseLabel}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {showInfo && onBrowseLibrary && (
+                <div className={styles.bannerActions}>
+                  <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
+                    {browseLabel}
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </form>

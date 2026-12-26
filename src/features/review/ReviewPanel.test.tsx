@@ -70,6 +70,7 @@ function runState(overrides: Partial<AnalysisRunState> = {}): AnalysisRunState {
 function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
   const props: ReviewPanelProps = {
     parsed: PARSED,
+    userColor: 'w',
     analysis: null,
     moveEvals: [],
     runState: runState(),
@@ -79,6 +80,8 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     onCancel: vi.fn(),
     onOpenMistakes: vi.fn(),
     onOpenMoves: vi.fn(),
+    onPractice: vi.fn(),
+    onAnalyzeAnother: vi.fn(),
     ...overrides,
   };
   return { ...render(<ReviewPanel {...props} />), props };
@@ -159,6 +162,7 @@ describe('ReviewPanel', () => {
     const { rerender } = render(
       <ReviewPanel
         parsed={PARSED}
+        userColor="w"
         analysis={null}
         moveEvals={[]}
         runState={runState({ running: true, depth: 18 })}
@@ -168,6 +172,8 @@ describe('ReviewPanel', () => {
         onCancel={vi.fn()}
         onOpenMistakes={vi.fn()}
         onOpenMoves={vi.fn()}
+        onPractice={vi.fn()}
+        onAnalyzeAnother={vi.fn()}
       />,
     );
     expect(screen.getByText('Preparing analysis at depth 18…')).toBeInTheDocument();
@@ -176,6 +182,7 @@ describe('ReviewPanel', () => {
     rerender(
       <ReviewPanel
         parsed={PARSED}
+        userColor="w"
         analysis={null}
         moveEvals={[]}
         runState={runState({ running: true, cancelling: true, depth: 18 })}
@@ -185,6 +192,8 @@ describe('ReviewPanel', () => {
         onCancel={vi.fn()}
         onOpenMistakes={vi.fn()}
         onOpenMoves={vi.fn()}
+        onPractice={vi.fn()}
+        onAnalyzeAnother={vi.fn()}
       />,
     );
     expect(screen.getByText('Cancelling analysis…')).toBeInTheDocument();
@@ -313,5 +322,65 @@ describe('ReviewPanel', () => {
     expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Review moves' }));
     expect(props.onOpenMoves).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Analyze another game' }));
+    expect(props.onAnalyzeAnother).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers practice and another-game actions when the user has puzzle candidates', async () => {
+    const user = userEvent.setup();
+    const { props } = renderPanel({
+      parsed: parsePgn('[Event "Test"]\n\n1. e4 e5 *'),
+      userColor: 'w',
+      analysis: analysis({ totalMoves: 2, analyzedMoves: 2 }),
+      moveEvals: [
+        move({
+          ply: 1,
+          classification: 'blunder',
+          uci: 'e2e4',
+          san: 'e4',
+          bestMove: 'd2d4',
+          bestMoveSan: 'd4',
+        }),
+        move({ ply: 2, moveNumber: 1, color: 'b', san: 'e5', classification: 'best' }),
+      ],
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Turn these mistakes into practice' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Your severe mistake from this game is now a scheduled puzzle in Practice, grouped by theme.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Practice these mistakes' }));
+    expect(props.onPractice).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Analyze another game' }));
+    expect(props.onAnalyzeAnother).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not claim opponent-only mistakes became puzzles', () => {
+    renderPanel({
+      parsed: parsePgn('[Event "Test"]\n\n1. e4 e5 *'),
+      userColor: 'w',
+      analysis: analysis({ totalMoves: 2, analyzedMoves: 2 }),
+      moveEvals: [
+        move({ ply: 1, classification: 'best' }),
+        move({
+          ply: 2,
+          moveNumber: 1,
+          color: 'b',
+          san: 'e5',
+          classification: 'blunder',
+          bestMove: 'd7d5',
+          bestMoveSan: 'd5',
+        }),
+      ],
+    });
+
+    expect(
+      screen.queryByRole('heading', { name: 'Turn these mistakes into practice' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyze another game' })).toBeInTheDocument();
   });
 });

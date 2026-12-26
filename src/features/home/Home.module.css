@@ -590,3 +590,81 @@
     text-align: left;
   }
 }
+
+/* ---------- Onboarding import + data protection ---------- */
+.connectCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.connectCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.emptyNotice {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.stepLink {
+  display: inline-block;
+  margin-top: var(--space-1);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.keepCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.keepCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.keepStatus {
+  margin-top: var(--space-1);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
+}
+
+.keepActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.keepNotice {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--green-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.keepError {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--blunder-border);
+  border-radius: var(--radius-md);
+  background: var(--blunder-tint);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--blunder);
+}

@@ -19,7 +19,7 @@ import {
   createFetchMock,
   fakeResponse,
 } from '../../test/fixtures/chesscom';
-import { selectArchives, syncChesscomGames, type SyncProgress } from './sync';
+import { SyncInterruptedError, selectArchives, syncChesscomGames, type SyncProgress } from './sync';
 
 let db: ChessShinpoDB;
 
@@ -229,15 +229,23 @@ describe('syncChesscomGames', () => {
       },
     });
 
-    await expect(
-      syncChesscomGames({
-        username: USERNAME,
-        monthsBack: 2,
-        fetchImpl,
-        db,
-        now: () => NOW,
-      }),
-    ).rejects.toMatchObject({ code: 'not_found' });
+    const error = await syncChesscomGames({
+      username: USERNAME,
+      monthsBack: 2,
+      fetchImpl,
+      db,
+      now: () => NOW,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SyncInterruptedError);
+    const interrupted = error as SyncInterruptedError;
+    expect(interrupted.partial).toMatchObject({
+      username: USERNAME,
+      monthsFetched: 1,
+      savedGames: 3,
+      totalGames: 3,
+    });
+    expect(interrupted.causeError).toMatchObject({ code: 'not_found' });
 
     expect((await getProfile(db))?.lastSyncedAt).toBeNull();
     expect(await getGameCount(USERNAME, db)).toBe(3);
@@ -264,18 +272,41 @@ describe('syncChesscomGames', () => {
       controller.abort();
       return fakeResponse({ games: [] });
     });
-    await expect(
-      syncChesscomGames({
-        username: USERNAME,
-        monthsBack: 2,
-        fetchImpl: abortingFetch,
-        db,
-        signal: controller.signal,
-        now: () => NOW,
-      }),
-    ).rejects.toMatchObject({ name: 'AbortError' });
+    const abortError = await syncChesscomGames({
+      username: USERNAME,
+      monthsBack: 2,
+      fetchImpl: abortingFetch,
+      db,
+      signal: controller.signal,
+      now: () => NOW,
+    }).catch((caught: unknown) => caught);
+    expect(abortError).toBeInstanceOf(SyncInterruptedError);
+    const interrupted = abortError as SyncInterruptedError;
+    expect(interrupted.partial).toMatchObject({ monthsFetched: 1, savedGames: 0 });
+    expect(interrupted.causeError).toMatchObject({ name: 'AbortError' });
+    expect(interrupted.cause).toBe(interrupted.causeError);
     expect((await getProfile(db))?.lastSyncedAt).toBeNull();
     expect((await getSyncedMonthUrls(USERNAME, db)).size).toBe(1);
+  });
+
+  it('wraps a first-month failure with zero progress', async () => {
+    const fetchImpl = standardFetch({
+      months: {
+        [PROXY_ARCHIVE_NOV]: [],
+        [PROXY_ARCHIVE_DEC]: fakeResponse({}, 404),
+      },
+    });
+    const error = await syncChesscomGames({
+      username: USERNAME,
+      monthsBack: 1,
+      fetchImpl,
+      db,
+      now: () => NOW,
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(SyncInterruptedError);
+    const interrupted = error as SyncInterruptedError;
+    expect(interrupted.partial).toMatchObject({ monthsFetched: 0, savedGames: 0 });
+    expect(interrupted.causeError).toMatchObject({ code: 'not_found' });
   });
 
   it('saves user games with fallback URL id and mapped fields', async () => {

@@ -10,6 +10,7 @@ import {
   type UserColor,
 } from '../../db/database';
 import { getLibraryGameCount, normalizeUsername, upsertGames } from '../../db/repositories';
+import { throwIfAborted } from '../../lib/abort';
 import type { MappedGames } from './gameMapper';
 
 export const MAX_PGN_BYTES = 5 * 1024 * 1024;
@@ -30,6 +31,7 @@ export interface PgnMapOptions {
 
 export interface PgnImportOptions extends PgnMapOptions {
   db?: ChessShinpoDB;
+  signal?: AbortSignal;
 }
 
 export interface PgnImportResult {
@@ -316,12 +318,14 @@ export async function importPgnGames(
   raw: string,
   options: PgnImportOptions = {},
 ): Promise<PgnImportResult> {
+  throwIfAborted(options.signal);
   const importedAt = options.importedAt ?? Date.now();
   const { games, skipped } = mapPgnGames(raw, {
     username: options.username,
     fallbackColor: options.fallbackColor,
     importedAt,
   });
+  throwIfAborted(options.signal);
   await upsertGames(games, options.db ?? defaultDb);
   const totalGames = await getLibraryGameCount(options.db ?? defaultDb);
   return { imported: games.length, skipped, totalGames };
@@ -343,6 +347,8 @@ export async function importPgnFile(
   if (file.size > MAX_PGN_BYTES) {
     throw new PgnImportError('That PGN file is too large (max 5 MB).');
   }
+  throwIfAborted(options.signal);
   const text = await readFileText(file);
+  throwIfAborted(options.signal);
   return importPgnGames(text, options);
 }

@@ -50,6 +50,13 @@
   color: var(--text-2);
 }
 
+.importPanelOnboarding .panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -122,14 +129,30 @@
   color: var(--text-3);
 }
 
+.optionsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.rangeSummary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
 .rangeField {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
 }
 
 .rangeField legend {
@@ -162,7 +185,8 @@
 }
 
 .errorBanner,
-.successBanner {
+.successBanner,
+.infoBanner {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
@@ -184,12 +208,41 @@
   color: var(--text);
 }
 
+.infoBanner {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.bannerBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .errorBanner svg,
-.successBanner svg {
+.successBanner svg,
+.infoBanner svg {
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
   margin-top: 1px;
+}
+
+.successBanner svg {
+  color: var(--green);
+}
+
+.infoBanner svg {
+  color: var(--text-3);
 }
 
 @media (max-width: 520px) {

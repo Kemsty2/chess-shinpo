@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../db/database';
 import { listLibraryGames } from '../../db/repositories';
 import { DRAW_PGN, SCHOLARS_PGN } from '../../test/fixtures/chesscom';
@@ -27,6 +27,7 @@ describe('PgnImportPanel', () => {
     render(<PgnImportPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Import PGN games' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Choose a PGN file first.');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import PGN games' })).toBeEnabled();
   });
 
@@ -70,7 +71,9 @@ describe('PgnImportPanel', () => {
   });
 
   it('reports skipped games and friendly file errors', async () => {
-    render(<PgnImportPanel />);
+    const onImported = vi.fn();
+    const onBrowseLibrary = vi.fn();
+    render(<PgnImportPanel onImported={onImported} onBrowseLibrary={onBrowseLibrary} />);
     fireEvent.change(screen.getByLabelText('Choose PGN file'), {
       target: {
         files: [
@@ -83,8 +86,13 @@ describe('PgnImportPanel', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Import PGN games' }));
     expect(
-      await screen.findByText('No standard games found in that PGN file (1 skipped).'),
+      await screen.findByText(
+        'No standard games found in that PGN file (1 skipped). Try another export or source.',
+      ),
     ).toBeInTheDocument();
+    expect(onImported).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'View library' }));
+    expect(onBrowseLibrary).toHaveBeenCalledTimes(1);
 
     fireEvent.change(screen.getByLabelText('Choose PGN file'), {
       target: { files: [pgnFile('   ', 'empty.pgn')] },
@@ -94,6 +102,7 @@ describe('PgnImportPanel', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('That PGN file is empty.');
     });
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Your username (optional)'), {
       target: { value: 'alexmorgan' },
@@ -111,5 +120,34 @@ describe('PgnImportPanel', () => {
     expect(
       await screen.findByText('Imported 1 game, 1 skipped. Library: 1 game.'),
     ).toBeInTheDocument();
+  });
+
+  it('offers next-step actions and reports callbacks after a PGN import', async () => {
+    const onOpenGame = vi.fn();
+    const onBrowseLibrary = vi.fn();
+    const onImported = vi.fn();
+    const onBusyChange = vi.fn();
+    render(
+      <PgnImportPanel
+        analyzeGameId="pgn:abc"
+        onOpenGame={onOpenGame}
+        onBrowseLibrary={onBrowseLibrary}
+        onImported={onImported}
+        onBusyChange={onBusyChange}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Choose PGN file'), {
+      target: { files: [pgnFile(SCHOLARS_PGN)] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Import PGN games' }));
+    await screen.findByText('Imported 1 game. Library: 1 game.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze next game' }));
+    expect(onOpenGame).toHaveBeenCalledWith('pgn:abc');
+    fireEvent.click(screen.getByRole('button', { name: 'View library' }));
+    expect(onBrowseLibrary).toHaveBeenCalledTimes(1);
+    expect(onImported).toHaveBeenCalledTimes(1);
+    expect(onBusyChange).toHaveBeenNthCalledWith(1, true);
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
   });
 });

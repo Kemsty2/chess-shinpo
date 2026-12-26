@@ -1,49 +1,11 @@
-import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
-import { errorMessage } from './errorMessage';
-import {
-  formatBytes,
-  getStorageStatus,
-  requestPersistentStorage,
-  type StorageStatus,
-} from './storage';
+import { formatBytes } from './storage';
+import { usePersistentStorage } from './usePersistentStorage';
 import styles from './Settings.module.css';
 
 export function StorageSection() {
-  const [status, setStatus] = useState<StorageStatus | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void getStorageStatus().then((next) => {
-      if (active) setStatus(next);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const handlePersist = async () => {
-    setBusy(true);
-    setNotice(null);
-    setError(null);
-    try {
-      const granted = await requestPersistentStorage();
-      setStatus(await getStorageStatus());
-      setNotice(
-        granted
-          ? 'Persistent storage is on. Your data is protected from automatic cleanup.'
-          : 'The browser declined persistent storage. Your data stays on this device until site data is cleared.',
-      );
-    } catch (persistError) {
-      setError(errorMessage(persistError, 'Could not request persistent storage.'));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { status, busy, notice, error, requestPersist } = usePersistentStorage();
 
   return (
     <Card className={styles.section} aria-labelledby="storage-heading">
@@ -72,12 +34,12 @@ export function StorageSection() {
           </p>
           <p className={styles.hint}>
             {status.persisted
-              ? 'Protected from automatic cleanup.'
+              ? 'Less likely to be cleared automatically.'
               : 'May be cleared by the browser if device storage runs low.'}
           </p>
           {!status.persisted && (
             <div className={styles.actions}>
-              <Button variant="secondary" loading={busy} onClick={() => void handlePersist()}>
+              <Button variant="secondary" loading={busy} onClick={() => void requestPersist()}>
                 Keep data on this device
               </Button>
             </div>

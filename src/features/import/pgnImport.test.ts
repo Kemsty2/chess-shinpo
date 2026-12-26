@@ -253,4 +253,17 @@ describe('importPgnGames and importPgnFile', () => {
       'That PGN file is too large (max 5 MB).',
     );
   });
+
+  it('aborts PGN imports when the signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      importPgnGames(SCHOLARS_PGN, { db, signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    const file = new File([SCHOLARS_PGN], 'game.pgn', { type: 'text/plain' });
+    await expect(importPgnFile(file, { db, signal: controller.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(await getLibraryGameCount(db)).toBe(0);
+  });
 });

@@ -1,10 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../db/database';
 import { saveUsername } from '../db/repositories';
-import { GAME_DRAW, GAME_LOSS, GAME_WIN } from '../test/fixtures/chesscom';
+import { GAME_DRAW, GAME_LOSS, GAME_WIN, SCHOLARS_PGN } from '../test/fixtures/chesscom';
 import {
   makeAnalysis,
   makeGame,
@@ -12,12 +12,33 @@ import {
   makePuzzle,
   makePuzzleEvent,
 } from '../test/fixtures/puzzles';
+import { ChesscomApiError } from '../features/import/chesscom';
+import { SyncInterruptedError, syncChesscomGames, type SyncResult } from '../features/import/sync';
 import { HomePage } from './HomePage';
+
+vi.mock('../features/import/sync', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../features/import/sync')>();
+  return { ...actual, syncChesscomGames: vi.fn() };
+});
+
+const mockSync = vi.mocked(syncChesscomGames);
+
+function syncResult(overrides: Partial<SyncResult> = {}): SyncResult {
+  return {
+    username: 'alexmorgan',
+    monthsFetched: 1,
+    monthsSkipped: 0,
+    savedGames: 1,
+    skippedGames: 0,
+    totalGames: 1,
+    ...overrides,
+  };
+}
 
 async function clearDb() {
   await db.transaction(
     'rw',
-    [db.games, db.analyses, db.moveEvals, db.puzzles, db.reviewEvents, db.profile],
+    [db.games, db.analyses, db.moveEvals, db.puzzles, db.reviewEvents, db.profile, db.syncMonths],
     async () => {
       await db.games.clear();
       await db.analyses.clear();
@@ -25,6 +46,7 @@ async function clearDb() {
       await db.puzzles.clear();
       await db.reviewEvents.clear();
       await db.profile.clear();
+      await db.syncMonths.clear();
     },
   );
 }
@@ -46,6 +68,7 @@ function renderHome() {
 }
 
 beforeEach(async () => {
+  mockSync.mockReset();
   await clearDb();
 });
 
@@ -61,7 +84,14 @@ describe('HomePage', () => {
       await screen.findByRole('heading', { name: 'Turn your last game into your next lesson.' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'How it works' })).toBeInTheDocument();
-    expect(screen.getByText(/Connect your public chess.com username/)).toBeInTheDocument();
+    expect(screen.getByText(/Connect chess.com or Lichess/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Import your games' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Chess.com username')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Chess.com' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Lichess' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'PGN file' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /theme lessons/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Chess.com username')).not.toHaveFocus();
     expect(
       screen.getByRole('heading', { name: 'Everything you need to improve' }),
     ).toBeInTheDocument();
@@ -187,6 +217,7 @@ describe('HomePage', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Protect your local library' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Review last game' }));
     expect(await screen.findByText('Game detail marker')).toBeInTheDocument();
   });
@@ -204,7 +235,7 @@ describe('HomePage', () => {
         'Not analyzed yet. Run Stockfish locally to find the moments that decided this game.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open games' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyze next game' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Analyze last game' }));
     expect(await screen.findByText('Game detail marker')).toBeInTheDocument();
   });
@@ -233,15 +264,168 @@ describe('HomePage', () => {
     expect(screen.getByText('Games marker')).toBeInTheDocument();
   });
 
-  it('shows the sync-first hero when a profile has no games yet', async () => {
+  it('keeps first-run onboarding when a profile has no games yet', async () => {
     await saveUsername('alexmorgan');
     renderHome();
 
     expect(
+      await screen.findByRole('heading', { name: 'Welcome to Chess Shinpo' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Welcome back, @alexmorgan' }),
+    ).not.toBeInTheDocument();
+    expect(
       await screen.findByRole('heading', { name: 'Your library is ready for its first game.' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Welcome back, @alexmorgan' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Go to games' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Chess.com username')).toHaveValue('alexmorgan');
+    expect(screen.getByRole('button', { name: 'Sync games' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Go to games' })).not.toBeInTheDocument();
+  });
+
+  it('explains when a completed sync found no public standard games', async () => {
+    await db.profile.put({
+      id: 'local',
+      chesscomUsername: 'alexmorgan',
+      lastSyncedAt: 1767225600000,
+      updatedAt: 1,
+    });
+    renderHome();
+
+    expect(
+      await screen.findByText(
+        'No public standard games were found for @alexmorgan yet. Try a wider range or another import source below.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Check the spelling/)).not.toBeInTheDocument();
+  });
+
+  it('names only the synced Lichess handle in the empty notice', async () => {
+    await db.profile.put({
+      id: 'local',
+      chesscomUsername: '',
+      lichessUsername: 'thibault',
+      lastSyncedAt: null,
+      lichessLastSyncedAt: 1767225600000,
+      updatedAt: 1,
+    });
+    renderHome();
+
+    expect(
+      await screen.findByText(
+        'No public standard games were found for @thibault yet. Try a wider range or another import source below.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/@alexmorgan/)).not.toBeInTheDocument();
+  });
+
+  it('keeps onboarding mounted with a retry after a partial sync failure', async () => {
+    const user = userEvent.setup();
+    mockSync.mockImplementationOnce(async () => {
+      await saveUsername('alexmorgan');
+      await db.games.put(makeGame(GAME_LOSS, 1000));
+      throw new SyncInterruptedError(
+        syncResult({ monthsFetched: 1, savedGames: 1, totalGames: 1 }),
+        new ChesscomApiError('network', 'Could not reach chess.com.'),
+      );
+    });
+    renderHome();
+
+    await screen.findByRole('heading', { name: 'Import your games' });
+    fireEvent.change(screen.getByLabelText('Chess.com username'), {
+      target: { value: 'alexmorgan' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Imported 1 game from 1 month before the sync stopped.');
+    expect(screen.getByRole('heading', { name: 'Import your games' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+
+    const goToDashboard = await screen.findByRole('button', { name: 'Go to dashboard' });
+    await user.click(goToDashboard);
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back, @alexmorgan' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Import your games' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the empty notice and onboarding after a zero-result sync', async () => {
+    mockSync.mockImplementationOnce(async () => {
+      await db.profile.put({
+        id: 'local',
+        chesscomUsername: 'alexmorgan',
+        lastSyncedAt: 1767225600000,
+        updatedAt: 1,
+      });
+      return syncResult({ monthsFetched: 0, savedGames: 0, totalGames: 0 });
+    });
+    renderHome();
+
+    await screen.findByRole('heading', { name: 'Import your games' });
+    fireEvent.change(screen.getByLabelText('Chess.com username'), {
+      target: { value: 'alexmorgan' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+
+    expect(
+      await screen.findByText(
+        'No public standard games found for alexmorgan yet. Try another import source or add a PGN file.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'No public standard games were found for @alexmorgan yet. Try a wider range or another import source below.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Import your games' })).toBeInTheDocument();
+  });
+
+  it('keeps onboarding pinned after a successful import until Go to dashboard', async () => {
+    const user = userEvent.setup();
+    mockSync.mockImplementationOnce(async () => {
+      await saveUsername('alexmorgan');
+      await db.games.put(makeGame(GAME_LOSS, 1000));
+      return syncResult();
+    });
+    renderHome();
+
+    await screen.findByRole('heading', { name: 'Import your games' });
+    fireEvent.change(screen.getByLabelText('Chess.com username'), {
+      target: { value: 'alexmorgan' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sync games' }));
+
+    expect(
+      await screen.findByText('Sync complete — 1 game from 1 month. Library: 1 game.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Import your games' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyze next game' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Go to dashboard' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back, @alexmorgan' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Import your games' })).not.toBeInTheDocument();
+  });
+
+  it('imports a PGN file from the onboarding panel', async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByRole('heading', { name: 'Import your games' });
+
+    await user.click(screen.getByRole('tab', { name: 'PGN file' }));
+    fireEvent.change(screen.getByLabelText('Choose PGN file'), {
+      target: { files: [new File([SCHOLARS_PGN], 'game.pgn', { type: 'text/plain' })] },
+    });
+    await user.click(screen.getByRole('button', { name: 'Import PGN games' }));
+
+    expect(await screen.findByText('Imported 1 game. Library: 1 game.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Analyze next game' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Go to dashboard' })).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Analyze next game' }));
+    expect(screen.getByText('Game detail marker')).toBeInTheDocument();
   });
 
   it('shows the daily puzzle, theme mastery and activity widgets on the dashboard', async () => {

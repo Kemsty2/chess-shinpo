@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTheme } from '../../app/useTheme';
 import type { ThemePreference } from '../../app/theme-context';
@@ -7,8 +8,10 @@ import { Card } from '../../components/ui/Card';
 import { Skeleton } from '../../components/ui/Feedback';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Pill } from '../../components/ui/Pill';
-import { getProfile } from '../../db/repositories';
+import { listAnalyses } from '../../db/analysisRepositories';
+import { getProfile, listLibraryGames } from '../../db/repositories';
 import { resetSettings, saveSettings } from '../../db/settingsRepositories';
+import { analyzeLatestHref, pickAnalyzeTarget } from '../games/nextStep';
 import { ImportPanel } from '../import/ImportPanel';
 import { BackupSection } from './BackupSection';
 import { ClearDataSection } from './ClearDataSection';
@@ -63,8 +66,13 @@ function depthName(depth: number): string {
 }
 
 export function SettingsPage() {
+  const navigate = useNavigate();
   const { settings, loaded } = useSettings();
   const profile = useLiveQuery(async () => (await getProfile()) ?? null, []);
+  const analyzeTarget = useLiveQuery(async () => {
+    const [games, analyses] = await Promise.all([listLibraryGames(), listAnalyses()]);
+    return pickAnalyzeTarget({ games, analyses });
+  }, []);
   const { theme, preference, setPreference } = useTheme();
 
   const [thresholdValues, setThresholdValues] = useState<ThresholdFormValues>(() =>
@@ -166,7 +174,12 @@ export function SettingsPage() {
               : 'No account linked yet. Sync a public chess.com or Lichess username, or import a PGN file.'}
           </p>
         </div>
-        <ImportPanel profile={profile} />
+        <ImportPanel
+          profile={profile}
+          analyzeGameId={analyzeTarget?.gameId ?? null}
+          onOpenGame={(gameId) => navigate(analyzeLatestHref(gameId))}
+          onBrowseLibrary={() => navigate('/games')}
+        />
       </section>
 
       <Card className={styles.section} aria-labelledby="analysis-heading">

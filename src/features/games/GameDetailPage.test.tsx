@@ -15,9 +15,9 @@ function gameFrom(record: Parameters<typeof mapChesscomGame>[0]): GameEntity {
   return mapped;
 }
 
-function renderDetail(id: string) {
+function renderDetail(id: string, search = '') {
   return render(
-    <MemoryRouter initialEntries={[`/games/${encodeURIComponent(id)}`]}>
+    <MemoryRouter initialEntries={[`/games/${encodeURIComponent(id)}${search}`]}>
       <Routes>
         <Route path="/games/:gameId" element={<GameDetailPage />} />
         <Route path="/games" element={<div>Games list marker</div>} />
@@ -115,5 +115,29 @@ describe('GameDetailPage', () => {
     expect(await screen.findByText('Analyzed · depth 12')).toBeInTheDocument();
     expect(screen.getByText('88.5%')).toBeInTheDocument();
     expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
+  });
+
+  it('accepts a quick-analysis deep link without restarting an analyzed game', async () => {
+    const game = gameFrom(GAME_LOSS);
+    await upsertGames([game], db);
+    await db.analyses.put({
+      gameId: game.id,
+      depth: 12,
+      thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+      status: 'done',
+      totalMoves: 22,
+      analyzedMoves: 22,
+      accuracy: 88.5,
+      averageCpLoss: 30,
+      counts: { best: 20, good: 2, inaccuracy: 0, mistake: 0, blunder: 0 },
+      error: null,
+      createdAt: 1000,
+      updatedAt: 2000,
+      completedAt: 2000,
+    });
+    renderDetail(game.id, '?analyze=quick');
+
+    expect(await screen.findByText('Analyzed · depth 12')).toBeInTheDocument();
+    expect(screen.queryByText('Analyzing game…')).not.toBeInTheDocument();
   });
 });

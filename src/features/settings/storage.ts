@@ -1,3 +1,5 @@
+export const DATA_PROTECTION_DISMISSED_KEY = 'chess-shinpo:data-protection-dismissed';
+
 export interface StorageEstimateLike {
   usage?: number;
   quota?: number;

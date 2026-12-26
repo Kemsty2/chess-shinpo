@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, ErrorState } from '../../components/ui/Feedback';
-import { CheckIcon, PlayIcon } from '../../components/ui/icons';
+import { ArrowRightIcon, CheckIcon, PlayIcon } from '../../components/ui/icons';
 import { Pill } from '../../components/ui/Pill';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { AnalysisEntity, MoveEvalEntity } from '../../db/database';
+import { isCompleteAnalysis } from '../analysis/status';
 import {
   ANALYSIS_DEPTH_DEEP,
   ANALYSIS_DEPTH_QUICK,
@@ -12,14 +13,17 @@ import {
   type MoveClassification,
 } from '../analysis/types';
 import type { ParsedGame } from '../games/pgn';
+import { isPuzzleCandidate } from '../puzzles/generate';
 import type { AnalysisRunState } from './useGameAnalysis';
 import { EvalChart } from './EvalChart';
 import { MistakeCard } from './MistakeCard';
-import { formatAccuracy, getMistakeMoves } from './review';
+import { formatAccuracy, getMistakeMoves, type SideToMove } from './review';
 import styles from './Review.module.css';
 
 export interface ReviewPanelProps {
   parsed: ParsedGame;
+  /** Side the user played; only user severe moves with a different best move become puzzles. */
+  userColor: SideToMove;
   analysis: AnalysisEntity | null;
   moveEvals: MoveEvalEntity[];
   runState: AnalysisRunState;
@@ -29,6 +33,8 @@ export interface ReviewPanelProps {
   onCancel: () => void;
   onOpenMistakes: () => void;
   onOpenMoves: () => void;
+  onPractice: () => void;
+  onAnalyzeAnother: () => void;
   defaultDepth?: number;
 }
 
@@ -45,21 +51,13 @@ const DEPTH_OPTIONS = [
   },
 ] as const;
 
-function isCompleteAnalysis(analysis: AnalysisEntity | null, parsed: ParsedGame): boolean {
-  return (
-    analysis !== null &&
-    analysis.status === 'done' &&
-    analysis.totalMoves === parsed.moves.length &&
-    analysis.analyzedMoves >= analysis.totalMoves
-  );
-}
-
 function mistakeCount(counts: Record<MoveClassification, number>): number {
   return counts.inaccuracy + counts.mistake;
 }
 
 export function ReviewPanel({
   parsed,
+  userColor,
   analysis,
   moveEvals,
   runState,
@@ -69,18 +67,24 @@ export function ReviewPanel({
   onCancel,
   onOpenMistakes,
   onOpenMoves,
+  onPractice,
+  onAnalyzeAnother,
   defaultDepth,
 }: ReviewPanelProps) {
   const [selectedDepth, setSelectedDepth] = useState(
     analysis?.depth ?? defaultDepth ?? DEFAULT_ANALYSIS_DEPTH,
   );
   const mistakes = useMemo(() => getMistakeMoves(moveEvals), [moveEvals]);
+  const practiceCandidates = useMemo(
+    () => moveEvals.filter((move) => isPuzzleCandidate(move, userColor)),
+    [moveEvals, userColor],
+  );
   const topMistakes = useMemo(
     () => [...mistakes].sort((a, b) => b.winPercentDrop - a.winPercentDrop).slice(0, 3),
     [mistakes],
   );
 
-  const complete = isCompleteAnalysis(analysis, parsed);
+  const complete = isCompleteAnalysis(analysis, parsed.moves.length);
   const failed = !runState.running && (runState.error !== null || analysis?.status === 'failed');
   const paused = !runState.running && !complete && !failed && analysis !== null;
   const hasResults = moveEvals.length > 0 && parsed.moves.length > 0;
@@ -238,6 +242,33 @@ export function ReviewPanel({
             )}
           </div>
           <div className={styles.cardList}>{mistakeCards}</div>
+        </div>
+      )}
+
+      {complete && practiceCandidates.length > 0 && (
+        <div className={styles.nextStepCard}>
+          <h2 className={styles.sectionTitle}>Turn these mistakes into practice</h2>
+          <p className={styles.ctaText}>
+            {practiceCandidates.length === 1
+              ? 'Your severe mistake from this game is now a scheduled puzzle in Practice, grouped by theme.'
+              : `Your ${practiceCandidates.length} severe mistakes from this game are now scheduled puzzles in Practice, grouped by theme.`}
+          </p>
+          <div className={styles.nextStepActions}>
+            <Button variant="accent" iconRight={<ArrowRightIcon />} onClick={onPractice}>
+              Practice these mistakes
+            </Button>
+            <Button variant="secondary" onClick={onAnalyzeAnother}>
+              Analyze another game
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {complete && practiceCandidates.length === 0 && (
+        <div className={styles.nextStepActions}>
+          <Button variant="secondary" onClick={onAnalyzeAnother}>
+            Analyze another game
+          </Button>
         </div>
       )}
     </div>

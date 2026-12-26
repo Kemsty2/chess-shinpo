@@ -1,8 +1,10 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { cx } from '../../components/ui/cx';
 import type { ProfileEntity } from '../../db/database';
 import { LichessSyncPanel } from './LichessSyncPanel';
 import { PgnImportPanel } from './PgnImportPanel';
 import { SyncPanel } from './SyncPanel';
+import type { ImportActionProps } from './importShared';
 import styles from './SyncPanel.module.css';
 
 type ImportTab = 'chesscom' | 'lichess' | 'pgn';
@@ -13,11 +15,25 @@ const TABS: Array<{ id: ImportTab; label: string }> = [
   { id: 'pgn', label: 'PGN file' },
 ];
 
-export interface ImportPanelProps {
+export interface ImportPanelProps extends ImportActionProps {
   profile: ProfileEntity | null;
+  /**
+   * `onboarding` is reserved for the first-run Home card; it no longer
+   * auto-focuses the username field so mobile keyboards do not open on load.
+   */
+  variant?: 'default' | 'onboarding';
 }
 
-export function ImportPanel({ profile }: ImportPanelProps) {
+export function ImportPanel({
+  profile,
+  variant = 'default',
+  analyzeGameId = null,
+  browseLabel = 'View library',
+  onOpenGame,
+  onBrowseLibrary,
+  onImported,
+  onBusyChange,
+}: ImportPanelProps) {
   const [activeTab, setActiveTab] = useState<ImportTab>('chesscom');
   const tabRefs = useRef<Partial<Record<ImportTab, HTMLButtonElement | null>>>({});
 
@@ -39,8 +55,19 @@ export function ImportPanel({ profile }: ImportPanelProps) {
     if (next) selectTab(next.id);
   };
 
+  const shared: ImportActionProps = {
+    analyzeGameId,
+    browseLabel,
+    onOpenGame,
+    onBrowseLibrary,
+    onImported,
+    onBusyChange,
+  };
+
   return (
-    <div className={styles.importPanel}>
+    <div
+      className={cx(styles.importPanel, variant === 'onboarding' && styles.importPanelOnboarding)}
+    >
       <div className={styles.tabs} role="tablist" aria-label="Game import source">
         {TABS.map((tab) => {
           const selected = activeTab === tab.id;
@@ -72,7 +99,7 @@ export function ImportPanel({ profile }: ImportPanelProps) {
         aria-labelledby="import-tab-chesscom"
         hidden={activeTab !== 'chesscom'}
       >
-        <SyncPanel profile={profile} />
+        <SyncPanel profile={profile} {...shared} />
       </div>
       <div
         role="tabpanel"
@@ -80,7 +107,7 @@ export function ImportPanel({ profile }: ImportPanelProps) {
         aria-labelledby="import-tab-lichess"
         hidden={activeTab !== 'lichess'}
       >
-        <LichessSyncPanel profile={profile} />
+        <LichessSyncPanel profile={profile} {...shared} />
       </div>
       <div
         role="tabpanel"
@@ -88,7 +115,7 @@ export function ImportPanel({ profile }: ImportPanelProps) {
         aria-labelledby="import-tab-pgn"
         hidden={activeTab !== 'pgn'}
       >
-        <PgnImportPanel />
+        <PgnImportPanel {...shared} />
       </div>
     </div>
   );

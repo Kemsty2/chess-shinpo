@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, Skeleton } from '../../components/ui/Feedback';
@@ -6,6 +6,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { getAnalysis, getMoveEvals } from '../../db/analysisRepositories';
 import { getGame } from '../../db/repositories';
 import { getSettings } from '../../db/settingsRepositories';
+import { ANALYSIS_DEPTH_QUICK } from '../analysis/types';
 import { DEFAULT_SETTINGS, type AppSettings } from '../settings/model';
 import { GameViewer } from './GameViewer';
 import styles from './GamesPage.module.css';
@@ -20,6 +21,9 @@ interface DetailRecord {
 export function GameDetailPage() {
   const { gameId = '' } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const autoAnalyzeDepth =
+    searchParams.get('analyze') === 'quick' ? ANALYSIS_DEPTH_QUICK : undefined;
   const record = useLiveQuery<DetailRecord>(async () => {
     if (!gameId) return { game: null, analysis: null, moves: [], settings: DEFAULT_SETTINGS };
     const game = await getGame(gameId);
@@ -70,6 +74,7 @@ export function GameDetailPage() {
       analysis={record.analysis}
       moveEvals={record.moves}
       settings={record.settings}
+      autoAnalyzeDepth={autoAnalyzeDepth}
     />
   );
 }

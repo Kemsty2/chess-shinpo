@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { THEME_STORAGE_KEY } from '../../app/theme-context';
 import { ThemeProvider } from '../../app/ThemeProvider';
@@ -35,7 +36,9 @@ async function clearDb() {
 function renderSettings() {
   return render(
     <ThemeProvider>
-      <SettingsPage />
+      <MemoryRouter initialEntries={['/settings']}>
+        <SettingsPage />
+      </MemoryRouter>
     </ThemeProvider>,
   );
 }
@@ -427,10 +430,10 @@ describe('SettingsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Keep data on this device' }));
     expect(
       await screen.findByText(
-        'Persistent storage is on. Your data is protected from automatic cleanup.',
+        'Persistent storage is on. Your data is less likely to be cleared automatically.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Protected from automatic cleanup.')).toBeInTheDocument();
+    expect(screen.getByText('Less likely to be cleared automatically.')).toBeInTheDocument();
     expect(persist).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Keep data on this device' })).toBeNull();
   });
@@ -451,7 +454,7 @@ describe('SettingsPage', () => {
     await user.click(persistButton);
     expect(
       await screen.findByText(
-        'The browser declined persistent storage. Your data stays on this device until site data is cleared.',
+        'The browser declined persistent storage. Export a backup to keep your data safe.',
       ),
     ).toBeInTheDocument();
 

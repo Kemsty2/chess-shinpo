@@ -8,8 +8,9 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { getMoveEvalsForGames, listAnalyses } from '../../db/analysisRepositories';
 import { listPuzzles, listReviewEvents } from '../../db/puzzleRepositories';
-import { listAllGames } from '../../db/repositories';
+import { getProfile, listAllGames } from '../../db/repositories';
 import { formatDateTime } from '../games/format';
+import { pickNextStep } from '../games/nextStep';
 import { summarizeThemes } from '../puzzles/summary';
 import { THEME_LABELS } from '../puzzles/types';
 import {
@@ -37,7 +38,8 @@ function formatPercent(value: number | null, digits = 0): string {
 export function ProgressPage() {
   const navigate = useNavigate();
   const snapshot = useLiveQuery(async () => {
-    const [analyses, events, games, puzzles] = await Promise.all([
+    const [profile, analyses, events, games, puzzles] = await Promise.all([
+      getProfile(),
       listAnalyses(),
       listReviewEvents(),
       listAllGames(),
@@ -47,7 +49,7 @@ export function ProgressPage() {
       .filter((analysis) => analysis.status === 'done')
       .map((analysis) => analysis.gameId);
     const moves = await getMoveEvalsForGames(doneIds);
-    return { analyses, events, games, puzzles, moves, now: Date.now() };
+    return { profile, analyses, events, games, puzzles, moves, now: Date.now() };
   }, []);
 
   const header = (
@@ -79,6 +81,11 @@ export function ProgressPage() {
   const moveEvals = snapshot.moves;
 
   if (doneAnalyses.length === 0) {
+    const nextStep = pickNextStep({
+      hasProfile: snapshot.profile !== null,
+      games: allGames,
+      analyses: allAnalyses,
+    });
     return (
       <div className={styles.page}>
         {header}
@@ -87,8 +94,8 @@ export function ProgressPage() {
           title="No progress data yet"
           description="Analyze your first game to see accuracy trends, blunder rate by phase, and theme mastery."
           action={
-            <Button variant="accent" onClick={() => navigate('/games')}>
-              Go to games
+            <Button variant="accent" onClick={() => navigate(nextStep.href)}>
+              {nextStep.actionLabel}
             </Button>
           }
         />

@@ -1,10 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
+import { pickNextStep } from '../games/nextStep';
 import { buildAccuracyTrend, buildRecentActivity } from '../progress/stats';
 import { ActivityCard } from './ActivityCard';
 import { AccuracyTrendCard } from './AccuracyTrendCard';
 import { DailyPuzzleCard } from './DailyPuzzleCard';
+import { KeepDataCard } from './KeepDataCard';
 import { LastGameCard } from './LastGameCard';
 import { QuickActions } from './QuickActions';
 import { RecentGamesCard } from './RecentGamesCard';
@@ -29,6 +31,11 @@ export function HomeDashboard({ snapshot }: { snapshot: HomeSnapshot }) {
   const activity = buildRecentActivity(snapshot.analyses, snapshot.games, snapshot.events, 4);
   const dailyPuzzle = pickDailyPuzzle(snapshot.puzzles, snapshot.now);
   const hasPuzzles = snapshot.puzzles.length > 0;
+  const nextStep = pickNextStep({
+    hasProfile: snapshot.profile !== null,
+    games: snapshot.games,
+    analyses: snapshot.analyses,
+  });
 
   return (
     <>
@@ -50,12 +57,14 @@ export function HomeDashboard({ snapshot }: { snapshot: HomeSnapshot }) {
                 No puzzles yet
               </h2>
               <p className={styles.sectionText}>
-                Analyze a game to turn your mistakes into puzzles you can drill.
+                {nextStep.status === 'analyze'
+                  ? 'Analyze a game to turn your mistakes into puzzles you can drill.'
+                  : 'Open your latest game to review it or analyze at a deeper depth.'}
               </p>
             </div>
             <div className={styles.cardActions}>
-              <Button variant="secondary" onClick={() => navigate('/games')}>
-                Open games
+              <Button variant="secondary" onClick={() => navigate(nextStep.href)}>
+                {nextStep.actionLabel}
               </Button>
             </div>
           </Card>
@@ -86,6 +95,8 @@ export function HomeDashboard({ snapshot }: { snapshot: HomeSnapshot }) {
           <ActivityCard items={activity} />
         </div>
       </div>
+
+      <KeepDataCard />
     </>
   );
 }

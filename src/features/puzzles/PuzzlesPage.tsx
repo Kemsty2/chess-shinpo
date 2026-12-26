@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Pill } from '../../components/ui/Pill';
 import type { PuzzleEntity, PuzzleReviewResult } from '../../db/database';
 import { recordPuzzleReview } from '../../db/puzzleRepositories';
+import { useNextStep } from '../games/useNextStep';
 import { PracticeTabs } from './PracticeTabs';
 import { PuzzleTrainer } from './PuzzleTrainer';
 import { getDuePuzzles, summarizeThemes } from './summary';
@@ -25,6 +26,11 @@ export function PuzzlesPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { puzzles, games, now, loading, error, retry } = usePuzzleLibrary();
+  // Only read the library for the empty-state CTA; skip the live query when
+  // puzzles already exist so the whole games table is not loaded twice.
+  const { step: nextStep, error: nextStepError } = useNextStep(
+    puzzles !== undefined && puzzles.length === 0,
+  );
   const [sessionState, setSessionState] = useState<SessionState | null>(null);
   const countedRef = useRef<Set<string>>(new Set());
 
@@ -147,9 +153,15 @@ export function PuzzlesPage() {
           title="No puzzles yet"
           description="Analyze a game and your mistakes will turn into review puzzles here."
           action={
-            <Button variant="accent" onClick={() => navigate('/games')}>
-              Review a game
-            </Button>
+            nextStep ? (
+              <Button variant="accent" onClick={() => navigate(nextStep.href)}>
+                {nextStep.actionLabel}
+              </Button>
+            ) : nextStepError ? (
+              <Button variant="secondary" onClick={() => navigate('/games')}>
+                Open games
+              </Button>
+            ) : undefined
           }
         />
       </div>
@@ -224,9 +236,16 @@ export function PuzzlesPage() {
             description="No puzzles are due right now. Review a game or browse lessons to add more practice."
             action={
               <div className={styles.emptyActions}>
-                <Button variant="accent" onClick={() => navigate('/games')}>
-                  Review a game
-                </Button>
+                {nextStep && (
+                  <Button variant="accent" onClick={() => navigate(nextStep.href)}>
+                    {nextStep.actionLabel}
+                  </Button>
+                )}
+                {nextStepError && !nextStep && (
+                  <Button variant="secondary" onClick={() => navigate('/games')}>
+                    Open games
+                  </Button>
+                )}
                 <Button variant="secondary" onClick={() => navigate('/lessons')}>
                   Browse lessons
                 </Button>
