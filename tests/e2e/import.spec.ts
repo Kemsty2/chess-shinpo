@@ -1,0 +1,81 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ serviceWorkers: 'block' });
+
+const PGN = `[Event "rated blitz game"]
+[Site "En Croissant"]
+[Date "2026.12.20"]
+[White "testuser"]
+[Black "rival"]
+[Result "1-0"]
+[WhiteElo "1500"]
+[BlackElo "1480"]
+[TimeControl "300+2"]
+[ECO "C20"]
+[Opening "King's Pawn Game"]
+
+1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0`;
+
+const LICHESS_RECORD = {
+  id: 'abc12345',
+  rated: true,
+  variant: 'standard',
+  speed: 'blitz',
+  status: 'mate',
+  createdAt: 1767225600000,
+  lastMoveAt: 1767225700000,
+  winner: 'white',
+  opening: { eco: 'C20', name: "King's Pawn Game" },
+  clock: { initial: 300, increment: 2 },
+  players: {
+    white: { user: { name: 'TestUser', id: 'testuser' }, rating: 1500 },
+    black: { user: { name: 'rival', id: 'rival' }, rating: 1480 },
+  },
+  pgn: PGN,
+};
+
+test('imports a PGN export from En Croissant', async ({ page }) => {
+  await page.goto('/games');
+  await page.getByRole('tab', { name: 'PGN file' }).click();
+  await page.getByLabel('Choose PGN file').setInputFiles({
+    name: 'en-croissant.pgn',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(PGN),
+  });
+  await page.getByLabel('Your username (optional)').fill('testuser');
+  await page.getByRole('button', { name: 'Import PGN games' }).click();
+
+  await expect(page.getByText('Imported 1 game. Library: 1 game.')).toBeVisible();
+  const gameLink = page.getByRole('link', { name: /vs\. rival/ });
+  await expect(gameLink).toBeVisible();
+  await expect(gameLink).toContainText("King's Pawn Game · Blitz · 5+2");
+  await expect(page.getByText('Showing 1 of 1 game')).toBeVisible();
+  await gameLink.click();
+  await expect(page).toHaveURL(/\/games\/pgn%3A[0-9a-f]{16}$/);
+  await expect(page.getByRole('heading', { name: 'testuser vs. rival' })).toBeVisible();
+});
+
+test('syncs public games from Lichess', async ({ page }) => {
+  await page.route('**/api/lichess/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/x-ndjson',
+      body: `${JSON.stringify(LICHESS_RECORD)}\n`,
+    }),
+  );
+
+  await page.goto('/games');
+  await page.getByRole('tab', { name: 'Lichess' }).click();
+  await page.getByLabel('Lichess username').fill('testuser');
+  await page.getByRole('button', { name: 'Sync Lichess games' }).click();
+
+  await expect(
+    page.getByText('Lichess sync complete — 1 game imported. Library: 1 game.'),
+  ).toBeVisible();
+  const gameLink = page.getByRole('link', { name: /vs\. rival/ });
+  await expect(gameLink).toBeVisible();
+  await expect(gameLink).toContainText("King's Pawn Game · Blitz · 5+2");
+  await gameLink.click();
+  await expect(page).toHaveURL(/\/games\/lichess%3Aabc12345$/);
+  await expect(page.getByRole('heading', { name: 'TestUser vs. rival' })).toBeVisible();
+});

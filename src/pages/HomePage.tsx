@@ -4,16 +4,23 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { HomeDashboard } from '../features/home/HomeDashboard';
 import { HomeOnboarding } from '../features/home/HomeOnboarding';
 import { loadHomeSnapshot } from '../features/home/homeData';
+import { profileHandleLabel } from '../features/settings/profileHandle';
 import styles from '../features/home/Home.module.css';
 
 export function HomePage() {
   const snapshot = useLiveQuery(async () => loadHomeSnapshot(), []);
   const profile = snapshot?.profile ?? null;
-  const title = profile ? `Welcome back, @${profile.chesscomUsername}` : 'Welcome to Chess Shinpo';
-  const description = profile
-    ? 'Review your latest game, clear today’s puzzles, and keep your study streak alive.'
-    : 'Review your chess.com games, see where you lost ground, and practice the exact positions you got wrong.';
-  const hasGames = Boolean(snapshot?.profile) && (snapshot?.games.length ?? 0) > 0;
+  const handleLabel = profileHandleLabel(profile);
+  const hasGames = (snapshot?.games.length ?? 0) > 0;
+  const title = handleLabel
+    ? `Welcome back, ${handleLabel}`
+    : hasGames
+      ? 'Welcome back'
+      : 'Welcome to Chess Shinpo';
+  const description =
+    profile || hasGames
+      ? 'Review your latest game, clear today’s puzzles, and keep your study streak alive.'
+      : 'Import your games from chess.com, Lichess or PGN files, see where you lost ground, and practice the exact positions you got wrong.';
 
   return (
     <div className={styles.page}>

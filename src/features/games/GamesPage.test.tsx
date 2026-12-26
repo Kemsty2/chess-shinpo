@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db, type GameEntity } from '../../db/database';
-import { saveUsername, upsertGames } from '../../db/repositories';
+import { saveLichessUsername, saveUsername, upsertGames } from '../../db/repositories';
 import { GAME_DRAW, GAME_LOSS, GAME_WIN, USERNAME, makeRecord } from '../../test/fixtures/chesscom';
 import { mapChesscomGame } from '../import/gameMapper';
 import { formatGameDate } from './format';
@@ -47,12 +47,47 @@ afterEach(async () => {
 });
 
 describe('GamesPage', () => {
-  it('shows loading then onboarding when no username is saved', async () => {
+  it('shows import sources and an empty library when nothing is saved', async () => {
     renderGames();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading library…');
+    expect(
+      screen.getAllByRole('status').some((node) => node.textContent?.includes('Loading library…')),
+    ).toBe(true);
     expect(await screen.findByLabelText('Chess.com username')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sync games' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Saved games' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Lichess' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'PGN file' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Saved games' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No games yet' })).toBeInTheDocument();
+  });
+
+  it('lists games imported from chess.com, Lichess and PGN files together', async () => {
+    await saveUsername(USERNAME, db);
+    await saveLichessUsername('thibault', db);
+    const chesscom = gameFrom(GAME_LOSS);
+    const lichess: GameEntity = {
+      ...gameFrom(GAME_WIN),
+      id: 'lichess:abc12345',
+      username: 'thibault',
+      source: 'lichess',
+      endTime: 1767500000,
+    };
+    const pgn: GameEntity = {
+      ...gameFrom(GAME_DRAW),
+      id: 'pgn:abcdef0123456789',
+      username: 'pgn',
+      source: 'pgn',
+      endTime: 1767000000,
+    };
+    await upsertGames([chesscom, lichess, pgn], db);
+    renderGames();
+
+    const links = await screen.findAllByRole('link');
+    expect(links).toHaveLength(3);
+    expect(
+      screen.getByText(
+        'Your imported games for @alexmorgan & @thibault. Open any game to replay it move by move.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows an empty library state when a profile exists without games', async () => {

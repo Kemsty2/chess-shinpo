@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { THEME_STORAGE_KEY } from '../../app/theme-context';
 import { ThemeProvider } from '../../app/ThemeProvider';
 import { db } from '../../db/database';
-import { saveUsername } from '../../db/repositories';
+import { saveLichessUsername, saveUsername } from '../../db/repositories';
 import { getSettings, saveSettings } from '../../db/settingsRepositories';
 import { makeAnalysis, makeGame, makePuzzle } from '../../test/fixtures/puzzles';
 import { downloadTextFile } from '../../lib/download';
@@ -133,7 +133,7 @@ describe('SettingsPage', () => {
     renderSettings();
     await waitForReady();
 
-    expect(screen.getByRole('heading', { name: 'Chess.com account' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Accounts & import' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Backup & restore' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Storage & offline' })).toBeInTheDocument();
@@ -157,7 +157,19 @@ describe('SettingsPage', () => {
   it('tells the user when no account is linked yet', async () => {
     renderSettings();
     await waitForReady();
-    expect(screen.getByText(/No chess.com account linked yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No account linked yet/)).toBeInTheDocument();
+  });
+
+  it('shows both linked account handles and prefills the Lichess tab', async () => {
+    const user = userEvent.setup();
+    await saveUsername('alexmorgan');
+    await saveLichessUsername('thibault');
+    renderSettings();
+    await waitForReady();
+
+    expect(screen.getByText(/Linked as @alexmorgan, @thibault/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Lichess' }));
+    expect(screen.getByLabelText('Lichess username')).toHaveValue('thibault');
   });
 
   it('saves analysis depth and restores analysis defaults', async () => {

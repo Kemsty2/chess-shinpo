@@ -9,11 +9,12 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Pill } from '../../components/ui/Pill';
 import { getProfile } from '../../db/repositories';
 import { resetSettings, saveSettings } from '../../db/settingsRepositories';
-import { SyncPanel } from '../import/SyncPanel';
+import { ImportPanel } from '../import/ImportPanel';
 import { BackupSection } from './BackupSection';
 import { ClearDataSection } from './ClearDataSection';
 import { StorageSection } from './StorageSection';
 import { errorMessage } from './errorMessage';
+import { profileHandles } from './profileHandle';
 import {
   ANALYSIS_DEPTH_OPTIONS,
   DEFAULT_SETTINGS,
@@ -134,7 +135,7 @@ export function SettingsPage() {
         <PageHeader
           overline="Preferences"
           title="Settings"
-          description="Manage your chess.com connection, analysis defaults, appearance, backups and local storage."
+          description="Manage your game sources, analysis defaults, appearance, backups and local storage."
         />
         <div className={styles.loading} role="status">
           <Skeleton width="40%" height={22} />
@@ -151,21 +152,21 @@ export function SettingsPage() {
       <PageHeader
         overline="Preferences"
         title="Settings"
-        description="Manage your chess.com connection, analysis defaults, appearance, backups and local storage."
+        description="Manage your game sources, analysis defaults, appearance, backups and local storage."
       />
 
       <section className={styles.accountSection} aria-labelledby="account-heading">
         <div>
           <h2 id="account-heading" className={styles.sectionTitle}>
-            Chess.com account
+            Accounts &amp; import
           </h2>
           <p className={styles.sectionText}>
-            {profile
-              ? `Linked as @${profile.chesscomUsername}. Sync public games or switch accounts below.`
-              : 'No chess.com account linked yet. Enter a public username to sync your games.'}
+            {profileHandles(profile).length > 0
+              ? `Linked as ${profileHandles(profile).join(', ')}. Sync public games or import a PGN export below.`
+              : 'No account linked yet. Sync a public chess.com or Lichess username, or import a PGN file.'}
           </p>
         </div>
-        <SyncPanel key={profile?.chesscomUsername ?? 'none'} profile={profile} />
+        <ImportPanel profile={profile} />
       </section>
 
       <Card className={styles.section} aria-labelledby="analysis-heading">

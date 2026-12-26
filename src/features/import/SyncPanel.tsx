@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Pill } from '../../components/ui/Pill';
 import { ProgressBar } from '../../components/ui/ProgressBar';
@@ -30,13 +30,23 @@ function plural(count: number, singular: string, pluralForm: string): string {
 }
 
 export function SyncPanel({ profile }: SyncPanelProps) {
-  const [username, setUsername] = useState(profile?.chesscomUsername ?? '');
+  const profileUsername = profile?.chesscomUsername ?? '';
+  const [username, setUsername] = useState(profileUsername);
+  // Follow profile changes (backup restore, clear data, first sync) without
+  // remounting, so an in-panel success message survives the profile update.
+  const [syncedProfileUsername, setSyncedProfileUsername] = useState(profileUsername);
+  if (syncedProfileUsername !== profileUsername) {
+    setSyncedProfileUsername(profileUsername);
+    setUsername(profileUsername);
+  }
   const [monthsBack, setMonthsBack] = useState<MonthsBack>(6);
   const [status, setStatus] = useState<SyncStatus>('idle');
   const [progress, setProgress] = useState<SyncProgress | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const syncing = status === 'syncing';
 
@@ -134,7 +144,9 @@ export function SyncPanel({ profile }: SyncPanelProps) {
 
   const invalidInput = status === 'error' && inlineError === USERNAME_ERROR;
   const matchesProfile =
-    profile !== null && profile.chesscomUsername === username.trim().toLowerCase();
+    profile !== null &&
+    profile.chesscomUsername !== '' &&
+    profile.chesscomUsername === username.trim().toLowerCase();
 
   return (
     <section className={styles.panel} aria-label="Sync chess.com games">
