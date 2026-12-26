@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { parsePgn } from '../games/pgn';
 import { makeGame, makePuzzle } from '../../test/fixtures/puzzles';
 import { PuzzleTrainer } from './PuzzleTrainer';
@@ -44,6 +45,32 @@ describe('PuzzleTrainer', () => {
     );
     expect(screen.queryByRole('button', { name: 'Retry puzzle' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Next puzzle' })).not.toBeInTheDocument();
+  });
+
+  it('links the current puzzle position to live analysis', () => {
+    const puzzle = makePuzzle();
+    const props = {
+      puzzle,
+      index: 0,
+      total: 1,
+      onReview: vi.fn(),
+      onNext: vi.fn(),
+    };
+    const { unmount } = render(<PuzzleTrainer {...props} />);
+    const href = screen.getByRole('link', { name: 'Live analysis' }).getAttribute('href') ?? '';
+    const params = new URLSearchParams(href.split('?')[1]);
+    expect(href).toMatch(/^\/analysis\?/);
+    expect(params.get('fen')).toBe(puzzle.fen);
+    expect(params.get('orientation')).toBe('white');
+    expect(params.get('from')).toBe('puzzle');
+    unmount();
+
+    render(
+      <MemoryRouter>
+        <PuzzleTrainer {...props} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Live analysis' })).toHaveAttribute('href', href);
   });
 
   it('simulates the game move before the puzzle position', async () => {

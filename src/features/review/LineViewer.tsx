@@ -9,6 +9,7 @@ export interface LineViewerProps {
   activeIndex?: number | null;
   onSelect?: (index: number, move: LineMove) => void;
   onClear?: () => void;
+  clearLabel?: string;
 }
 
 export function LineViewer({
@@ -17,6 +18,7 @@ export function LineViewer({
   activeIndex = null,
   onSelect,
   onClear,
+  clearLabel = 'Back to game',
 }: LineViewerProps) {
   const moves = useMemo(() => buildBestLine(fenBefore, line), [fenBefore, line]);
   if (moves.length === 0) return null;
@@ -27,7 +29,7 @@ export function LineViewer({
         <span className={styles.lineLabel}>Best line</span>
         {activeIndex !== null && onClear && (
           <button type="button" className={styles.lineClear} onClick={onClear}>
-            Back to game
+            {clearLabel}
           </button>
         )}
       </div>

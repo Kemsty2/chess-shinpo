@@ -5,9 +5,11 @@ import { Button } from '../../components/ui/Button';
 import { Chip } from '../../components/ui/Chip';
 import { cx } from '../../components/ui/cx';
 import { IconButton } from '../../components/ui/IconButton';
+import { LinkButton } from '../../components/ui/LinkButton';
 import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from '../../components/ui/icons';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { GameEntity, PuzzleEntity, PuzzleReviewResult } from '../../db/database';
+import { buildAnalysisHref } from '../analysis/live/liveParams';
 import { parseUciMove } from '../analysis/uci';
 import { formatMoveLabel } from '../review/review';
 import {
@@ -365,6 +367,11 @@ export function PuzzleTrainer({
 
   const progressValue = ((index + (completed ? 1 : 0)) / Math.max(1, total)) * 100;
   const orientation = puzzle.sideToMove === 'b' ? 'black' : 'white';
+  const analysisHref = buildAnalysisHref({
+    fen: displayFen,
+    orientation,
+    from: 'puzzle',
+  });
   const isLast = index + 1 >= total;
   const promptTitle = introPlaying
     ? 'Watch the previous move'
@@ -470,8 +477,11 @@ export function PuzzleTrainer({
           </h2>
           <p className={styles.promptHint}>{promptHint}</p>
         </div>
-        {showPreviousPuzzle && (
-          <div className={styles.trainerMeta}>
+        <div className={styles.trainerMeta}>
+          <LinkButton to={analysisHref} variant="secondary" size="md">
+            Live analysis
+          </LinkButton>
+          {showPreviousPuzzle && (
             <Button
               variant="secondary"
               size="md"
@@ -480,8 +490,8 @@ export function PuzzleTrainer({
             >
               Previous puzzle
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <ProgressBar

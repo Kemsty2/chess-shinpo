@@ -247,6 +247,24 @@ describe('GameViewer', () => {
     }
   });
 
+  it('links the displayed position to live analysis', async () => {
+    const user = userEvent.setup();
+    const game = gameFrom(GAME_LOSS);
+    const parsed = parsePgn(game.pgn);
+    renderViewer(game);
+    const link = screen.getByRole('link', { name: 'Live analysis' });
+    const readParams = () => new URLSearchParams(link.getAttribute('href')?.split('?')[1] ?? '');
+
+    expect(link.getAttribute('href')).toMatch(/^\/analysis\?/);
+    expect(readParams().get('fen')).toBe(parsed.startFen);
+    expect(readParams().get('orientation')).toBe(game.userColor === 'black' ? 'black' : 'white');
+    expect(readParams().get('from')).toBe('game');
+    expect(readParams().get('gameId')).toBe(game.id);
+
+    await user.click(screen.getByRole('button', { name: 'Next move' }));
+    expect(readParams().get('fen')).toBe(parsed.moves[0]?.fenAfter);
+  });
+
   it('orients the board for a black player and shows win metadata', () => {
     const game = gameFrom(GAME_DRAW);
     const { container } = renderViewer(game);

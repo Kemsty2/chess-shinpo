@@ -9,6 +9,7 @@ import { Chip } from '../../components/ui/Chip';
 import { cx } from '../../components/ui/cx';
 import { EmptyState, ErrorState } from '../../components/ui/Feedback';
 import { IconButton } from '../../components/ui/IconButton';
+import { LinkButton } from '../../components/ui/LinkButton';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -26,6 +27,7 @@ import type {
   MoveEvalEntity,
 } from '../../db/database';
 import type { AdjacentGames } from '../../db/repositories';
+import { buildAnalysisHref } from '../analysis/live/liveParams';
 import { isCompleteAnalysis } from '../analysis/status';
 import { parseUciMove } from '../analysis/uci';
 import type { EngineClient } from '../analysis/types';
@@ -273,6 +275,12 @@ function LoadedViewer({
       ? { from: currentMove.from, to: currentMove.to }
       : null;
   const orientation = game.userColor === 'black' ? 'black' : 'white';
+  const analysisHref = buildAnalysisHref({
+    fen: displayedFen,
+    orientation,
+    from: 'game',
+    gameId: game.id,
+  });
   const exportGameBase = gameFileBase(game.white.username, game.black.username);
   const exportFileBase = positionFileBase({
     whiteUsername: game.white.username,
@@ -354,6 +362,9 @@ function LoadedViewer({
           <span className={cx(styles.resultChip, OUTCOME_CLASS[game.userOutcome])}>
             {formatOutcomeLabel(game.userOutcome)}
           </span>
+          <LinkButton to={analysisHref} variant="secondary" size="sm">
+            Live analysis
+          </LinkButton>
         </div>
       </header>
 
