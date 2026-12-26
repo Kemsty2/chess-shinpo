@@ -109,10 +109,53 @@ export function isSevereClassification(
   return SEVERE_CLASSIFICATIONS.has(classification);
 }
 
-export function getMistakeMoves(moves: MoveEvalEntity[]): MoveEvalEntity[] {
+export function getMistakeMoves(moves: MoveEvalEntity[], color?: SideToMove): MoveEvalEntity[] {
   return moves
-    .filter((move) => isSevereClassification(move.classification))
+    .filter(
+      (move) =>
+        isSevereClassification(move.classification) &&
+        (color === undefined || move.color === color),
+    )
     .sort((a, b) => a.ply - b.ply);
+}
+
+export interface SideAnalysisSummary {
+  moves: number;
+  counts: Record<MoveClassification, number>;
+  accuracy: number | null;
+  averageCpLoss: number | null;
+}
+
+export function emptyMoveCounts(): Record<MoveClassification, number> {
+  return { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
+}
+
+/**
+ * Summarizes only one side's moves (normally the library user's): counts,
+ * accuracy from mean win-percentage drop, and average centipawn loss.
+ */
+export function summarizeMovesForSide(
+  moves: MoveEvalEntity[],
+  color: SideToMove,
+): SideAnalysisSummary {
+  const sideMoves = moves.filter((move) => move.color === color);
+  const counts = emptyMoveCounts();
+  if (sideMoves.length === 0) {
+    return { moves: 0, counts, accuracy: null, averageCpLoss: null };
+  }
+  let totalDrop = 0;
+  let totalCpLoss = 0;
+  for (const move of sideMoves) {
+    counts[move.classification] += 1;
+    totalDrop += move.winPercentDrop;
+    totalCpLoss += move.cpLoss;
+  }
+  return {
+    moves: sideMoves.length,
+    counts,
+    accuracy: Math.min(100, Math.max(0, 100 - totalDrop / sideMoves.length)),
+    averageCpLoss: Math.round(totalCpLoss / sideMoves.length),
+  };
 }
 
 export function formatMoveLabel(move: {

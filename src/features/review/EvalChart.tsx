@@ -1,13 +1,15 @@
 import { useMemo } from 'react';
 import { cx } from '../../components/ui/cx';
 import type { MoveEvalEntity } from '../../db/database';
-import { buildEvalSeries, isSevereClassification } from './review';
+import { buildEvalSeries, isSevereClassification, type SideToMove } from './review';
 import styles from './Review.module.css';
 
 export interface EvalChartProps {
   moves: MoveEvalEntity[];
   totalMoves: number;
   currentPly: number;
+  /** When set, mistake markers are shown only for this side's moves. */
+  userColor?: SideToMove;
   onSelectPly: (ply: number) => void;
 }
 
@@ -30,8 +32,21 @@ function yForPercent(percent: number): number {
   return PADDING_Y + (1 - Math.min(100, Math.max(0, percent)) / 100) * (HEIGHT - PADDING_Y * 2);
 }
 
-export function EvalChart({ moves, totalMoves, currentPly, onSelectPly }: EvalChartProps) {
+export function EvalChart({
+  moves,
+  totalMoves,
+  currentPly,
+  userColor,
+  onSelectPly,
+}: EvalChartProps) {
   const points = useMemo(() => buildEvalSeries(moves), [moves]);
+  const userPlies = useMemo(
+    () =>
+      userColor === undefined
+        ? null
+        : new Set(moves.filter((move) => move.color === userColor).map((move) => move.ply)),
+    [moves, userColor],
+  );
   const maxPly = Math.max(1, totalMoves);
 
   const coordinates = points.map((point) => ({
@@ -51,7 +66,9 @@ export function EvalChart({ moves, totalMoves, currentPly, onSelectPly }: EvalCh
   const currentX = xForPly(currentPly, maxPly);
   const mistakes = coordinates.filter(
     (entry) =>
-      entry.point.classification !== null && isSevereClassification(entry.point.classification),
+      entry.point.classification !== null &&
+      isSevereClassification(entry.point.classification) &&
+      (userPlies === null || userPlies.has(entry.point.ply)),
   );
 
   return (

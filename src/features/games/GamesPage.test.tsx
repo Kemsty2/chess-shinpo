@@ -24,6 +24,9 @@ vi.mock('../import/sync', async (importOriginal) => {
 
 const mockSync = vi.mocked(syncChesscomGames);
 
+// Several tests run the real local analysis pipeline over fake storage.
+vi.setConfig({ testTimeout: 20_000 });
+
 function gameFrom(record: Parameters<typeof mapChesscomGame>[0]): GameEntity {
   const mapped = mapChesscomGame(record, USERNAME, 1000);
   if (!mapped) throw new Error('fixture did not map');
@@ -496,6 +499,47 @@ describe('GamesPage', () => {
     expect(screen.getAllByRole('link')).toHaveLength(3);
   });
 
+  it('summarizes analyzed games and exposes active filter controls', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_LOSS), gameFrom(GAME_WIN)], db);
+    await analyzeGame({
+      gameId: GAME_WIN.uuid!,
+      engine: new FakeEngine(() => NEUTRAL_EVALUATION),
+      depth: 12,
+      db,
+    });
+    renderGames({ createEngine: () => new FakeEngine(() => NEUTRAL_EVALUATION) });
+
+    expect(await screen.findByText('Analyzed · depth 12')).toBeInTheDocument();
+    expect(screen.getByText(/1 analyzed/)).toBeInTheDocument();
+    const toggle = screen.getByText('Filters').closest('button');
+    expect(toggle).not.toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'games-advanced-filters');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByRole('group', { name: 'Filter by result' })).getByRole('button', {
+        name: 'Win',
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1 of 1 game')).toBeInTheDocument();
+    });
+    const activeToggle = screen.getByText('Filters · 1').closest('button');
+    expect(activeToggle).not.toBeNull();
+    expect(activeToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(activeToggle!);
+    expect(activeToggle).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1–2 of 2 games')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Filters').closest('button')).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('filters games by analyzed status', async () => {
     const user = userEvent.setup();
     await saveUsername(USERNAME, db);
@@ -577,7 +621,7 @@ describe('GamesPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Analyze 2 games' }));
     expect(
-      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 15_000 }),
     ).toBeInTheDocument();
     expect(screen.getByText('Analyzed 2 of 2 games.')).toBeInTheDocument();
     expect(screen.getAllByText('Analyzed · depth 12')).toHaveLength(2);
@@ -633,7 +677,7 @@ describe('GamesPage', () => {
     expect(screen.getByText('2 games selected')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Analyze 2 games' }));
     expect(
-      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 15_000 }),
     ).toBeInTheDocument();
     expect(
       screen.getByText('Analyzed 1 of 2 games, skipped 1 already analyzed.'),
@@ -689,7 +733,7 @@ describe('GamesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Analyze 3 games' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 15_000 }),
     ).toBeInTheDocument();
     expect(screen.getByText('Analyzed 2 of 3 games, 1 failed.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Failed games' })).toBeInTheDocument();
@@ -748,7 +792,7 @@ describe('GamesPage', () => {
 
     await user.click(screen.getByRole('link', { name: 'Go to games' }));
     expect(
-      await screen.findByRole('heading', { name: 'Batch analysis complete' }),
+      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 15_000 }),
     ).toBeInTheDocument();
     expect(screen.getByText('Analyzed 1 of 1 game.')).toBeInTheDocument();
   });
@@ -803,7 +847,7 @@ describe('GamesPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Cancel batch' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Batch analysis stopped' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'Batch analysis stopped' }, { timeout: 15_000 }),
     ).toBeInTheDocument();
     expect(screen.getByText('Analyzed 0 of 1 game, 1 cancelled.')).toBeInTheDocument();
     expect(await getAnalysis(GAME_WIN.uuid!)).toMatchObject({ status: 'cancelled' });

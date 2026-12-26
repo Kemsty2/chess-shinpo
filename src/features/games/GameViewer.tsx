@@ -137,6 +137,7 @@ function LoadedViewer({
   const navigate = useNavigate();
   const moves = parsed.moves;
   const lastPly = moves.length;
+  const userSide: 'w' | 'b' = game.userColor === 'white' ? 'w' : 'b';
   const [ply, setPly] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeTab, setActiveTab] = useState<ReviewTab>('review');
@@ -168,7 +169,7 @@ function LoadedViewer({
     () => new Map(moveEvals.map((row) => [row.ply, row])),
     [moveEvals],
   );
-  const mistakes = useMemo(() => getMistakeMoves(moveEvals), [moveEvals]);
+  const mistakes = useMemo(() => getMistakeMoves(moveEvals, userSide), [moveEvals, userSide]);
   const currentRow = ply > 0 ? moveEvalsByPly.get(ply) : undefined;
   const currentLineUci = useMemo(() => (currentRow ? bestLineUci(currentRow) : []), [currentRow]);
   const currentLine = useMemo(
@@ -268,13 +269,14 @@ function LoadedViewer({
       list.push({ from: best.from, to: best.to, tone: 'best' });
     }
     if (
+      currentRow.color === userSide &&
       isSevereClassification(currentRow.classification) &&
       currentRow.uci !== currentRow.bestMove
     ) {
       list.push({ from: currentRow.from, to: currentRow.to, tone: 'mistake' });
     }
     return list;
-  }, [currentRow, previewMove]);
+  }, [currentRow, previewMove, userSide]);
 
   const status = statusFor(
     analysis,
@@ -421,7 +423,7 @@ function LoadedViewer({
           {activeTab === 'review' && (
             <ReviewPanel
               parsed={parsed}
-              userColor={game.userColor === 'white' ? 'w' : 'b'}
+              userColor={userSide}
               analysis={analysis}
               moveEvals={moveEvals}
               runState={runState}
@@ -450,6 +452,7 @@ function LoadedViewer({
                 moves={moves}
                 moveEvalsByPly={moveEvalsByPly}
                 currentPly={ply}
+                userColor={userSide}
                 onSelectPly={jumpTo}
                 listRef={moveListRef}
               />
@@ -459,7 +462,7 @@ function LoadedViewer({
           {activeTab === 'mistakes' && (
             <div className={styles.tabPanel}>
               <div className={styles.panelHeader}>
-                <span className={styles.panelTitle}>Mistakes</span>
+                <span className={styles.panelTitle}>Your mistakes</span>
                 <span className={styles.panelMeta}>
                   {mistakes.length} {mistakes.length === 1 ? 'move' : 'moves'} to review
                 </span>
@@ -469,8 +472,8 @@ function LoadedViewer({
                   title={analysisComplete ? 'Clean game — 0 mistakes' : 'No mistakes to show yet'}
                   description={
                     analysisComplete
-                      ? 'No inaccuracies, mistakes, or blunders at this depth.'
-                      : 'Analyze the game to list inaccuracies, mistakes, and blunders here.'
+                      ? 'None of your moves were flagged as inaccuracies, mistakes, or blunders at this depth.'
+                      : 'Analyze the game to review your inaccuracies, mistakes, and blunders here.'
                   }
                 />
               ) : (

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -291,11 +291,11 @@ describe('GameViewer', () => {
     const { container } = renderViewer(game, '/games/test', { analysis, moveEvals });
 
     expect(screen.getByText('Analyzed · depth 12')).toBeInTheDocument();
-    expect(screen.getByText('82.4%')).toBeInTheDocument();
+    expect(screen.getByText('96.2%')).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Evaluation chart across 22 plies' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Key mistakes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your key mistakes' })).toBeInTheDocument();
     expect(screen.getByText('5. Bxf7+??')).toBeInTheDocument();
     expect(screen.queryByText('11 moves · 22 plies')).not.toBeInTheDocument();
 
@@ -324,6 +324,52 @@ describe('GameViewer', () => {
     expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('!');
   });
 
+  it('filters mistakes, marks, arrows and stats to the user moves only', async () => {
+    const user = userEvent.setup();
+    const game = gameFrom(GAME_LOSS);
+    const { analysis, moveEvals } = analyzedGame(game, true);
+    const withOpponentBlunder = moveEvals.map((entry) =>
+      entry.ply === 2
+        ? {
+            ...entry,
+            classification: 'blunder' as const,
+            playedBest: false,
+            winPercentDrop: 45,
+            cpLoss: 450,
+            bestMove: 'g8f6',
+            bestMoveSan: 'Nf6',
+            bestLine: ['g8f6'],
+            tags: ['allowed_capture' as const],
+          }
+        : entry,
+    );
+    const { container } = renderViewer(game, '/games/test', {
+      analysis,
+      moveEvals: withOpponentBlunder,
+    });
+
+    expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mistakes ·/ })).not.toBeInTheDocument();
+    const summary = screen.getByLabelText('Your analysis summary');
+    expect(within(summary).getByText('100.0%')).toBeInTheDocument();
+    expect(within(summary).getAllByText('0')).toHaveLength(2);
+    expect(container.querySelector('[data-mistake-ply="2"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
+    expect(screen.getByRole('img', { name: 'Chess board at 1... e5' })).toBeInTheDocument();
+    expect(container.querySelector('[data-arrow="g8-f6"]')).toHaveAttribute('data-tone', 'best');
+    expect(container.querySelector('[data-arrow="e7-e5"]')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Moves' }));
+    expect(screen.getByRole('button', { name: 'e5' }).textContent).not.toContain('??');
+    expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('!');
+
+    await user.click(screen.getByRole('button', { name: 'Mistakes' }));
+    expect(screen.getByText('Your mistakes')).toBeInTheDocument();
+    expect(screen.queryByText('1... e5??')).not.toBeInTheDocument();
+  });
+
   it('shows clean-game states in the review and mistakes tabs', async () => {
     const user = userEvent.setup();
     const game = gameFrom(GAME_LOSS);
@@ -337,7 +383,9 @@ describe('GameViewer', () => {
     await user.click(screen.getByRole('button', { name: 'Mistakes' }));
     expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
     expect(
-      screen.getByText('No inaccuracies, mistakes, or blunders at this depth.'),
+      screen.getByText(
+        'None of your moves were flagged as inaccuracies, mistakes, or blunders at this depth.',
+      ),
     ).toBeInTheDocument();
 
     const unanalyzed = gameFrom(GAME_DRAW);

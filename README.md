@@ -17,7 +17,10 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
 - Connect a chess.com username (public games only, no login) and sync 3 / 6 / 12 / all months.
 - Incremental sync: older months are skipped once fetched; the latest month refreshes.
 - Games are stored locally in IndexedDB (Dexie) with dedupe by game id.
-- Library filters by time control (bullet / blitz / rapid / daily) and result (win / loss / draw).
+- Library filters by search, time control (bullet / blitz / rapid / daily), result
+  (win / loss / draw), analysis status (all / analyzed / not analyzed) and date range, with an
+  active-filter summary, clear action and a collapsible Filters panel on mobile. Game rows show
+  compact analysis status chips and the header summarizes analyzed games.
 - Responsive game viewer: board oriented to your color, last-move highlight, score sheet,
   first/prev/play/next/last controls, keyboard (←/→, Home/End), autoplay.
 - Light “Clubhouse” and dark “Night Club” themes, installable PWA, offline shell.
@@ -36,9 +39,11 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
 - Library analysis filter: All, Analyzed or Not analyzed, combinable with search, date, time
   control and result filters.
 - Game review: choose Quick (depth 12) or Deep (depth 18) analysis, watch progress or cancel and
-  resume later; review accuracy stats, an interactive evaluation chart, mistake cards with tags
-  and explanations, classification marks in the move list, best-line tokens that preview
-  positions, and green/red board arrows for the best move and the played mistake.
+  resume later; review your own accuracy and mistake stats, an interactive evaluation chart,
+  mistake cards with tags and explanations, classification marks in the move list, best-line
+  tokens that preview positions, and green/red board arrows for the best move and your played
+  mistake. Mistakes, mistake arrows, move-list marks, chart markers and summary stats are
+  filtered to your moves only; opponent moves still power the evaluation curve and best lines.
 - Practice loop (IndexedDB schema v3 with `puzzles` and `reviewEvents`):
   - Puzzle generation turns your inaccuracies, mistakes and blunders into positions from your
     games, filtered by the user's color and tagged with mistake themes.

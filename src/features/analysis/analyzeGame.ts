@@ -61,26 +61,30 @@ function emptyCounts(): Record<MoveClassification, number> {
   return { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
 }
 
-function summarizeMoves(moves: MoveEvalEntity[]): {
+function summarizeMoves(
+  moves: MoveEvalEntity[],
+  userSide: 'w' | 'b',
+): {
   counts: Record<MoveClassification, number>;
   accuracy: number | null;
   averageCpLoss: number | null;
 } {
   const counts = emptyCounts();
-  if (moves.length === 0) {
+  const userMoves = moves.filter((move) => move.color === userSide);
+  if (userMoves.length === 0) {
     return { counts, accuracy: null, averageCpLoss: null };
   }
   let totalDrop = 0;
   let totalCpLoss = 0;
-  for (const move of moves) {
+  for (const move of userMoves) {
     counts[move.classification] += 1;
     totalDrop += move.winPercentDrop;
     totalCpLoss += move.cpLoss;
   }
   return {
     counts,
-    accuracy: Math.min(100, Math.max(0, 100 - totalDrop / moves.length)),
-    averageCpLoss: Math.round(totalCpLoss / moves.length),
+    accuracy: Math.min(100, Math.max(0, 100 - totalDrop / userMoves.length)),
+    averageCpLoss: Math.round(totalCpLoss / userMoves.length),
   };
 }
 
@@ -219,6 +223,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
 
   const existing = await getAnalysis(gameId, db);
   const timestamp = now();
+  const userSide: 'w' | 'b' = game.userColor === 'white' ? 'w' : 'b';
 
   let parsed: ParsedGame;
   try {
@@ -342,7 +347,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
         analysis = {
           ...analysis,
           analyzedMoves: completedMoves,
-          ...summarizeMoves(moves),
+          ...summarizeMoves(moves, userSide),
           updatedAt: now(),
         };
         await saveAnalysis(analysis, db);
@@ -412,7 +417,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       analysis = {
         ...analysis,
         analyzedMoves: completedMoves,
-        ...summarizeMoves(moves),
+        ...summarizeMoves(moves, userSide),
         updatedAt: now(),
       };
       await saveAnalysis(analysis, db);
@@ -431,7 +436,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       ...analysis,
       status: 'done',
       analyzedMoves: completedMoves,
-      ...summarizeMoves(moves),
+      ...summarizeMoves(moves, userSide),
       error: null,
       updatedAt: completedAt,
       completedAt,
@@ -442,7 +447,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     return { analysis, moves };
   } catch (error) {
     const savedMoves = await getMoveEvals(gameId, db);
-    const summary = summarizeMoves(savedMoves);
+    const summary = summarizeMoves(savedMoves, userSide);
     if (isAbortError(error) || signal?.aborted) {
       const stoppedAt = now();
       analysis = {

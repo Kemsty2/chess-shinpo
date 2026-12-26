@@ -79,7 +79,13 @@ describe('EvalChart', () => {
     ];
 
     const { container } = render(
-      <EvalChart moves={moves} totalMoves={4} currentPly={2} onSelectPly={onSelectPly} />,
+      <EvalChart
+        moves={moves}
+        totalMoves={4}
+        currentPly={2}
+        userColor="w"
+        onSelectPly={onSelectPly}
+      />,
     );
 
     expect(
@@ -92,6 +98,7 @@ describe('EvalChart', () => {
     fireEvent.change(slider, { target: { value: '3' } });
     expect(onSelectPly).toHaveBeenCalledWith(3);
 
+    expect(container.querySelector('[data-mistake-ply="2"]')).toBeNull();
     const marker = container.querySelector('[data-mistake-ply="3"]');
     expect(marker).not.toBeNull();
     if (!marker) return;

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { AnalysisEntity, MoveEvalEntity } from '../../db/database';
@@ -150,8 +150,8 @@ describe('ReviewPanel', () => {
       '25',
     );
     expect(screen.getByText('Analyzing move 1 of 4 at depth 12.')).toBeInTheDocument();
-    expect(screen.getByText('Mistakes so far')).toBeInTheDocument();
-    expect(screen.getByText('1... e5??')).toBeInTheDocument();
+    expect(screen.queryByText('Your mistakes so far')).not.toBeInTheDocument();
+    expect(screen.queryByText('1... e5??')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancel analysis' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -244,8 +244,7 @@ describe('ReviewPanel', () => {
     expect(props.onAnalyze).toHaveBeenCalledWith(12);
   });
 
-  it('shows stats, chart and the top mistakes sorted by win chance lost', async () => {
-    const user = userEvent.setup();
+  it('shows user-only stats, chart and top mistakes sorted by win chance lost', () => {
     const moves = [
       move({ ply: 1, classification: 'best' }),
       move({
@@ -292,20 +291,50 @@ describe('ReviewPanel', () => {
       currentPly: 2,
     });
 
-    expect(screen.getByText('88.5%')).toBeInTheDocument();
-    expect(screen.getByText('Mistakes')).toBeInTheDocument();
-    expect(screen.getByText('Blunders')).toBeInTheDocument();
-    expect(screen.getByText(/Depth 12 · 1 best · 1 good · 1 inaccuracies/)).toBeInTheDocument();
+    const summary = screen.getByLabelText('Your analysis summary');
+    expect(within(summary).getByText('88.3%')).toBeInTheDocument();
+    expect(within(summary).getByText('Your accuracy')).toBeInTheDocument();
+    expect(within(summary).getByText('Your mistakes')).toBeInTheDocument();
+    expect(within(summary).getByText('2')).toBeInTheDocument();
+    expect(within(summary).getByText('Your blunders')).toBeInTheDocument();
+    expect(within(summary).getByText('0')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Your moves at depth 12 · 1 best · 0 good · 1 inaccuracy/),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Evaluation chart across 5 plies' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Key mistakes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your key mistakes' })).toBeInTheDocument();
     expect(screen.getByText('2. Nf3?!')).toBeInTheDocument();
-    expect(screen.getByText('2... Nc6??')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'All 4' })).toBeInTheDocument();
-    expect(screen.queryByText('3. Bb5?')).not.toBeInTheDocument();
+    expect(screen.getByText('3. Bb5?')).toBeInTheDocument();
+    expect(screen.queryByText('2... Nc6??')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /All / })).not.toBeInTheDocument();
+    expect(props.onOpenMistakes).not.toHaveBeenCalled();
+  });
 
-    await user.click(screen.getByRole('button', { name: 'All 4' }));
+  it('shows an All button when the user has more than three mistakes', async () => {
+    const user = userEvent.setup();
+    const parsed = parsePgn(
+      '[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 *',
+    );
+    const moves = [1, 3, 5, 7, 9, 11].map((ply) =>
+      move({
+        ply,
+        moveNumber: Math.ceil(ply / 2),
+        color: 'w',
+        classification: 'mistake',
+        winPercentDrop: 20 + ply,
+      }),
+    );
+    const { props } = renderPanel({
+      parsed,
+      analysis: analysis({ totalMoves: 12, analyzedMoves: 12 }),
+      moveEvals: moves,
+    });
+
+    expect(screen.getByRole('heading', { name: 'Your key mistakes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All 6' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'All 6' }));
     expect(props.onOpenMistakes).toHaveBeenCalledTimes(1);
   });
 

@@ -93,14 +93,14 @@ describe('analyzeGame', () => {
       status: 'done',
       totalMoves: 2,
       analyzedMoves: 2,
-      counts: { best: 1, good: 0, inaccuracy: 0, mistake: 0, blunder: 1 },
+      counts: { best: 1, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
       error: null,
       createdAt: 5000,
       updatedAt: 5000,
       completedAt: 5000,
-      averageCpLoss: 4990,
+      averageCpLoss: 0,
     });
-    expect(result.analysis.accuracy).toBeCloseTo(100 - drop / 2, 2);
+    expect(result.analysis.accuracy).toBe(100);
 
     expect(result.moves).toHaveLength(2);
     expect(result.moves[0]).toMatchObject({
@@ -214,14 +214,14 @@ describe('analyzeGame', () => {
       evalAfter: { type: 'mate', value: 0 },
     });
     expect(result.analysis.counts).toEqual({
-      best: 3,
+      best: 1,
       good: 0,
       inaccuracy: 0,
       mistake: 0,
       blunder: 1,
     });
     expect(result.analysis.accuracy).toBeCloseTo(
-      100 - winPercentForSide({ type: 'cp', value: 10 }) / 4,
+      100 - winPercentForSide({ type: 'cp', value: 10 }) / 2,
       2,
     );
   });
@@ -325,7 +325,7 @@ describe('analyzeGame', () => {
       status: 'done',
       totalMoves: 4,
       analyzedMoves: 4,
-      counts: { best: 4, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
+      counts: { best: 2, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
       averageCpLoss: 0,
     });
     expect(result.analysis.accuracy).toBe(100);

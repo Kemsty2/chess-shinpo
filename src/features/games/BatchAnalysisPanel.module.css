@@ -170,8 +170,24 @@
     padding: var(--space-4);
   }
 
+  .actions {
+    align-items: stretch;
+  }
+
+  .depthField {
+    flex: 1 1 100%;
+  }
+
+  .depthSelect {
+    width: 100%;
+  }
+
   .selectedCount {
     margin-left: 0;
     padding-bottom: 0;
+  }
+
+  .actions > button {
+    width: 100%;
   }
 }

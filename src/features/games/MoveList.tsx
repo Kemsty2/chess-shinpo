@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 import { cx } from '../../components/ui/cx';
 import type { MoveEvalEntity } from '../../db/database';
 import type { MoveClassification } from '../analysis/types';
-import { classificationMark } from '../review/review';
+import { classificationMark, type SideToMove } from '../review/review';
 import type { ParsedMove } from './pgn';
 import styles from './GameViewer.module.css';
 
@@ -10,6 +10,8 @@ export interface MoveListProps {
   moves: ParsedMove[];
   moveEvalsByPly: ReadonlyMap<number, MoveEvalEntity>;
   currentPly: number;
+  /** When set, classification marks are rendered only for this side's moves. */
+  userColor?: SideToMove;
   onSelectPly: (ply: number) => void;
   listRef?: RefObject<HTMLDivElement | null>;
 }
@@ -26,6 +28,7 @@ export function MoveList({
   moves,
   moveEvalsByPly,
   currentPly,
+  userColor,
   onSelectPly,
   listRef,
 }: MoveListProps) {
@@ -53,6 +56,7 @@ export function MoveList({
                   move={move}
                   row={moveEvalsByPly.get(move.ply)}
                   active={currentPly === move.ply}
+                  markedColor={userColor}
                   onSelect={() => onSelectPly(move.ply)}
                 />
               ) : (
@@ -70,14 +74,19 @@ function MoveButton({
   move,
   row,
   active,
+  markedColor,
   onSelect,
 }: {
   move: ParsedMove;
   row: MoveEvalEntity | undefined;
   active: boolean;
+  markedColor?: SideToMove;
   onSelect: () => void;
 }) {
-  const mark = row ? classificationMark(row.classification) : '';
+  const mark =
+    row && (markedColor === undefined || row.color === markedColor)
+      ? classificationMark(row.classification)
+      : '';
   return (
     <button
       type="button"

@@ -72,7 +72,7 @@ export interface AnalysisEntity {
   status: AnalysisRunStatus;
   totalMoves: number;
   analyzedMoves: number;
-  /** Coarse accuracy: mean win percentage retained across moves (0-100), or null for no moves. */
+  /** Coarse accuracy for the library user's moves: mean win % retained (0-100), or null. */
   accuracy: number | null;
   averageCpLoss: number | null;
   counts: Record<MoveClassification, number>;

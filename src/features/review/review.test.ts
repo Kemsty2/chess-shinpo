@@ -14,6 +14,7 @@ import {
   getMistakeMoves,
   getPositionEvaluation,
   isSevereClassification,
+  summarizeMovesForSide,
   toWhiteCp,
   toWhiteWinPercent,
 } from './review';
@@ -145,12 +146,39 @@ describe('move classification helpers', () => {
     expect(isSevereClassification('blunder')).toBe(true);
 
     const moves = [
-      move({ ply: 1, classification: 'best' }),
-      move({ ply: 2, classification: 'inaccuracy' }),
-      move({ ply: 3, classification: 'good' }),
-      move({ ply: 4, classification: 'blunder' }),
+      move({ ply: 1, color: 'w', classification: 'best' }),
+      move({ ply: 2, color: 'b', classification: 'inaccuracy' }),
+      move({ ply: 3, color: 'w', classification: 'mistake' }),
+      move({ ply: 4, color: 'b', classification: 'blunder' }),
+      move({ ply: 5, color: 'w', classification: 'inaccuracy' }),
     ];
-    expect(getMistakeMoves(moves).map((entry) => entry.ply)).toEqual([2, 4]);
+    expect(getMistakeMoves(moves).map((entry) => entry.ply)).toEqual([2, 3, 4, 5]);
+    expect(getMistakeMoves(moves, 'w').map((entry) => entry.ply)).toEqual([3, 5]);
+    expect(getMistakeMoves(moves, 'b').map((entry) => entry.ply)).toEqual([2, 4]);
+  });
+
+  it('summarizes counts, accuracy and cp loss for only one side', () => {
+    const moves = [
+      move({ ply: 1, color: 'w', classification: 'best', winPercentDrop: 0, cpLoss: 0 }),
+      move({ ply: 2, color: 'b', classification: 'blunder', winPercentDrop: 50, cpLoss: 500 }),
+      move({ ply: 3, color: 'w', classification: 'mistake', winPercentDrop: 24, cpLoss: 220 }),
+      move({ ply: 4, color: 'b', classification: 'best', winPercentDrop: 0, cpLoss: 0 }),
+      move({ ply: 5, color: 'w', classification: 'inaccuracy', winPercentDrop: 12, cpLoss: 110 }),
+    ];
+
+    const white = summarizeMovesForSide(moves, 'w');
+    expect(white).toMatchObject({
+      moves: 3,
+      counts: { best: 1, good: 0, inaccuracy: 1, mistake: 1, blunder: 0 },
+      averageCpLoss: 110,
+    });
+    expect(white.accuracy).toBeCloseTo(88, 5);
+    expect(summarizeMovesForSide([], 'w')).toEqual({
+      moves: 0,
+      counts: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
+      accuracy: null,
+      averageCpLoss: null,
+    });
   });
 
   it('formats move labels, marks and best moves', () => {

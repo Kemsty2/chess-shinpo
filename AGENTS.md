@@ -151,7 +151,9 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   from saved rows/cache, marks aborts `cancelled` (game stays `pending`), and marks failures
   `failed`. Classification defaults: win% drop 10 / 20 / 30 → inaccuracy / mistake / blunder;
   engine best move is always `best`; tags only apply to inaccuracy/mistake/blunder. Move rows
-  persist the best-play `bestLine` (engine PV in UCI) for the review line viewer.
+  persist the best-play `bestLine` (engine PV in UCI) for the review line viewer. Analysis
+  summaries (`accuracy`, `averageCpLoss`, `counts`) are computed from the library user's moves
+  only; all move rows are still stored for evaluation charts and best lines.
 - **Batch analysis:** `BatchAnalysisProvider` (`features/analysis/BatchAnalysisProvider.tsx` +
   `batchAnalysisContext.ts`) wraps `AppRoutes` so a batch keeps running across page navigation
   and exposes its state to `GamesPage` and the AppShell running indicator. `GamesPage` toggles
@@ -171,9 +173,19 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
 - **Game review:** `GameDetailPage` live-queries the game, its `analyses` row and `moveEvals`;
   `GameViewer` defaults to the Review tab (analyze CTA when missing, progress/cancel/resume,
   accuracy stats, eval chart, mistake cards), with Moves (classification marks) and Mistakes
-  tabs. Selecting a move highlights the best move (green arrow) and the played severe mistake
-  (red arrow) on the board; best-line tokens can preview positions on the board. Stored evals
-  are side-to-move POV; `features/review/review.ts` converts to White POV for the eval bar/chart.
+  tabs. Mistake cards, the Mistakes tab, mistake counts/accuracy stats (`summarizeMovesForSide`),
+  error chart markers, move-list marks and the red mistake arrow are scoped to the user's color;
+  opponent rows remain in moveEvals for the eval chart and best-line previews. Selecting a move
+  highlights the best move (green arrow) and the user's played severe mistake (red arrow) on the
+  board; best-line tokens can preview positions on the board. Stored evals are side-to-move POV;
+  `features/review/review.ts` converts to White POV for the eval bar/chart.
+- **Games page UX:** library filters live in a single filter card with search plus a mobile
+  Filters disclosure (advanced filter count badge, `aria-expanded`/`aria-controls`), active-filter
+  Clear button, and analysis count summary. Game rows show result/opponent meta, date/color and a
+  compact status chip (not analyzed / analyzed / paused / failed / analyzing) with a compact
+  mobile row layout and inset focus ring; touch targets are 44px. Batch-related tests in
+  `GamesPage.test.tsx` run the real local pipeline and raise the file's Vitest timeout via
+  `vi.setConfig`.
 - **Puzzles & spaced repetition:** `analyzeGame` rebuilds a game's puzzles from completed
   analysis (`syncPuzzlesForGame`), so `puzzles` rows are derived data keyed `${gameId}:${ply}`;
   unchanged puzzles keep their scheduling, changed ones reset. Only the user's severe moves

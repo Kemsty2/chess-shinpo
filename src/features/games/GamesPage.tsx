@@ -2,10 +2,9 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from '../../components/ui/Button';
-import { Chip } from '../../components/ui/Chip';
 import { cx } from '../../components/ui/cx';
 import { EmptyState, Skeleton } from '../../components/ui/Feedback';
-import { BoardIcon, ChevronRightIcon, SearchIcon } from '../../components/ui/icons';
+import { BoardIcon, ChevronRightIcon, FilterIcon, SearchIcon } from '../../components/ui/icons';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
 import { Pill } from '../../components/ui/Pill';
@@ -177,6 +176,7 @@ export function GamesPage() {
   const [timeClass, setTimeClass] = useState<TimeFilter>('all');
   const [outcome, setOutcome] = useState<OutcomeFilter>('all');
   const [analysisFilter, setAnalysisFilter] = useState<AnalysisFilter>('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -222,6 +222,12 @@ export function GamesPage() {
     );
   }, [allGames, timeClass, outcome, analysisFilter, search, fromDate, toDate, analysisByGameId]);
 
+  const activeAdvancedFilters = [
+    timeClass !== 'all',
+    outcome !== 'all',
+    analysisFilter !== 'all',
+    fromDate !== '' || toDate !== '',
+  ].filter(Boolean).length;
   const filtersActive =
     timeClass !== 'all' ||
     outcome !== 'all' ||
@@ -229,6 +235,18 @@ export function GamesPage() {
     search.trim() !== '' ||
     fromDate !== '' ||
     toDate !== '';
+  const analyzedCount = useMemo(
+    () =>
+      (games ?? []).filter((game) => {
+        const analysis = analysisByGameId.get(game.id);
+        return (
+          analysis !== undefined &&
+          analysis.status === 'done' &&
+          analysis.analyzedMoves >= analysis.totalMoves
+        );
+      }).length,
+    [analysisByGameId, games],
+  );
   const totalGames = games?.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalGames / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -259,6 +277,7 @@ export function GamesPage() {
     setSearch('');
     setFromDate('');
     setToDate('');
+    setFiltersOpen(false);
     setPage(1);
   };
 
@@ -354,7 +373,10 @@ export function GamesPage() {
             <div className={styles.libraryHead}>
               <div>
                 <h2 className={styles.sectionTitle}>Saved games</h2>
-                <p className={styles.sectionSub}>{summary}</p>
+                <p className={styles.sectionSub}>
+                  <span>{summary}</span>
+                  {totalGames > 0 && <span> · {analyzedCount} analyzed</span>}
+                </p>
               </div>
               <div className={styles.libraryTools}>
                 {games.length > 0 && (
@@ -387,7 +409,6 @@ export function GamesPage() {
                     {batchMode ? 'Close batch' : 'Batch analyze'}
                   </Button>
                 )}
-                <Chip tone="green">Local library</Chip>
               </div>
             </div>
 
@@ -412,114 +433,138 @@ export function GamesPage() {
             )}
 
             {(games.length > 0 || filtersActive) && (
-              <div className={styles.filters}>
-                <div className={cx(styles.filterGroup, styles.searchGroup)}>
-                  <label htmlFor="game-search" className={styles.filterLabel}>
-                    Search
-                  </label>
-                  <div className={styles.searchBox}>
-                    <SearchIcon aria-hidden="true" />
-                    <input
-                      id="game-search"
-                      type="search"
-                      className={styles.searchInput}
-                      value={search}
-                      onChange={(event) => {
-                        setSearch(event.target.value);
-                        setPage(1);
-                      }}
-                      placeholder="Opponent, opening or ECO"
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
+              <div className={styles.filterBar} role="search" aria-label="Game filters">
+                <div className={styles.filterTop}>
+                  <div className={cx(styles.filterGroup, styles.searchGroup)}>
+                    <label htmlFor="game-search" className={styles.filterLabel}>
+                      Search
+                    </label>
+                    <div className={styles.searchBox}>
+                      <SearchIcon aria-hidden="true" />
+                      <input
+                        id="game-search"
+                        type="search"
+                        className={styles.searchInput}
+                        value={search}
+                        onChange={(event) => {
+                          setSearch(event.target.value);
+                          setPage(1);
+                        }}
+                        placeholder="Opponent, opening or ECO"
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </div>
                   </div>
-                </div>
-
-                <div className={styles.filterGroup}>
-                  <span id="date-range-label" className={styles.filterLabel}>
-                    Date range
-                  </span>
-                  <div className={styles.dateRow} role="group" aria-labelledby="date-range-label">
-                    <label className={styles.dateField}>
-                      <span className={styles.dateLabel}>From</span>
-                      <input
-                        type="date"
-                        className={styles.dateInput}
-                        value={fromDate}
-                        onChange={(event) => {
-                          setFromDate(event.target.value);
-                          setPage(1);
-                        }}
-                      />
-                    </label>
-                    <label className={styles.dateField}>
-                      <span className={styles.dateLabel}>To</span>
-                      <input
-                        type="date"
-                        className={styles.dateInput}
-                        value={toDate}
-                        onChange={(event) => {
-                          setToDate(event.target.value);
-                          setPage(1);
-                        }}
-                      />
-                    </label>
+                  <div className={styles.filterActions}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className={styles.filtersToggle}
+                      iconLeft={<FilterIcon />}
+                      aria-expanded={filtersOpen}
+                      aria-controls="games-advanced-filters"
+                      onClick={() => setFiltersOpen((open) => !open)}
+                    >
+                      Filters{activeAdvancedFilters > 0 ? ` · ${activeAdvancedFilters}` : ''}
+                    </Button>
+                    {filtersActive && games.length > 0 && (
+                      <Button variant="ghost" size="sm" onClick={clearFilters}>
+                        Clear filters
+                      </Button>
+                    )}
                   </div>
                 </div>
 
                 <div
-                  className={styles.filterGroup}
-                  role="group"
-                  aria-label="Filter by time control"
+                  id="games-advanced-filters"
+                  className={cx(styles.advancedFilters, filtersOpen && styles.advancedFiltersOpen)}
                 >
-                  <span className={styles.filterLabel}>Time control</span>
-                  <div className={styles.pillRow}>
-                    {TIME_FILTERS.map((filter) => (
-                      <Pill
-                        key={filter.value}
-                        active={timeClass === filter.value}
-                        onClick={() => {
-                          setTimeClass(filter.value);
-                          setPage(1);
-                        }}
-                      >
-                        {filter.label}
-                      </Pill>
-                    ))}
+                  <div
+                    className={styles.filterGroup}
+                    role="group"
+                    aria-label="Filter by time control"
+                  >
+                    <span className={styles.filterLabel}>Time control</span>
+                    <div className={styles.pillRow}>
+                      {TIME_FILTERS.map((filter) => (
+                        <Pill
+                          key={filter.value}
+                          active={timeClass === filter.value}
+                          onClick={() => {
+                            setTimeClass(filter.value);
+                            setPage(1);
+                          }}
+                        >
+                          {filter.label}
+                        </Pill>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div className={styles.filterGroup} role="group" aria-label="Filter by result">
-                  <span className={styles.filterLabel}>Result</span>
-                  <div className={styles.pillRow}>
-                    {OUTCOME_FILTERS.map((filter) => (
-                      <Pill
-                        key={filter.value}
-                        active={outcome === filter.value}
-                        onClick={() => {
-                          setOutcome(filter.value);
-                          setPage(1);
-                        }}
-                      >
-                        {filter.label}
-                      </Pill>
-                    ))}
+                  <div className={styles.filterGroup} role="group" aria-label="Filter by result">
+                    <span className={styles.filterLabel}>Result</span>
+                    <div className={styles.pillRow}>
+                      {OUTCOME_FILTERS.map((filter) => (
+                        <Pill
+                          key={filter.value}
+                          active={outcome === filter.value}
+                          onClick={() => {
+                            setOutcome(filter.value);
+                            setPage(1);
+                          }}
+                        >
+                          {filter.label}
+                        </Pill>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div className={styles.filterGroup} role="group" aria-label="Filter by analysis">
-                  <span className={styles.filterLabel}>Analysis</span>
-                  <div className={styles.pillRow}>
-                    {ANALYSIS_FILTERS.map((filter) => (
-                      <Pill
-                        key={filter.value}
-                        active={analysisFilter === filter.value}
-                        onClick={() => {
-                          setAnalysisFilter(filter.value);
-                          setPage(1);
-                        }}
-                      >
-                        {filter.label}
-                      </Pill>
-                    ))}
+                  <div className={styles.filterGroup} role="group" aria-label="Filter by analysis">
+                    <span className={styles.filterLabel}>Analysis</span>
+                    <div className={styles.pillRow}>
+                      {ANALYSIS_FILTERS.map((filter) => (
+                        <Pill
+                          key={filter.value}
+                          active={analysisFilter === filter.value}
+                          onClick={() => {
+                            setAnalysisFilter(filter.value);
+                            setPage(1);
+                          }}
+                        >
+                          {filter.label}
+                        </Pill>
+                      ))}
+                    </div>
+                  </div>
+                  <div className={styles.filterGroup}>
+                    <span id="date-range-label" className={styles.filterLabel}>
+                      Date range
+                    </span>
+                    <div className={styles.dateRow} role="group" aria-labelledby="date-range-label">
+                      <label className={styles.dateField}>
+                        <span className={styles.dateLabel}>From</span>
+                        <input
+                          type="date"
+                          className={styles.dateInput}
+                          value={fromDate}
+                          onChange={(event) => {
+                            setFromDate(event.target.value);
+                            setPage(1);
+                          }}
+                        />
+                      </label>
+                      <label className={styles.dateField}>
+                        <span className={styles.dateLabel}>To</span>
+                        <input
+                          type="date"
+                          className={styles.dateInput}
+                          value={toDate}
+                          onChange={(event) => {
+                            setToDate(event.target.value);
+                            setPage(1);
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
               </div>

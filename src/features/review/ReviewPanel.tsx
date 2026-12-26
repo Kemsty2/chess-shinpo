@@ -17,7 +17,7 @@ import { isPuzzleCandidate } from '../puzzles/generate';
 import type { AnalysisRunState } from './useGameAnalysis';
 import { EvalChart } from './EvalChart';
 import { MistakeCard } from './MistakeCard';
-import { formatAccuracy, getMistakeMoves, type SideToMove } from './review';
+import { formatAccuracy, getMistakeMoves, summarizeMovesForSide, type SideToMove } from './review';
 import styles from './Review.module.css';
 
 export interface ReviewPanelProps {
@@ -55,6 +55,10 @@ function mistakeCount(counts: Record<MoveClassification, number>): number {
   return counts.inaccuracy + counts.mistake;
 }
 
+function formatCount(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 export function ReviewPanel({
   parsed,
   userColor,
@@ -74,7 +78,19 @@ export function ReviewPanel({
   const [selectedDepth, setSelectedDepth] = useState(
     analysis?.depth ?? defaultDepth ?? DEFAULT_ANALYSIS_DEPTH,
   );
-  const mistakes = useMemo(() => getMistakeMoves(moveEvals), [moveEvals]);
+  const userSummary = useMemo(() => {
+    if (moveEvals.length > 0) return summarizeMovesForSide(moveEvals, userColor);
+    if (analysis) {
+      return {
+        moves: 0,
+        counts: analysis.counts,
+        accuracy: analysis.accuracy,
+        averageCpLoss: analysis.averageCpLoss,
+      };
+    }
+    return summarizeMovesForSide([], userColor);
+  }, [analysis, moveEvals, userColor]);
+  const mistakes = useMemo(() => getMistakeMoves(moveEvals, userColor), [moveEvals, userColor]);
   const practiceCandidates = useMemo(
     () => moveEvals.filter((move) => isPuzzleCandidate(move, userColor)),
     [moveEvals, userColor],
@@ -188,23 +204,25 @@ export function ReviewPanel({
 
       {complete && analysis && (
         <>
-          <div className={styles.statsGrid} aria-label="Analysis summary">
+          <div className={styles.statsGrid} aria-label="Your analysis summary">
             <div className={styles.stat}>
-              <span className={styles.statLabel}>Accuracy</span>
-              <span className={styles.statValue}>{formatAccuracy(analysis.accuracy)}</span>
+              <span className={styles.statLabel}>Your accuracy</span>
+              <span className={styles.statValue}>{formatAccuracy(userSummary.accuracy)}</span>
             </div>
             <div className={styles.stat}>
-              <span className={styles.statLabel}>Mistakes</span>
-              <span className={styles.statValue}>{mistakeCount(analysis.counts)}</span>
+              <span className={styles.statLabel}>Your mistakes</span>
+              <span className={styles.statValue}>{mistakeCount(userSummary.counts)}</span>
             </div>
             <div className={styles.stat}>
-              <span className={styles.statLabel}>Blunders</span>
-              <span className={styles.statValue}>{analysis.counts.blunder}</span>
+              <span className={styles.statLabel}>Your blunders</span>
+              <span className={styles.statValue}>{userSummary.counts.blunder}</span>
             </div>
           </div>
           <p className={styles.depthNote}>
-            Depth {analysis.depth} · {analysis.counts.best} best · {analysis.counts.good} good ·{' '}
-            {analysis.counts.inaccuracy} inaccuracies
+            Your moves at depth {analysis.depth} ·{' '}
+            {formatCount(userSummary.counts.best, 'best', 'best')} ·{' '}
+            {formatCount(userSummary.counts.good, 'good', 'good')} ·{' '}
+            {formatCount(userSummary.counts.inaccuracy, 'inaccuracy', 'inaccuracies')}
           </p>
         </>
       )}
@@ -214,6 +232,7 @@ export function ReviewPanel({
           moves={moveEvals}
           totalMoves={parsed.moves.length}
           currentPly={currentPly}
+          userColor={userColor}
           onSelectPly={onSelectPly}
         />
       )}
@@ -222,7 +241,7 @@ export function ReviewPanel({
         <EmptyState
           icon={<CheckIcon />}
           title="Clean game — 0 mistakes"
-          description="No inaccuracies, mistakes, or blunders at this depth. Review the moves or analyze at a deeper setting for a second look."
+          description="None of your moves were flagged as inaccuracies, mistakes, or blunders at this depth. Review the moves or analyze at a deeper setting for a second look."
           action={
             <Button variant="secondary" size="sm" onClick={onOpenMoves}>
               Review moves
@@ -234,7 +253,9 @@ export function ReviewPanel({
       {mistakes.length > 0 && (
         <div className={styles.mistakeSection}>
           <div className={styles.sectionHead}>
-            <h2 className={styles.sectionTitle}>{complete ? 'Key mistakes' : 'Mistakes so far'}</h2>
+            <h2 className={styles.sectionTitle}>
+              {complete ? 'Your key mistakes' : 'Your mistakes so far'}
+            </h2>
             {mistakes.length > 3 && (
               <Button variant="ghost" size="sm" onClick={onOpenMistakes}>
                 All {mistakes.length}
