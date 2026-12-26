@@ -71,18 +71,25 @@ Light ("Clubhouse") is default. Dark ("Night Club") uses the same token names.
 | `--focus`                                       | `#2F5D49`                         | `#9BD6BE`                         | Focus ring                                     |
 | `--overlay`                                     | `rgba(20,33,27,.45)`              | `rgba(0,0,0,.6)`                  | Dialog/sheet scrim                             |
 
-### Semantic (mistake classification)
+### Semantic (move classification)
 
-| Severity       | Light text / tint / border        | Dark text / tint / border         | Mark        |
-| -------------- | --------------------------------- | --------------------------------- | ----------- |
-| Best / success | `#2F5D49` / `#DCE8DF`             | `#7CC2A4` / `#1F3A2E`             | `!` / arrow |
-| Inaccuracy     | `#7F5200` / `#F6E7C5` / `#E5C67F` | `#E3B45C` / `#3A2F18` / `#6B5524` | `?`         |
-| Mistake        | `#A63F18` / `#FBE2D6` / `#EFB69F` | `#F09A6B` / `#3D2419` / `#70412C` | `?!`        |
-| Blunder        | `#A32626` / `#F8D9D6` / `#E6A09B` | `#F18984` / `#3D1D1D` / `#733534` | `??`        |
+| Severity   | Light text / tint / border        | Dark text / tint / border         | Mark        |
+| ---------- | --------------------------------- | --------------------------------- | ----------- |
+| Brilliant  | `#0B6477` / `#D9F0F2` / `#8FCBD3` | `#5FD0E0` / `#13363D` / `#2C6B78` | `!!`        |
+| Great      | `#1D5D8F` / `#DCEBF5` / `#9CC2DC` | `#7DB8E8` / `#172F42` / `#355D7D` | `!`         |
+| Tricky     | `#69458C` / `#ECE0F5` / `#C5A9DC` | `#C3A3E8` / `#2C2039` / `#5D4777` | `!?`        |
+| Best       | `#2F5D49` / `#DCE8DF` / `#9BC7AE` | `#7CC2A4` / `#1F3A2E` / `#3A705D` | `★` / arrow |
+| Excellent  | `#2E7D32` / `#DCF0DD` / `#9CCB9E` | `#74D083` / `#16351D` / `#347440` | `+`         |
+| Good       | `#5F6F3A` / `#EBF0DC` / `#C3CF9C` | `#B9CC7A` / `#2A3318` / `#5A6A32` | `✓`         |
+| Book       | `#7A5230` / `#F0E5D8` / `#D3B99D` | `#D8B48C` / `#3A2B1D` / `#70573C` | `B`         |
+| Inaccuracy | `#7F5200` / `#F6E7C5` / `#E5C67F` | `#E3B45C` / `#3A2F18` / `#6B5524` | `?`         |
+| Mistake    | `#A63F18` / `#FBE2D6` / `#EFB69F` | `#F09A6B` / `#3D2419` / `#70412C` | `?!`        |
+| Miss       | `#8A355F` / `#F3E0EA` / `#D5A3BD` | `#E58BB8` / `#3A1F2D` / `#75455F` | `×`         |
+| Blunder    | `#A32626` / `#F8D9D6` / `#E6A09B` | `#F18984` / `#3D1D1D` / `#733534` | `??`        |
 
 **Rules**
 
-- Severity is **never color alone**: always label + symbol (`?`, `?!`, `??`) plus tint/border.
+- Severity is **never color alone**: always label + symbol (`!!`, `!`, `!?`, `★`, `+`, `✓`, `B`, `?`, `?!`, `×`, `??`) plus tint/border.
 - **Coral is the brand/active accent** (selected tab, active nav circle, primary review CTA). It is not a severity token; semantic orange/red are separate values.
 - Keep the 60/30/10 balance: cream canvas, green/ink surfaces, coral only on active/primary-review moments.
 - Contrast is checked in the preview; do not introduce ad-hoc hex values outside tokens.
@@ -154,7 +161,7 @@ Long usernames/opening names wrap; never clip or ellipsize essential context.
 - **IconButton** — 44 circle or 36 compact; outlined or soft; always `aria-label`.
 - **Segmented tabs / Pill filters** — single-select; used for Review/Moves/Mistakes, difficulty/time/color filters, lesson filters.
 - **Chip / Tag** — metadata or theme tag; optional leading icon.
-- **SeverityBadge** — `inaccuracy` `?`, `mistake` `?!`, `blunder` `??`; tint + border + uppercase label; never color-only.
+- **SeverityBadge** — all eleven move classifications with their symbol (`!!`, `!`, `!?`, `★`, `+`, `✓`, `B`, `?`, `?!`, `×`, `??`); tint + border + uppercase label; never color-only.
 - **Input / Select** — `--surface-2` background, 1px border, radius 16, 44px height, focus ring; helper/error text below.
 - **Toggle** — 44px hit area; green on-state; label adjacent.
 - **Dialog / BottomSheet** — radius 28 top corners on mobile, scrim `--overlay`, focus trap, Escape/close button, drag handle.

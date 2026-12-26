@@ -1,9 +1,7 @@
-import {
-  DEFAULT_CLASSIFICATION_THRESHOLDS,
-  type ClassificationThresholds,
-  type EngineScore,
-  type MoveClassification,
-} from './types';
+import { classificationFromDrop, classifyMove } from './classification';
+import type { ClassificationThresholds, EngineScore, MoveClassification } from './types';
+
+export { classificationFromDrop } from './classification';
 
 /** Centipawn value used to represent a forced mate. */
 export const MATE_CP = 10_000;
@@ -87,18 +85,6 @@ export function accuracyFromMoveAccuracies(accuracies: readonly number[]): numbe
   return clamp(Math.pow(total / accuracies.length, 1 / APEX_AGGREGATION_POWER), 0, 100);
 }
 
-export function classificationFromDrop(
-  winPercentDrop: number,
-  playedBest: boolean,
-  thresholds: ClassificationThresholds = DEFAULT_CLASSIFICATION_THRESHOLDS,
-): MoveClassification {
-  if (playedBest) return 'best';
-  if (winPercentDrop >= thresholds.blunder) return 'blunder';
-  if (winPercentDrop >= thresholds.mistake) return 'mistake';
-  if (winPercentDrop >= thresholds.inaccuracy) return 'inaccuracy';
-  return 'good';
-}
-
 export interface MoveMetricsInput {
   /** Evaluation of the position before the move (side to move = mover). */
   evalBefore: EngineScore;
@@ -107,6 +93,10 @@ export interface MoveMetricsInput {
   playedUci: string;
   bestMove: string | null;
   thresholds?: ClassificationThresholds;
+  fenBefore?: string;
+  fenAfter?: string;
+  replyBestMove?: string | null;
+  isBook?: boolean;
 }
 
 export interface MoveMetrics {
@@ -131,7 +121,23 @@ export function computeMoveMetrics(input: MoveMetricsInput): MoveMetrics {
   const cpLoss = Math.max(0, cpBefore - cpAfter);
 
   const playedBest = bestMove !== null && playedUci === bestMove;
-  const classification = classificationFromDrop(winPercentDrop, playedBest, thresholds);
+  const classification = input.fenBefore
+    ? classifyMove({
+        fenBefore: input.fenBefore,
+        fenAfter: input.fenAfter,
+        playedUci,
+        bestMove,
+        replyBestMove: input.replyBestMove ?? null,
+        evalBefore,
+        evalAfter,
+        moverWinPercentBefore,
+        moverWinPercentAfter,
+        winPercentDrop,
+        playedBest,
+        isBook: input.isBook,
+        thresholds,
+      })
+    : classificationFromDrop(winPercentDrop, playedBest, thresholds);
 
   return {
     moverWinPercentBefore,

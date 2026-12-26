@@ -699,7 +699,7 @@ describe('GamesPage', () => {
     await saveSettings(
       {
         analysisDepth: 18,
-        thresholds: { inaccuracy: 5, mistake: 15, blunder: 25 },
+        thresholds: { excellent: 2, inaccuracy: 5, mistake: 15, miss: 20, blunder: 25 },
       },
       db,
     );

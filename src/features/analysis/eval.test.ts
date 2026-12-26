@@ -161,7 +161,9 @@ describe('accuracyFromMoveAccuracies', () => {
 
 describe('classificationFromDrop', () => {
   it('uses the default win-percentage drop thresholds', () => {
-    expect(classificationFromDrop(0, false)).toBe('good');
+    expect(classificationFromDrop(0, false)).toBe('excellent');
+    expect(classificationFromDrop(2, false)).toBe('excellent');
+    expect(classificationFromDrop(2.01, false)).toBe('good');
     expect(classificationFromDrop(9.99, false)).toBe('good');
     expect(classificationFromDrop(10, false)).toBe('inaccuracy');
     expect(classificationFromDrop(19.99, false)).toBe('inaccuracy');
@@ -174,12 +176,24 @@ describe('classificationFromDrop', () => {
   it('always marks the engine best move as best and honors custom thresholds', () => {
     expect(classificationFromDrop(50, true)).toBe('best');
     expect(classificationFromDrop(0, true)).toBe('best');
-    expect(classificationFromDrop(15, false, { inaccuracy: 5, mistake: 10, blunder: 15 })).toBe(
-      'blunder',
-    );
-    expect(classificationFromDrop(7, false, { inaccuracy: 5, mistake: 10, blunder: 15 })).toBe(
-      'inaccuracy',
-    );
+    expect(
+      classificationFromDrop(15, false, {
+        excellent: 2,
+        inaccuracy: 5,
+        mistake: 10,
+        miss: 13,
+        blunder: 15,
+      }),
+    ).toBe('blunder');
+    expect(
+      classificationFromDrop(7, false, {
+        excellent: 2,
+        inaccuracy: 5,
+        mistake: 10,
+        miss: 13,
+        blunder: 15,
+      }),
+    ).toBe('inaccuracy');
   });
 });
 
@@ -265,6 +279,6 @@ describe('computeMoveMetrics', () => {
     expect(metrics.playedBest).toBe(false);
     expect(metrics.winPercentDrop).toBe(0);
     expect(metrics.cpLoss).toBe(0);
-    expect(metrics.classification).toBe('good');
+    expect(metrics.classification).toBe('excellent');
   });
 });

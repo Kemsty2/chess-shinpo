@@ -1,5 +1,5 @@
 import type { AnalysisEntity } from '../../db/database';
-import type { ClassificationThresholds } from './types';
+import { thresholdsEqual, type ClassificationThresholds } from './types';
 
 /**
  * True when a stored analysis is a complete result for a game with `totalMoves`
@@ -29,12 +29,7 @@ export function isAnalysisCompleteAtDepth(
   if (!analysis) return false;
   if (analysis.status !== 'done' || analysis.depth !== depth) return false;
   if (analysis.analyzedMoves < analysis.totalMoves) return false;
-  if (
-    thresholds &&
-    (analysis.thresholds.inaccuracy !== thresholds.inaccuracy ||
-      analysis.thresholds.mistake !== thresholds.mistake ||
-      analysis.thresholds.blunder !== thresholds.blunder)
-  ) {
+  if (thresholds && !thresholdsEqual(analysis.thresholds, thresholds)) {
     return false;
   }
   return true;

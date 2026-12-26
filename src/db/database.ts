@@ -1,11 +1,16 @@
 import Dexie, { type EntityTable, type Table, type Transaction } from 'dexie';
+import { classifyMove } from '../features/analysis/classification';
+import { computeBookMoves } from '../features/analysis/openingBook';
 import { summarizeMovesForSide } from '../features/analysis/summary';
-import type {
-  ClassificationThresholds,
-  EngineScore,
-  MistakeTag,
-  MoveClassification,
+import {
+  MOVE_CLASSIFICATIONS,
+  normalizeClassificationThresholds,
+  type ClassificationThresholds,
+  type EngineScore,
+  type MistakeTag,
+  type MoveClassification,
 } from '../features/analysis/types';
+import { parsePgn } from '../features/games/pgn';
 import type { PuzzleTheme } from '../features/puzzles/types';
 
 export type GameSource = 'chesscom' | 'lichess' | 'pgn';
@@ -180,13 +185,61 @@ function countsEqual(
   left: Record<MoveClassification, number>,
   right: Record<MoveClassification, number>,
 ): boolean {
-  return (
-    left.best === right.best &&
-    left.good === right.good &&
-    left.inaccuracy === right.inaccuracy &&
-    left.mistake === right.mistake &&
-    left.blunder === right.blunder
+  return MOVE_CLASSIFICATIONS.every(
+    (classification) => left[classification] === right[classification],
   );
+}
+
+async function reclassifyStoredMoves(tx: Transaction): Promise<void> {
+  const analysesTable = tx.table<AnalysisEntity, string>('analyses');
+  const moveTable = tx.table<MoveEvalEntity, [string, number]>('moveEvals');
+  const gameTable = tx.table<GameEntity, string>('games');
+  const analyses = await analysesTable.toArray();
+  for (const analysis of analyses) {
+    const thresholds = normalizeClassificationThresholds(analysis.thresholds);
+    if (
+      thresholds.excellent !== analysis.thresholds.excellent ||
+      thresholds.inaccuracy !== analysis.thresholds.inaccuracy ||
+      thresholds.mistake !== analysis.thresholds.mistake ||
+      thresholds.miss !== analysis.thresholds.miss ||
+      thresholds.blunder !== analysis.thresholds.blunder
+    ) {
+      await analysesTable.update(analysis.gameId, { thresholds });
+    }
+    const game = await gameTable.get(analysis.gameId);
+    let bookFlags: boolean[] = [];
+    if (game) {
+      try {
+        const parsed = parsePgn(game.pgn);
+        bookFlags = computeBookMoves(
+          parsed.moves.map((move) => move.san),
+          parsed.startFen,
+        );
+      } catch {
+        bookFlags = [];
+      }
+    }
+    const moves = await moveTable.where('gameId').equals(analysis.gameId).toArray();
+    for (const move of moves) {
+      const classification = classifyMove({
+        fenBefore: move.fenBefore,
+        fenAfter: move.fenAfter,
+        playedUci: move.uci,
+        bestMove: move.bestMove,
+        evalBefore: move.evalBefore,
+        evalAfter: move.evalAfter,
+        moverWinPercentBefore: move.moverWinPercentBefore,
+        moverWinPercentAfter: move.moverWinPercentAfter,
+        winPercentDrop: move.winPercentDrop,
+        playedBest: move.playedBest,
+        isBook: bookFlags[move.ply - 1] === true,
+        thresholds,
+      });
+      if (classification !== move.classification) {
+        await moveTable.update([move.gameId, move.ply], { classification });
+      }
+    }
+  }
 }
 
 async function recomputeStoredSummaries(tx: Transaction): Promise<void> {
@@ -297,6 +350,31 @@ export class ChessShinpoDB extends Dexie {
       .upgrade(async (tx) => {
         // v6 recomputes accuracy with the APEX model (closer to chess.com's
         // CAPS2) and refreshes user-only counts and average centipawn loss.
+        await recomputeStoredSummaries(tx);
+      });
+    this.version(7)
+      .stores({
+        games: 'id, username, endTime, timeClass, userOutcome, [username+endTime]',
+        profile: 'id',
+        syncMonths: 'url, username',
+        analyses: 'gameId, status, updatedAt',
+        moveEvals: '[gameId+ply], gameId, classification',
+        evalCache: 'key, fen, createdAt',
+        puzzles: 'id, gameId, theme, dueAt, [theme+dueAt]',
+        reviewEvents: '++id, puzzleId, gameId, theme, reviewedAt',
+        settings: 'id',
+      })
+      .upgrade(async (tx) => {
+        // v7 expands move labels and thresholds; migrate legacy threshold rows,
+        // reclassify stored moves from saved evaluations, then refresh counts.
+        const settingsTable = tx.table<SettingsEntity, string>('settings');
+        const settings = await settingsTable.get('local');
+        if (settings) {
+          await settingsTable.update('local', {
+            thresholds: normalizeClassificationThresholds(settings.thresholds),
+          });
+        }
+        await reclassifyStoredMoves(tx);
         await recomputeStoredSummaries(tx);
       });
   }

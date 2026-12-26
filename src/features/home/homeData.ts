@@ -197,11 +197,12 @@ function countWord(count: number, singular: string, plural: string): string {
 }
 
 export function formatMistakeSummary(counts: Record<MoveClassification, number>): string {
-  const total = counts.inaccuracy + counts.mistake + counts.blunder;
+  const total = counts.inaccuracy + counts.mistake + counts.miss + counts.blunder;
   if (total === 0) return 'Clean game — no mistakes flagged.';
   return [
     countWord(counts.inaccuracy, 'inaccuracy', 'inaccuracies'),
     countWord(counts.mistake, 'mistake', 'mistakes'),
+    countWord(counts.miss, 'miss', 'misses'),
     countWord(counts.blunder, 'blunder', 'blunders'),
   ].join(' · ');
 }

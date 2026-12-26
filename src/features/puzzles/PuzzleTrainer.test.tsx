@@ -385,8 +385,13 @@ describe('PuzzleTrainer', () => {
     const actions = screen.getByRole('group', { name: 'Puzzle actions' });
     expect(within(actions).getByRole('button', { name: 'Retry puzzle' })).toBeInTheDocument();
     expect(within(actions).getByRole('button', { name: 'Show solution' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Not quite — try again' })).toHaveFocus();
+    const feedbackHeading = screen.getByRole('heading', { name: 'Not quite — try again' });
+    expect(feedbackHeading).toHaveFocus();
     expect(screen.getByText('You played 5. c4. That is not the best move.')).toBeInTheDocument();
+    const failedBoard = screen.getByRole('img', { name: 'Puzzle board after your move' });
+    expect(
+      feedbackHeading.compareDocumentPosition(failedBoard) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(onReview).not.toHaveBeenCalled();
 
     // The board stays on the failed position until the learner retries.

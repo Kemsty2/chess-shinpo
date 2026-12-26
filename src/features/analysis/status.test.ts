@@ -19,9 +19,15 @@ describe('analysis status helpers', () => {
     expect(isAnalysisCompleteAtDepth(done, 18)).toBe(false);
     expect(isAnalysisCompleteAtDepth(null, 12)).toBe(false);
     expect(isAnalysisCompleteAtDepth(done, 12, DEFAULT_CLASSIFICATION_THRESHOLDS)).toBe(true);
-    expect(isAnalysisCompleteAtDepth(done, 12, { inaccuracy: 5, mistake: 20, blunder: 30 })).toBe(
-      false,
-    );
+    expect(
+      isAnalysisCompleteAtDepth(done, 12, {
+        excellent: 2,
+        inaccuracy: 5,
+        mistake: 20,
+        miss: 25,
+        blunder: 30,
+      }),
+    ).toBe(false);
     expect(isAnalysisCompleteAtDepth({ ...done, status: 'failed' }, 12)).toBe(false);
   });
 

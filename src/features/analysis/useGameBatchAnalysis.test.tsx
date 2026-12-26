@@ -62,7 +62,7 @@ describe('useGameBatchAnalysis', () => {
         return secondRun.promise;
       });
 
-    const thresholds = { inaccuracy: 6, mistake: 16, blunder: 36 };
+    const thresholds = { excellent: 2, inaccuracy: 6, mistake: 16, miss: 26, blunder: 36 };
     const { result, unmount } = renderHook(() =>
       useGameBatchAnalysis({ createEngine, runBatchAnalysis, thresholds }),
     );

@@ -1,6 +1,8 @@
 import { useMemo, type KeyboardEvent } from 'react';
 import { cx } from '../../components/ui/cx';
 import type { MoveEvalEntity } from '../../db/database';
+import { MOVE_CLASSIFICATION_LABELS } from '../analysis/classification';
+import type { SevereClassification } from '../analysis/types';
 import { buildEvalSeries, isSevereClassification, type SideToMove } from './review';
 import styles from './Review.module.css';
 
@@ -18,9 +20,10 @@ const HEIGHT = 112;
 const PADDING_X = 10;
 const PADDING_Y = 12;
 
-const DOT_CLASS: Record<'inaccuracy' | 'mistake' | 'blunder', string | undefined> = {
+const DOT_CLASS: Record<SevereClassification, string | undefined> = {
   inaccuracy: styles.dotInaccuracy,
   mistake: styles.dotMistake,
+  miss: styles.dotMiss,
   blunder: styles.dotBlunder,
 };
 
@@ -113,7 +116,7 @@ export function EvalChart({
                 className={cx(styles.chartDotGroup, DOT_CLASS[classification])}
                 role="button"
                 tabIndex={0}
-                aria-label={`Jump to ${classification} on ply ${point.ply}`}
+                aria-label={`Jump to ${MOVE_CLASSIFICATION_LABELS[classification].toLowerCase()} on ply ${point.ply}`}
                 onClick={() => onSelectPly(point.ply)}
                 onKeyDown={(event) => selectOnKey(event, point.ply)}
               >

@@ -229,6 +229,48 @@
   font-weight: 700;
 }
 
+.sevBrilliant {
+  color: var(--brilliant);
+  background: var(--brilliant-tint);
+  border-color: var(--brilliant-border);
+}
+
+.sevGreat {
+  color: var(--great);
+  background: var(--great-tint);
+  border-color: var(--great-border);
+}
+
+.sevTricky {
+  color: var(--tricky);
+  background: var(--tricky-tint);
+  border-color: var(--tricky-border);
+}
+
+.sevBest {
+  color: var(--best);
+  background: var(--best-tint);
+  border-color: var(--best-border);
+}
+
+.sevExcellent {
+  color: var(--excellent);
+  background: var(--excellent-tint);
+  border-color: var(--excellent-border);
+}
+
+.sevGood {
+  color: var(--good);
+  background: var(--good-tint);
+  border-color: var(--good-border);
+}
+
+.sevBook {
+  color: var(--book);
+  background: var(--book-tint);
+  border-color: var(--book-border);
+}
+
 .sevInaccuracy {
   color: var(--inaccuracy);
   background: var(--inaccuracy-tint);
@@ -241,16 +283,16 @@
   border-color: var(--mistake-border);
 }
 
+.sevMiss {
+  color: var(--miss);
+  background: var(--miss-tint);
+  border-color: var(--miss-border);
+}
+
 .sevBlunder {
   color: var(--blunder);
   background: var(--blunder-tint);
   border-color: var(--blunder-border);
-}
-
-.sevBest {
-  color: var(--success);
-  background: var(--success-tint);
-  border-color: transparent;
 }
 
 /* ---------- Cards ---------- */

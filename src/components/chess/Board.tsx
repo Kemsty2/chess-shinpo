@@ -5,6 +5,8 @@ import {
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { MOVE_CLASSIFICATION_SYMBOLS } from '../../features/analysis/classification';
+import type { MoveClassification } from '../../features/analysis/types';
 import { cx } from '../ui/cx';
 import {
   arrowSvgGeometry,
@@ -23,11 +25,17 @@ export interface BoardArrow {
   tone: BoardArrowTone;
 }
 
+export interface BoardClassificationMarker {
+  square: string;
+  classification: MoveClassification;
+}
+
 export interface BoardProps {
   fen: string;
   orientation?: Orientation;
   lastMove?: { from: string; to: string } | null;
   arrows?: BoardArrow[];
+  classificationMarker?: BoardClassificationMarker | null;
   ariaLabel?: string;
   className?: string;
   interactive?: boolean;
@@ -56,6 +64,20 @@ const PIECE_NAMES: Record<string, string> = {
   k: 'king',
 };
 
+const CLASSIFICATION_ICON_CLASS: Record<MoveClassification, string | undefined> = {
+  brilliant: styles.iconBrilliant,
+  great: styles.iconGreat,
+  tricky: styles.iconTricky,
+  best: styles.iconBest,
+  excellent: styles.iconExcellent,
+  good: styles.iconGood,
+  book: styles.iconBook,
+  inaccuracy: styles.iconInaccuracy,
+  mistake: styles.iconMistake,
+  miss: styles.iconMiss,
+  blunder: styles.iconBlunder,
+};
+
 function squareAriaLabel(square: {
   square: string;
   piece: { color: 'w' | 'b'; type: string } | null;
@@ -71,6 +93,7 @@ export function Board({
   orientation = 'white',
   lastMove = null,
   arrows = [],
+  classificationMarker = null,
   ariaLabel = 'Chess board',
   className,
   interactive = false,
@@ -232,6 +255,10 @@ export function Board({
           );
           const isSelected = selectedSquare === square.square;
           const isLegal = interactive && legal.has(square.square);
+          const classification =
+            classificationMarker?.square === square.square
+              ? classificationMarker.classification
+              : null;
           const squareClass = cx(
             styles.square,
             square.dark ? styles.dark : styles.light,
@@ -249,6 +276,18 @@ export function Board({
                   )}
                 >
                   {PIECE_GLYPHS[square.piece.type] ?? ''}
+                </span>
+              )}
+              {classification && (
+                <span
+                  aria-hidden="true"
+                  data-classification-icon={classification}
+                  className={cx(
+                    styles.classificationIcon,
+                    CLASSIFICATION_ICON_CLASS[classification],
+                  )}
+                >
+                  {MOVE_CLASSIFICATION_SYMBOLS[classification]}
                 </span>
               )}
               {column === 0 && (

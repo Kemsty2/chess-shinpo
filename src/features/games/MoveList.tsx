@@ -1,6 +1,7 @@
 import { useId, type RefObject } from 'react';
 import { cx } from '../../components/ui/cx';
 import type { MoveEvalEntity } from '../../db/database';
+import { MOVE_CLASSIFICATION_LABELS } from '../analysis/classification';
 import type { MoveClassification } from '../analysis/types';
 import { classificationMark, type SideToMove } from '../review/review';
 import type { ParsedMove } from './pgn';
@@ -17,19 +18,31 @@ export interface MoveListProps {
 }
 
 const MARK_CLASS: Record<MoveClassification, string | undefined> = {
+  brilliant: styles.markBrilliant,
+  great: styles.markGreat,
+  tricky: styles.markTricky,
   best: styles.markBest,
-  good: undefined,
+  excellent: styles.markExcellent,
+  good: styles.markGood,
+  book: styles.markBook,
   inaccuracy: styles.markInaccuracy,
   mistake: styles.markMistake,
+  miss: styles.markMiss,
   blunder: styles.markBlunder,
 };
 
 const MARK_DESCRIPTION: Record<MoveClassification, string> = {
-  best: 'Best move',
-  good: 'Good move',
-  inaccuracy: 'Inaccuracy',
-  mistake: 'Mistake',
-  blunder: 'Blunder',
+  brilliant: MOVE_CLASSIFICATION_LABELS.brilliant,
+  great: MOVE_CLASSIFICATION_LABELS.great,
+  tricky: MOVE_CLASSIFICATION_LABELS.tricky,
+  best: MOVE_CLASSIFICATION_LABELS.best,
+  excellent: MOVE_CLASSIFICATION_LABELS.excellent,
+  good: MOVE_CLASSIFICATION_LABELS.good,
+  book: MOVE_CLASSIFICATION_LABELS.book,
+  inaccuracy: MOVE_CLASSIFICATION_LABELS.inaccuracy,
+  mistake: MOVE_CLASSIFICATION_LABELS.mistake,
+  miss: MOVE_CLASSIFICATION_LABELS.miss,
+  blunder: MOVE_CLASSIFICATION_LABELS.blunder,
 };
 
 export function MoveList({

@@ -72,7 +72,7 @@ function importFixture(): BackupFile {
         {
           id: 'local',
           analysisDepth: 18,
-          thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+          thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
           updatedAt: 1000,
         },
       ],
@@ -151,8 +151,10 @@ describe('SettingsPage', () => {
       'aria-pressed',
       'false',
     );
+    expect(screen.getByLabelText('Excellent')).toHaveValue(2);
     expect(screen.getByLabelText('Inaccuracy')).toHaveValue(10);
     expect(screen.getByLabelText('Mistake')).toHaveValue(20);
+    expect(screen.getByLabelText('Miss')).toHaveValue(25);
     expect(screen.getByLabelText('Blunder')).toHaveValue(30);
     expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -202,15 +204,17 @@ describe('SettingsPage', () => {
     await waitFor(async () => {
       expect(await getSettings()).toEqual({
         analysisDepth: 12,
-        thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+        thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
       });
     });
     expect(screen.getByRole('button', { name: 'Quick · depth 12' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+    expect(screen.getByLabelText('Excellent')).toHaveValue(2);
     expect(screen.getByLabelText('Inaccuracy')).toHaveValue(10);
     expect(screen.getByLabelText('Mistake')).toHaveValue(20);
+    expect(screen.getByLabelText('Miss')).toHaveValue(25);
     expect(screen.getByLabelText('Blunder')).toHaveValue(30);
   });
 
@@ -219,14 +223,20 @@ describe('SettingsPage', () => {
     renderSettings();
     await waitForReady();
 
+    const excellent = screen.getByLabelText('Excellent');
     const inaccuracy = screen.getByLabelText('Inaccuracy');
     const mistake = screen.getByLabelText('Mistake');
+    const miss = screen.getByLabelText('Miss');
     const blunder = screen.getByLabelText('Blunder');
 
+    await user.clear(excellent);
+    await user.type(excellent, '1');
     await user.clear(inaccuracy);
     await user.type(inaccuracy, '5');
     await user.clear(mistake);
     await user.type(mistake, '15');
+    await user.clear(miss);
+    await user.type(miss, '20');
     await user.clear(blunder);
     await user.type(blunder, '40');
     await user.click(screen.getByRole('button', { name: 'Save thresholds' }));
@@ -234,8 +244,10 @@ describe('SettingsPage', () => {
     expect(await screen.findByText('Thresholds saved.')).toBeInTheDocument();
     await waitFor(async () => {
       expect((await getSettings()).thresholds).toEqual({
+        excellent: 1,
         inaccuracy: 5,
         mistake: 15,
+        miss: 20,
         blunder: 40,
       });
     });
@@ -252,8 +264,16 @@ describe('SettingsPage', () => {
       await screen.findByRole('alert', {
         name: undefined,
       }),
-    ).toHaveTextContent('Thresholds must increase: inaccuracy < mistake < blunder.');
-    expect((await getSettings()).thresholds).toEqual({ inaccuracy: 5, mistake: 15, blunder: 40 });
+    ).toHaveTextContent(
+      'Thresholds must increase: excellent <= inaccuracy < mistake < blunder, with miss between mistake and blunder.',
+    );
+    expect((await getSettings()).thresholds).toEqual({
+      excellent: 1,
+      inaccuracy: 5,
+      mistake: 15,
+      miss: 20,
+      blunder: 40,
+    });
 
     await user.clear(inaccuracy);
     await user.click(screen.getByRole('button', { name: 'Save thresholds' }));
@@ -375,7 +395,7 @@ describe('SettingsPage', () => {
     await db.puzzles.put(makePuzzle({ id: `${game.id}:9`, gameId: game.id }));
     await saveSettings({
       analysisDepth: 18,
-      thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+      thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
     });
     renderSettings();
     await waitForReady();

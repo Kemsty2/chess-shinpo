@@ -149,6 +149,23 @@ describe('MistakeCard', () => {
     expect(onShow).toHaveBeenCalledWith(blunder);
   });
 
+  it('renders a missed win with the miss label and mark', () => {
+    const miss = move({
+      ply: 7,
+      moveNumber: 4,
+      color: 'w',
+      san: 'Qh5',
+      classification: 'miss',
+      tags: ['missed_mate'],
+      bestMoveSan: 'Qxf7#',
+      bestMove: 'd1f3',
+      winPercentDrop: 55,
+    });
+    render(<MistakeCard move={miss} onShowOnBoard={vi.fn()} />);
+    expect(screen.getByText('Miss')).toBeInTheDocument();
+    expect(screen.getByText('4. Qh5×')).toBeInTheDocument();
+  });
+
   it('renders nothing for non-severe moves', () => {
     const { container } = render(
       <MistakeCard move={move({ classification: 'best' })} onShowOnBoard={vi.fn()} />,

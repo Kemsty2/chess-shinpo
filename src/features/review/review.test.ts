@@ -139,10 +139,16 @@ describe('evaluation formatting', () => {
 
 describe('move classification helpers', () => {
   it('identifies and filters severe moves', () => {
+    expect(isSevereClassification('brilliant')).toBe(false);
+    expect(isSevereClassification('great')).toBe(false);
+    expect(isSevereClassification('tricky')).toBe(false);
     expect(isSevereClassification('best')).toBe(false);
+    expect(isSevereClassification('excellent')).toBe(false);
     expect(isSevereClassification('good')).toBe(false);
+    expect(isSevereClassification('book')).toBe(false);
     expect(isSevereClassification('inaccuracy')).toBe(true);
     expect(isSevereClassification('mistake')).toBe(true);
+    expect(isSevereClassification('miss')).toBe(true);
     expect(isSevereClassification('blunder')).toBe(true);
 
     const moves = [
@@ -193,13 +199,37 @@ describe('move classification helpers', () => {
     const white = summarizeMovesForSide(moves, 'w');
     expect(white).toMatchObject({
       moves: 3,
-      counts: { best: 1, good: 0, inaccuracy: 1, mistake: 1, blunder: 0 },
+      counts: {
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 1,
+        excellent: 0,
+        good: 0,
+        book: 0,
+        inaccuracy: 1,
+        mistake: 1,
+        miss: 0,
+        blunder: 0,
+      },
       averageCpLoss: 110,
     });
     expect(white.accuracy).toBeCloseTo(71.5564, 3);
     expect(summarizeMovesForSide([], 'w')).toEqual({
       moves: 0,
-      counts: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
+      counts: {
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 0,
+        excellent: 0,
+        good: 0,
+        book: 0,
+        inaccuracy: 0,
+        mistake: 0,
+        miss: 0,
+        blunder: 0,
+      },
       accuracy: null,
       averageCpLoss: null,
     });
@@ -208,10 +238,16 @@ describe('move classification helpers', () => {
   it('formats move labels, marks and best moves', () => {
     expect(formatMoveLabel({ color: 'w', moveNumber: 5, san: 'Bxf7+' })).toBe('5. Bxf7+');
     expect(formatMoveLabel({ color: 'b', moveNumber: 11, san: 'Qd6' })).toBe('11... Qd6');
-    expect(classificationMark('best')).toBe('!');
+    expect(classificationMark('brilliant')).toBe('!!');
+    expect(classificationMark('great')).toBe('!');
+    expect(classificationMark('tricky')).toBe('!?');
+    expect(classificationMark('best')).toBe('★');
+    expect(classificationMark('excellent')).toBe('+');
     expect(classificationMark('good')).toBe('');
+    expect(classificationMark('book')).toBe('B');
     expect(classificationMark('inaccuracy')).toBe('?');
     expect(classificationMark('mistake')).toBe('?!');
+    expect(classificationMark('miss')).toBe('×');
     expect(classificationMark('blunder')).toBe('??');
     expect(bestMoveLabel(move({ bestMoveSan: 'd4' }))).toBe('1. d4');
     expect(bestMoveLabel(move({ color: 'b', moveNumber: 5, bestMoveSan: 'Nf6' }))).toBe('5... Nf6');

@@ -5,8 +5,10 @@ function copySettings(settings: AppSettings): AppSettings {
   return {
     analysisDepth: settings.analysisDepth,
     thresholds: {
+      excellent: settings.thresholds.excellent,
       inaccuracy: settings.thresholds.inaccuracy,
       mistake: settings.thresholds.mistake,
+      miss: settings.thresholds.miss,
       blunder: settings.thresholds.blunder,
     },
   };
@@ -34,8 +36,10 @@ export async function saveSettings(
     id: 'local',
     analysisDepth: input.analysisDepth,
     thresholds: {
+      excellent: input.thresholds.excellent,
       inaccuracy: input.thresholds.inaccuracy,
       mistake: input.thresholds.mistake,
+      miss: input.thresholds.miss,
       blunder: input.thresholds.blunder,
     },
     updatedAt: now,

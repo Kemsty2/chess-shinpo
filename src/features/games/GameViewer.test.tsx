@@ -100,19 +100,37 @@ function analyzedGame(game: GameEntity, allBest = false) {
   const analysis: AnalysisEntity = {
     gameId: game.id,
     depth: 12,
-    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+    thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
     status: 'done',
     totalMoves: parsed.moves.length,
     analyzedMoves: parsed.moves.length,
     accuracy: 82.4,
     averageCpLoss: 20,
     counts: allBest
-      ? { best: parsed.moves.length, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 }
-      : {
-          best: Math.max(0, parsed.moves.length - 1),
+      ? {
+          brilliant: 0,
+          great: 0,
+          tricky: 0,
+          best: parsed.moves.length,
+          excellent: 0,
           good: 0,
+          book: 0,
           inaccuracy: 0,
           mistake: 0,
+          miss: 0,
+          blunder: 0,
+        }
+      : {
+          brilliant: 0,
+          great: 0,
+          tricky: 0,
+          best: Math.max(0, parsed.moves.length - 1),
+          excellent: 0,
+          good: 0,
+          book: 0,
+          inaccuracy: 0,
+          mistake: 0,
+          miss: 0,
           blunder: 1,
         },
     error: null,
@@ -369,11 +387,15 @@ describe('GameViewer', () => {
     expect(screen.getByRole('heading', { name: 'Your key mistakes' })).toBeInTheDocument();
     expect(screen.getByText('5. Bxf7+??')).toBeInTheDocument();
     expect(screen.queryByText('11 moves · 22 plies')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-classification-icon]')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Show on board' }));
     expect(screen.getByRole('img', { name: 'Chess board at 5. Bxf7+' })).toBeInTheDocument();
     expect(container.querySelector('[data-arrow="d2-d4"]')).toHaveAttribute('data-tone', 'best');
     expect(container.querySelector('[data-arrow="c4-f7"]')).toHaveAttribute('data-tone', 'mistake');
+    expect(
+      container.querySelector('[data-square="f7"] [data-classification-icon="blunder"]'),
+    ).toHaveTextContent('??');
     expect(screen.getByRole('group', { name: 'Best line' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'd4' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'd5' })).toBeInTheDocument();
@@ -382,8 +404,12 @@ describe('GameViewer', () => {
     expect(
       screen.getByRole('img', { name: 'Chess board at Best line · 5... d5' }),
     ).toBeInTheDocument();
+    expect(container.querySelector('[data-classification-icon]')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Back to game' }));
     expect(screen.getByRole('img', { name: 'Chess board at 5. Bxf7+' })).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-square="f7"] [data-classification-icon="blunder"]'),
+    ).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Mistakes · 1' }));
     expect(screen.getByText('1 move to review')).toBeInTheDocument();
@@ -394,8 +420,8 @@ describe('GameViewer', () => {
     expect(screen.getByRole('group', { name: 'Move navigation' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bxf7+' }).textContent).toContain('??');
     expect(screen.getByRole('button', { name: 'Bxf7+' })).toHaveAccessibleDescription('Blunder');
-    expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('!');
-    expect(screen.getByRole('button', { name: 'e4' })).toHaveAccessibleDescription('Best move');
+    expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('★');
+    expect(screen.getByRole('button', { name: 'e4' })).toHaveAccessibleDescription('Best');
   });
 
   it('filters mistakes, marks, arrows and stats to the user moves only', async () => {
@@ -437,7 +463,7 @@ describe('GameViewer', () => {
 
     await user.click(screen.getByRole('button', { name: 'Moves' }));
     expect(screen.getByRole('button', { name: 'e5' }).textContent).not.toContain('??');
-    expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('!');
+    expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('★');
 
     await user.click(screen.getByRole('button', { name: 'Mistakes' }));
     expect(screen.getByText('Your mistakes')).toBeInTheDocument();
@@ -458,7 +484,7 @@ describe('GameViewer', () => {
     expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'None of your moves were flagged as inaccuracies, mistakes, or blunders at this depth.',
+        'None of your moves were flagged as inaccuracies, mistakes, misses, or blunders at this depth.',
       ),
     ).toBeInTheDocument();
 

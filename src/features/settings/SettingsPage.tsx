@@ -23,22 +23,15 @@ import {
   DEFAULT_SETTINGS,
   MAX_THRESHOLD,
   MIN_THRESHOLD,
+  THRESHOLD_FIELDS,
+  THRESHOLD_LABELS,
   parseThresholdForm,
   type AppSettings,
-  type ThresholdField,
   type ThresholdFormErrors,
   type ThresholdFormValues,
 } from './model';
 import { useSettings } from './useSettings';
 import styles from './Settings.module.css';
-
-const THRESHOLD_FIELDS: ThresholdField[] = ['inaccuracy', 'mistake', 'blunder'];
-
-const THRESHOLD_LABELS: Record<ThresholdField, string> = {
-  inaccuracy: 'Inaccuracy',
-  mistake: 'Mistake',
-  blunder: 'Blunder',
-};
 
 const DEPTH_NAMES: Record<number, string> = { 12: 'Quick', 18: 'Deep' };
 
@@ -55,8 +48,10 @@ const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
 
 function valuesFromSettings(settings: AppSettings): ThresholdFormValues {
   return {
+    excellent: String(settings.thresholds.excellent),
     inaccuracy: String(settings.thresholds.inaccuracy),
     mistake: String(settings.thresholds.mistake),
+    miss: String(settings.thresholds.miss),
     blunder: String(settings.thresholds.blunder),
   };
 }
@@ -84,7 +79,7 @@ export function SettingsPage() {
   const [savingDepth, setSavingDepth] = useState(false);
 
   // Re-sync the threshold inputs when saved settings change (load, reset, import, save).
-  const thresholdsKey = `${settings.thresholds.inaccuracy}:${settings.thresholds.mistake}:${settings.thresholds.blunder}`;
+  const thresholdsKey = `${settings.thresholds.excellent}:${settings.thresholds.inaccuracy}:${settings.thresholds.mistake}:${settings.thresholds.miss}:${settings.thresholds.blunder}`;
   const [syncedThresholdsKey, setSyncedThresholdsKey] = useState(thresholdsKey);
   if (loaded && syncedThresholdsKey !== thresholdsKey) {
     setSyncedThresholdsKey(thresholdsKey);
@@ -255,8 +250,10 @@ export function SettingsPage() {
               })}
             </div>
             <p className={styles.hint}>
-              A move is labeled when its win-percentage drop reaches the threshold. Thresholds must
-              increase: inaccuracy &lt; mistake &lt; blunder.
+              Win-percentage drop thresholds separate Excellent, Good, Inaccuracy, Mistake, Miss and
+              Blunder. Brilliant, Great, Tricky, Best and Book are also detected from tactics and
+              opening theory. Thresholds must increase: excellent &lt;= inaccuracy &lt; mistake &lt;
+              blunder, with miss between mistake and blunder.
             </p>
           </fieldset>
           <div className={styles.actions}>

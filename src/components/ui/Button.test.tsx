@@ -111,10 +111,17 @@ describe('IconButton', () => {
 
 describe('SeverityBadge', () => {
   it.each<[Severity, string, string]>([
+    ['brilliant', 'Brilliant', '!!'],
+    ['great', 'Great', '!'],
+    ['tricky', 'Tricky', '!?'],
+    ['best', 'Best', '★'],
+    ['excellent', 'Excellent', '+'],
+    ['good', 'Good', '✓'],
+    ['book', 'Book', 'B'],
     ['inaccuracy', 'Inaccuracy', '?'],
     ['mistake', 'Mistake', '?!'],
+    ['miss', 'Miss', '×'],
     ['blunder', 'Blunder', '??'],
-    ['best', 'Best move', '✓'],
   ])('renders %s with label and symbol', (severity, label, symbol) => {
     render(<SeverityBadge severity={severity} />);
     const badge = screen.getByText(label).parentElement;

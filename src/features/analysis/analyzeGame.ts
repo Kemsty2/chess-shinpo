@@ -21,11 +21,13 @@ import { isAbortError, throwIfAborted } from '../../lib/abort';
 import { parsePgn, type ParsedGame, type ParsedMove } from '../games/pgn';
 import { computeMoveMetrics } from './eval';
 import { getTerminalEvaluation, normalizeFen, uciToSan } from './fen';
+import { computeBookMoves } from './openingBook';
 import { emptyMoveCounts, summarizeMovesForSide } from './summary';
 import { detectMistakeTags } from './tags';
 import {
   DEFAULT_ANALYSIS_DEPTH,
   DEFAULT_CLASSIFICATION_THRESHOLDS,
+  thresholdsEqual,
   type ClassificationThresholds,
   type EngineClient,
   type EngineEvaluation,
@@ -61,18 +63,6 @@ export interface GameAnalysisResult {
 function summarizeMoves(moves: MoveEvalEntity[], userSide: 'w' | 'b') {
   const { counts, accuracy, averageCpLoss } = summarizeMovesForSide(moves, userSide);
   return { counts, accuracy, averageCpLoss };
-}
-
-function thresholdsEqual(
-  stored: ClassificationThresholds | undefined,
-  requested: ClassificationThresholds,
-): boolean {
-  if (!stored) return false;
-  return (
-    stored.inaccuracy === requested.inaccuracy &&
-    stored.mistake === requested.mistake &&
-    stored.blunder === requested.blunder
-  );
 }
 
 function isReusableMove(row: MoveEvalEntity, move: ParsedMove, depth: number): boolean {
@@ -271,6 +261,10 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   await setGameAnalysisStatus(gameId, 'pending', db);
 
   const positions = [parsed.startFen, ...parsed.moves.map((move) => move.fenAfter)];
+  const bookMoves = computeBookMoves(
+    parsed.moves.map((move) => move.san),
+    parsed.startFen,
+  );
   const evaluationMemo = new Map<string, EngineEvaluation>();
 
   const resolvePosition = async (fen: string): Promise<EngineEvaluation> => {
@@ -344,6 +338,10 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
         playedUci: move.uci,
         bestMove: evalBefore.bestMove,
         thresholds,
+        fenBefore,
+        fenAfter,
+        replyBestMove: evalAfter.bestMove,
+        isBook: bookMoves[index] === true,
       });
       const row: MoveEvalEntity = {
         gameId,

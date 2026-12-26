@@ -1,6 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Board, type BoardArrow } from '../../components/chess/Board';
+import {
+  Board,
+  type BoardArrow,
+  type BoardClassificationMarker,
+} from '../../components/chess/Board';
 import { Chip } from '../../components/ui/Chip';
 import { cx } from '../../components/ui/cx';
 import { EmptyState, ErrorState } from '../../components/ui/Feedback';
@@ -305,6 +309,10 @@ function LoadedViewer({
     }
     return list;
   }, [currentRow, previewMove, userSide]);
+  const classificationMarker = useMemo<BoardClassificationMarker | null>(() => {
+    if (previewMove || !currentRow) return null;
+    return { square: currentRow.to, classification: currentRow.classification };
+  }, [currentRow, previewMove]);
 
   const status = statusFor(
     analysis,
@@ -367,6 +375,7 @@ function LoadedViewer({
                 orientation={orientation}
                 lastMove={lastMove}
                 arrows={arrows}
+                classificationMarker={classificationMarker}
                 ariaLabel={`Chess board at ${displayedLabel}`}
               />
             </div>
@@ -513,8 +522,8 @@ function LoadedViewer({
                   title={analysisComplete ? 'Clean game — 0 mistakes' : 'No mistakes to show yet'}
                   description={
                     analysisComplete
-                      ? 'None of your moves were flagged as inaccuracies, mistakes, or blunders at this depth.'
-                      : 'Analyze the game to review your inaccuracies, mistakes, and blunders here.'
+                      ? 'None of your moves were flagged as inaccuracies, mistakes, misses, or blunders at this depth.'
+                      : 'Analyze the game to review your inaccuracies, mistakes, misses, and blunders here.'
                   }
                 />
               ) : (

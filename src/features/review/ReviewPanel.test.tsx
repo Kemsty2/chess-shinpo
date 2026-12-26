@@ -13,13 +13,25 @@ function analysis(overrides: Partial<AnalysisEntity> = {}): AnalysisEntity {
   return {
     gameId: 'game-1',
     depth: 12,
-    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+    thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
     status: 'done',
     totalMoves: 4,
     analyzedMoves: 4,
     accuracy: 88.5,
     averageCpLoss: 34,
-    counts: { best: 1, good: 1, inaccuracy: 1, mistake: 0, blunder: 1 },
+    counts: {
+      brilliant: 0,
+      great: 0,
+      tricky: 0,
+      best: 1,
+      excellent: 0,
+      good: 1,
+      book: 0,
+      inaccuracy: 1,
+      mistake: 0,
+      miss: 0,
+      blunder: 1,
+    },
     error: null,
     createdAt: 1000,
     updatedAt: 2000,
@@ -303,7 +315,9 @@ describe('ReviewPanel', () => {
     expect(within(summary).getByText('Your blunders')).toBeInTheDocument();
     expect(within(summary).getByText('0')).toBeInTheDocument();
     expect(
-      screen.getByText(/Your moves at depth 12 · 1 best · 0 good · 1 inaccuracy/),
+      screen.getByText(
+        /Your moves at depth 12 · 0 brilliants · 0 greats · 0 tricky moves · 1 best · 0 excellent · 0 good · 0 book moves · 1 inaccuracy · 1 mistake · 0 misses · 0 blunders/,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Evaluation chart across 5 plies' }),
@@ -347,7 +361,19 @@ describe('ReviewPanel', () => {
     const { props } = renderPanel({
       analysis: analysis({
         accuracy: 96.2,
-        counts: { best: 3, good: 1, inaccuracy: 0, mistake: 0, blunder: 0 },
+        counts: {
+          brilliant: 0,
+          great: 0,
+          tricky: 0,
+          best: 3,
+          excellent: 0,
+          good: 1,
+          book: 0,
+          inaccuracy: 0,
+          mistake: 0,
+          miss: 0,
+          blunder: 0,
+        },
       }),
       moveEvals: [move({ ply: 1, classification: 'best' })],
     });

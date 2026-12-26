@@ -446,7 +446,10 @@ export function PuzzleTrainer({
           : `${promptTitle}. ${promptHint}`;
 
   return (
-    <section className={styles.trainer} aria-label="Puzzle trainer">
+    <section
+      className={cx(styles.trainer, showFeedback && styles.trainerHasFeedback)}
+      aria-label="Puzzle trainer"
+    >
       <span className="sr-only" role="status">
         {statusMessage}
       </span>
@@ -488,6 +491,16 @@ export function PuzzleTrainer({
         label="Puzzle session progress"
       />
 
+      {showFeedback && (
+        <div className={cx(styles.feedback, feedbackTone)}>
+          <h3 ref={feedbackRef} tabIndex={-1} className={styles.feedbackTitle}>
+            {feedbackTitle}
+          </h3>
+          <p className={styles.explanation}>{feedbackBody}</p>
+          {feedbackDetail && <p className={styles.feedbackDetail}>{feedbackDetail}</p>}
+        </div>
+      )}
+
       <div ref={boardRef} className={styles.boardFrame}>
         <Board
           fen={displayFen}
@@ -504,16 +517,6 @@ export function PuzzleTrainer({
       </div>
 
       <div className={styles.trainerSide}>
-        {showFeedback && (
-          <div className={cx(styles.feedback, feedbackTone)}>
-            <h3 ref={feedbackRef} tabIndex={-1} className={styles.feedbackTitle}>
-              {feedbackTitle}
-            </h3>
-            <p className={styles.explanation}>{feedbackBody}</p>
-            {feedbackDetail && <p className={styles.feedbackDetail}>{feedbackDetail}</p>}
-          </div>
-        )}
-
         {showActions && (
           <div className={styles.primaryActions} role="group" aria-label="Puzzle actions">
             {showRetry && (

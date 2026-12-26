@@ -159,7 +159,19 @@ describe('HomePage', () => {
         accuracy: 84.5,
         completedAt: 3000,
         updatedAt: 3000,
-        counts: { best: 20, good: 5, inaccuracy: 1, mistake: 1, blunder: 1 },
+        counts: {
+          brilliant: 0,
+          great: 0,
+          tricky: 0,
+          best: 20,
+          excellent: 0,
+          good: 5,
+          book: 0,
+          inaccuracy: 1,
+          mistake: 1,
+          miss: 0,
+          blunder: 1,
+        },
       }),
     ]);
     renderHome();
@@ -171,7 +183,9 @@ describe('HomePage', () => {
     const lastGame = screen.getByRole('region', { name: 'Last game' });
     expect(within(lastGame).getByText('84.5%')).toBeInTheDocument();
     expect(within(lastGame).getByText('+6.5 vs previous analyzed game')).toBeInTheDocument();
-    expect(within(lastGame).getByText('1 inaccuracy · 1 mistake · 1 blunder')).toBeInTheDocument();
+    expect(
+      within(lastGame).getByText('1 inaccuracy · 1 mistake · 0 misses · 1 blunder'),
+    ).toBeInTheDocument();
     expect(
       within(lastGame).getByRole('img', { name: 'Accuracy trend across last 2 analyzed games' }),
     ).toBeInTheDocument();

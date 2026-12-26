@@ -274,7 +274,7 @@ describe('analyzeGameBatch', () => {
     expect(await getAnalysis(game.id, db)).toMatchObject({ depth: 18, status: 'done' });
     expect(engine.calls).toHaveLength(6);
 
-    const customThresholds = { inaccuracy: 5, mistake: 15, blunder: 25 };
+    const customThresholds = { excellent: 2, inaccuracy: 5, mistake: 15, miss: 20, blunder: 25 };
     const reclassified = await analyzeGameBatch({
       gameIds: [game.id],
       engine,
@@ -307,7 +307,13 @@ describe('analyzeGameBatch', () => {
     expect(forced).toMatchObject({ analyzed: 1, skipped: 0 });
     expect((await getAnalysis(game.id, db))?.updatedAt).toBe(99_000);
     expect(engine.calls).toHaveLength(6);
-    expect(DEFAULT_CLASSIFICATION_THRESHOLDS).toEqual({ inaccuracy: 10, mistake: 20, blunder: 30 });
+    expect(DEFAULT_CLASSIFICATION_THRESHOLDS).toEqual({
+      excellent: 2,
+      inaccuracy: 10,
+      mistake: 20,
+      miss: 25,
+      blunder: 30,
+    });
   });
 
   it('stops on abort, marks the current game cancelled, and resumes remaining games', async () => {

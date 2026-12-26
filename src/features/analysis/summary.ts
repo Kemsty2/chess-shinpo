@@ -1,5 +1,5 @@
 import { accuracyFromMoveAccuracies, moveAccuracyFromEvals } from './eval';
-import type { EngineScore, MoveClassification } from './types';
+import { MOVE_CLASSIFICATIONS, type EngineScore, type MoveClassification } from './types';
 
 export type SideToMove = 'w' | 'b';
 
@@ -21,7 +21,11 @@ export interface SideAnalysisSummary {
 }
 
 export function emptyMoveCounts(): Record<MoveClassification, number> {
-  return { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
+  const counts = {} as Record<MoveClassification, number>;
+  for (const classification of MOVE_CLASSIFICATIONS) {
+    counts[classification] = 0;
+  }
+  return counts;
 }
 
 /**

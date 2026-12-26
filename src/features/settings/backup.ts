@@ -15,11 +15,13 @@ import {
   isValidLichessUsername,
   normalizeUsername,
 } from '../../db/repositories';
-import type {
-  ClassificationThresholds,
-  EngineScore,
-  MistakeTag,
-  MoveClassification,
+import {
+  MOVE_CLASSIFICATIONS,
+  normalizeClassificationThresholds,
+  type ClassificationThresholds,
+  type EngineScore,
+  type MistakeTag,
+  type MoveClassification,
 } from '../analysis/types';
 import { isPuzzleTheme, PUZZLE_THEMES, type PuzzleTheme } from '../puzzles/types';
 import { validateAnalysisDepth, validateThresholds } from './model';
@@ -74,7 +76,7 @@ const MISTAKE_TAGS: readonly MistakeTag[] = [
   'allowed_capture',
   'missed_fork',
 ];
-const MOVE_CLASSIFICATIONS: readonly MoveClassification[] = [
+const LEGACY_MOVE_CLASSIFICATIONS: readonly MoveClassification[] = [
   'best',
   'good',
   'inaccuracy',
@@ -169,9 +171,28 @@ function parseEngineScore(value: unknown, ctx: string, label: string): EngineSco
 
 function parseThresholds(value: unknown, ctx: string): ClassificationThresholds {
   const record = expectRecord(value, ctx, 'thresholds');
+  const hasNewFields = ['excellent', 'miss'].some((field) => record[field] !== undefined);
+  if (!hasNewFields) {
+    const normalized = normalizeClassificationThresholds({
+      inaccuracy: record.inaccuracy as number,
+      mistake: record.mistake as number,
+      blunder: record.blunder as number,
+    });
+    if (
+      record.inaccuracy !== normalized.inaccuracy ||
+      record.mistake !== normalized.mistake ||
+      record.blunder !== normalized.blunder ||
+      validateThresholds(normalized)
+    ) {
+      fail(`${ctx} has invalid thresholds.`);
+    }
+    return normalized;
+  }
   const candidate = {
+    excellent: record.excellent,
     inaccuracy: record.inaccuracy,
     mistake: record.mistake,
+    miss: record.miss,
     blunder: record.blunder,
   };
   if (validateThresholds(candidate)) fail(`${ctx} has invalid thresholds.`);
@@ -287,14 +308,20 @@ function parseSyncMonth(value: unknown, index: number): SyncMonthEntity {
 
 function parseCounts(value: unknown, ctx: string): Record<MoveClassification, number> {
   const record = expectRecord(value, ctx, 'counts');
-  const counts: Record<MoveClassification, number> = {
-    best: 0,
-    good: 0,
-    inaccuracy: 0,
-    mistake: 0,
-    blunder: 0,
-  };
+  const counts = {} as Record<MoveClassification, number>;
+  const hasNewFields = MOVE_CLASSIFICATIONS.some(
+    (key) => !LEGACY_MOVE_CLASSIFICATIONS.includes(key) && record[key] !== undefined,
+  );
+  if (hasNewFields) {
+    for (const key of MOVE_CLASSIFICATIONS) {
+      counts[key] = expectInteger(record[key], 0, ctx, 'counts');
+    }
+    return counts;
+  }
   for (const key of MOVE_CLASSIFICATIONS) {
+    counts[key] = 0;
+  }
+  for (const key of LEGACY_MOVE_CLASSIFICATIONS) {
     counts[key] = expectInteger(record[key], 0, ctx, 'counts');
   }
   return counts;

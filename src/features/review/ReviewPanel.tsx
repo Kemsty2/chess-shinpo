@@ -10,8 +10,10 @@ import {
   ANALYSIS_DEPTH_DEEP,
   ANALYSIS_DEPTH_QUICK,
   DEFAULT_ANALYSIS_DEPTH,
+  MOVE_CLASSIFICATIONS,
   type MoveClassification,
 } from '../analysis/types';
+
 import type { ParsedGame } from '../games/pgn';
 import { isPuzzleCandidate } from '../puzzles/generate';
 import type { AnalysisRunState } from './useGameAnalysis';
@@ -52,11 +54,32 @@ const DEPTH_OPTIONS = [
 ] as const;
 
 function mistakeCount(counts: Record<MoveClassification, number>): number {
-  return counts.inaccuracy + counts.mistake;
+  return counts.inaccuracy + counts.mistake + counts.miss;
 }
 
 function formatCount(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
+}
+
+const CLASSIFICATION_WORDS: Record<MoveClassification, { singular: string; plural: string }> = {
+  brilliant: { singular: 'brilliant', plural: 'brilliants' },
+  great: { singular: 'great', plural: 'greats' },
+  tricky: { singular: 'tricky move', plural: 'tricky moves' },
+  best: { singular: 'best', plural: 'best' },
+  excellent: { singular: 'excellent', plural: 'excellent' },
+  good: { singular: 'good', plural: 'good' },
+  book: { singular: 'book move', plural: 'book moves' },
+  inaccuracy: { singular: 'inaccuracy', plural: 'inaccuracies' },
+  mistake: { singular: 'mistake', plural: 'mistakes' },
+  miss: { singular: 'miss', plural: 'misses' },
+  blunder: { singular: 'blunder', plural: 'blunders' },
+};
+
+function classificationBreakdown(counts: Record<MoveClassification, number>): string {
+  return MOVE_CLASSIFICATIONS.map((classification) => {
+    const words = CLASSIFICATION_WORDS[classification];
+    return formatCount(counts[classification], words.singular, words.plural);
+  }).join(' · ');
 }
 
 export function ReviewPanel({
@@ -219,10 +242,7 @@ export function ReviewPanel({
             </div>
           </div>
           <p className={styles.depthNote}>
-            Your moves at depth {analysis.depth} ·{' '}
-            {formatCount(userSummary.counts.best, 'best', 'best')} ·{' '}
-            {formatCount(userSummary.counts.good, 'good', 'good')} ·{' '}
-            {formatCount(userSummary.counts.inaccuracy, 'inaccuracy', 'inaccuracies')}
+            Your moves at depth {analysis.depth} · {classificationBreakdown(userSummary.counts)}
           </p>
         </>
       )}
@@ -241,7 +261,7 @@ export function ReviewPanel({
         <EmptyState
           icon={<CheckIcon />}
           title="Clean game — 0 mistakes"
-          description="None of your moves were flagged as inaccuracies, mistakes, or blunders at this depth. Review the moves or analyze at a deeper setting for a second look."
+          description="None of your moves were flagged as inaccuracies, mistakes, misses, or blunders at this depth. Review the moves or analyze at a deeper setting for a second look."
           action={
             <Button variant="secondary" size="sm" onClick={onOpenMoves}>
               Review moves

@@ -129,6 +129,10 @@
   color: var(--mistake);
 }
 
+.dotMiss {
+  color: var(--miss);
+}
+
 .dotBlunder {
   color: var(--blunder);
 }
@@ -224,6 +228,10 @@
   border-left-color: var(--mistake);
 }
 
+.mistakeCard[data-classification='miss'] {
+  border-left-color: var(--miss);
+}
+
 .mistakeCard[data-classification='blunder'] {
   border-left-color: var(--blunder);
 }
@@ -239,6 +247,10 @@
 
 .mistakeCardSelected[data-classification='mistake'] {
   border-left-color: var(--mistake);
+}
+
+.mistakeCardSelected[data-classification='miss'] {
+  border-left-color: var(--miss);
 }
 
 .mistakeCardSelected[data-classification='blunder'] {

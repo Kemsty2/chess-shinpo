@@ -1,6 +1,7 @@
 import {
   ANALYSIS_DEPTH_DEEP,
   ANALYSIS_DEPTH_QUICK,
+  CLASSIFICATION_THRESHOLD_FIELDS,
   DEFAULT_ANALYSIS_DEPTH,
   DEFAULT_CLASSIFICATION_THRESHOLDS,
   type ClassificationThresholds,
@@ -24,31 +25,29 @@ export const MAX_THRESHOLD = 100;
 
 export type ThresholdField = keyof ClassificationThresholds;
 
-export interface ThresholdFormValues {
-  inaccuracy: string;
-  mistake: string;
-  blunder: string;
-}
+export type ThresholdFormValues = Record<ThresholdField, string>;
 
-export interface ThresholdFormErrors {
-  inaccuracy?: string;
-  mistake?: string;
-  blunder?: string;
+export type ThresholdFormErrors = Partial<Record<ThresholdField, string>> & {
   general?: string;
-}
+};
 
 export interface ParsedThresholdForm {
   thresholds: ClassificationThresholds | null;
   errors: ThresholdFormErrors;
 }
 
-const THRESHOLD_FIELDS: ThresholdField[] = ['inaccuracy', 'mistake', 'blunder'];
+export const THRESHOLD_FIELDS: readonly ThresholdField[] = CLASSIFICATION_THRESHOLD_FIELDS;
 
-const THRESHOLD_LABELS: Record<ThresholdField, string> = {
+export const THRESHOLD_LABELS: Record<ThresholdField, string> = {
+  excellent: 'Excellent',
   inaccuracy: 'Inaccuracy',
   mistake: 'Mistake',
+  miss: 'Miss',
   blunder: 'Blunder',
 };
+
+export const THRESHOLD_ORDER_MESSAGE =
+  'Thresholds must increase: excellent <= inaccuracy < mistake < blunder, with miss between mistake and blunder.';
 
 function isWholeNumberInRange(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
@@ -71,8 +70,14 @@ export function validateThresholds(thresholds: unknown): string | null {
     }
   }
   const ordered = values as ClassificationThresholds;
-  if (!(ordered.inaccuracy < ordered.mistake && ordered.mistake < ordered.blunder)) {
-    return 'Thresholds must increase: inaccuracy < mistake < blunder.';
+  if (!(
+    ordered.excellent <= ordered.inaccuracy &&
+    ordered.inaccuracy < ordered.mistake &&
+    ordered.mistake < ordered.blunder &&
+    ordered.miss >= ordered.mistake &&
+    ordered.miss <= ordered.blunder
+  )) {
+    return THRESHOLD_ORDER_MESSAGE;
   }
   return null;
 }
@@ -106,13 +111,15 @@ export function parseThresholdForm(values: ThresholdFormValues): ParsedThreshold
     }
   }
 
-  if (errors.inaccuracy || errors.mistake || errors.blunder) {
+  if (THRESHOLD_FIELDS.some((field) => errors[field])) {
     return { thresholds: null, errors };
   }
 
   const thresholds: ClassificationThresholds = {
+    excellent: parsed.excellent ?? 0,
     inaccuracy: parsed.inaccuracy ?? 0,
     mistake: parsed.mistake ?? 0,
+    miss: parsed.miss ?? 0,
     blunder: parsed.blunder ?? 0,
   };
   const orderingError = validateThresholds(thresholds);

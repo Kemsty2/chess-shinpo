@@ -149,11 +149,15 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   normalized FEN + depth in `evalCache`, and persist each analyzed move + analysis progress as
   it completes. `analyzeGame` skips completed same-depth analyses, resumes cancelled/failed runs
   from saved rows/cache, marks aborts `cancelled` (game stays `pending`), and marks failures
-  `failed`. Classification defaults: win% drop 10 / 20 / 30 → inaccuracy / mistake / blunder;
-  engine best move is always `best`; tags only apply to inaccuracy/mistake/blunder. Move rows
-  persist the best-play `bestLine` (engine PV in UCI) for the review line viewer. Analysis
-  summaries (`accuracy`, `averageCpLoss`, `counts`) are computed from the library user's moves
-  only; all move rows are still stored for evaluation charts and best lines.
+  `failed`. Classification labels: `brilliant`, `great`, `tricky`, `best`, `excellent`, `good`,
+  `book`, `inaccuracy`, `mistake`, `miss`, `blunder`. Win% drop thresholds default to
+  excellent 2 / inaccuracy 10 / mistake 20 / miss 25 / blunder 30; Book uses a compact built-in
+  opening book, Miss detects missed wins/mates, and Brilliant/Great/Tricky use chess.js tactical
+  heuristics (sacrifice, fork/material gain/promotion, safe sacrifice/fork). Tags only apply to
+  severe moves (inaccuracy/mistake/miss/blunder). Move rows persist the best-play `bestLine`
+  (engine PV in UCI) for the review line viewer. Analysis summaries (`accuracy`, `averageCpLoss`,
+  `counts`) are computed from the library user's moves only; all move rows are still stored for
+  evaluation charts and best lines.
 - **Batch analysis:** `BatchAnalysisProvider` (`features/analysis/BatchAnalysisProvider.tsx` +
   `batchAnalysisContext.ts`) wraps `AppRoutes` so a batch keeps running across page navigation
   and exposes its state to `GamesPage` and the AppShell running indicator. `GamesPage` toggles

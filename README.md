@@ -26,10 +26,11 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
 - Light “Clubhouse” and dark “Night Club” themes, installable PWA, offline shell.
 - Local Stockfish 19 single-threaded WASM engine served from `public/engine/`, with a Web Worker
   UCI client and IndexedDB schema v2 (`analyses`, `moveEvals`, `evalCache`).
-- Analysis pipeline: per-position FEN + depth evaluation cache, win-percentage-drop move
-  classification (`best`, `good`, `inaccuracy`, `mistake`, `blunder`), tactical mistake tags
-  (`missed_mate`, `allowed_mate`, `missed_capture`, `allowed_capture`, `missed_fork`), and
-  per-game progress, cancellation and resume.
+- Analysis pipeline: per-position FEN + depth evaluation cache, move classification
+  (`brilliant`, `great`, `tricky`, `best`, `excellent`, `good`, `book`, `inaccuracy`, `mistake`,
+  `miss`, `blunder`) combining win-percentage drop thresholds with opening-book and tactical
+  heuristics, tactical mistake tags (`missed_mate`, `allowed_mate`, `missed_capture`,
+  `allowed_capture`, `missed_fork`), and per-game progress, cancellation and resume.
 - Batch analysis: select games in the library (or all unanalyzed games matching the current
   filters), pick Quick or Deep depth, and analyze them with up to three local engines in
   parallel (based on available hardware). Games already analyzed at that depth and thresholds
@@ -45,7 +46,7 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
   mistake. Mistakes, mistake arrows, move-list marks, chart markers and summary stats are
   filtered to your moves only; opponent moves still power the evaluation curve and best lines.
 - Practice loop (IndexedDB schema v3 with `puzzles` and `reviewEvents`):
-  - Puzzle generation turns your inaccuracies, mistakes and blunders into positions from your
+  - Puzzle generation turns your inaccuracies, mistakes, misses and blunders into positions from your
     games, filtered by the user's color and tagged with mistake themes.
   - Spaced repetition schedules each puzzle with SM-2 style intervals (quick relearn after a
     miss, 1 → 6 → expanding days on success, mastery at 21 days).
@@ -63,8 +64,8 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
     sync.
 - Settings & data controls (IndexedDB schema v4 with `settings`):
   - Chess.com account sync panel, analysis depth (Quick 12 / Deep 18) and classification
-    thresholds (win % drop) with validation and restore-defaults; new analyses use these
-    defaults.
+    thresholds (Excellent / Inaccuracy / Mistake / Miss / Blunder win % drop) with validation
+    and restore-defaults; new analyses use these defaults.
   - Appearance preference: System (follows `prefers-color-scheme`), Light or Dark, persisted
     locally; device theme changes update immediately in System mode.
   - JSON backup export (games, analyses, puzzles, review history, settings; engine eval cache

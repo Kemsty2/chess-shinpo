@@ -1,11 +1,14 @@
 import { Chess } from 'chess.js';
 import type { MoveEvalEntity } from '../../db/database';
+import { classificationMark } from '../analysis/classification';
 import { scoreToCp, winPercentForSide } from '../analysis/eval';
 import type { SideToMove } from '../analysis/summary';
+import { isSevereClassification } from '../analysis/types';
 import type { EngineScore, MistakeTag, MoveClassification } from '../analysis/types';
 import { parseUciMove } from '../analysis/uci';
 
 export type { SideToMove };
+export { classificationMark, isSevereClassification };
 
 export interface PositionEval {
   score: EngineScore;
@@ -35,8 +38,6 @@ export const TAG_LABELS: Record<MistakeTag, string> = {
   allowed_capture: 'Allowed capture',
   missed_fork: 'Missed fork',
 };
-
-const SEVERE_CLASSIFICATIONS = new Set<MoveClassification>(['inaccuracy', 'mistake', 'blunder']);
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -104,12 +105,6 @@ export function buildEvalSeries(moves: MoveEvalEntity[]): EvalSeriesPoint[] {
   return series;
 }
 
-export function isSevereClassification(
-  classification: MoveClassification,
-): classification is 'inaccuracy' | 'mistake' | 'blunder' {
-  return SEVERE_CLASSIFICATIONS.has(classification);
-}
-
 export function getMistakeMoves(moves: MoveEvalEntity[], color?: SideToMove): MoveEvalEntity[] {
   return moves
     .filter(
@@ -136,14 +131,6 @@ export function formatMoveLabel(move: {
     : `${move.moveNumber}... ${move.san}`;
 }
 
-export function classificationMark(classification: MoveClassification): string {
-  if (classification === 'best') return '!';
-  if (classification === 'inaccuracy') return '?';
-  if (classification === 'mistake') return '?!';
-  if (classification === 'blunder') return '??';
-  return '';
-}
-
 export function bestMoveLabel(move: MoveEvalEntity): string | null {
   if (!move.bestMoveSan) return null;
   return formatMoveLabel({
@@ -164,6 +151,7 @@ export function explainMistake(move: MoveEvalEntity): string {
     return withBest('This leaves a capture for your opponent');
   }
   if (move.tags.includes('missed_fork')) return withBest('A fork was available');
+  if (move.classification === 'miss') return withBest('A winning move was available');
   const prefix = best ? `Best was ${best}.` : 'A stronger move was available.';
   return `${prefix} It cost ${Math.round(move.winPercentDrop)}% win chance.`;
 }

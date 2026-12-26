@@ -99,6 +99,40 @@ describe('Board component', () => {
     expect(square(container, 'a8')).toHaveTextContent('a');
   });
 
+  it('renders a classification icon in the top-right of the marked square', () => {
+    const { container, rerender } = render(
+      <Board
+        fen={START_FEN}
+        classificationMarker={{ square: 'e2', classification: 'brilliant' }}
+      />,
+    );
+
+    const icon = container.querySelector('[data-square="e2"] [data-classification-icon]');
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveAttribute('data-classification-icon', 'brilliant');
+    expect(icon).toHaveTextContent('!!');
+    expect(icon).toHaveClass(styles.iconBrilliant ?? 'iconBrilliant');
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('[data-classification-icon]')).toHaveLength(1);
+
+    rerender(
+      <Board
+        fen={START_FEN}
+        orientation="black"
+        classificationMarker={{ square: 'e2', classification: 'blunder' }}
+      />,
+    );
+    const blunderIcon = container.querySelector(
+      '[data-square="e2"] [data-classification-icon="blunder"]',
+    );
+    expect(blunderIcon).toHaveTextContent('??');
+    expect(blunderIcon).toHaveClass(styles.iconBlunder ?? 'iconBlunder');
+    expect(container.querySelectorAll('[data-classification-icon]')).toHaveLength(1);
+
+    rerender(<Board fen={START_FEN} classificationMarker={null} />);
+    expect(container.querySelector('[data-classification-icon]')).toBeNull();
+  });
+
   it('handles an empty FEN gracefully', () => {
     const { container } = render(<Board fen="8/8/8/8/8/8/8/8" className="extra" />);
     expect(container.querySelectorAll('[data-square]')).toHaveLength(64);
