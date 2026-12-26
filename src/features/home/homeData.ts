@@ -8,7 +8,7 @@ import type {
 } from '../../db/database';
 import { getMoveEvalsForGames, listAnalyses } from '../../db/analysisRepositories';
 import { listPuzzles, listReviewEvents } from '../../db/puzzleRepositories';
-import { getProfile, listGamesForUser } from '../../db/repositories';
+import { getProfile, listLibraryGames } from '../../db/repositories';
 import type { MoveClassification } from '../analysis/types';
 import {
   getDuePuzzles,
@@ -70,7 +70,7 @@ export interface DailyPuzzle {
 export async function loadHomeSnapshot(now: number = Date.now()): Promise<HomeSnapshot> {
   const profile = (await getProfile()) ?? null;
   const [games, analyses, puzzles, events] = await Promise.all([
-    profile ? listGamesForUser(profile.chesscomUsername) : Promise.resolve([]),
+    listLibraryGames(),
     listAnalyses(),
     listPuzzles(),
     listReviewEvents(),
