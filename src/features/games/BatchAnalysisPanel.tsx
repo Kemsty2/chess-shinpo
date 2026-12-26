@@ -57,6 +57,20 @@ function countResults(state: BatchAnalysisState): {
   return { analyzed, skipped, failed };
 }
 
+function activeGamesFor(progress: BatchAnalysisState['progress']) {
+  if (!progress) return [];
+  if (progress.active.length > 0) return progress.active;
+  if (progress.currentGameId === null) return [];
+  return [
+    {
+      gameId: progress.currentGameId,
+      index: progress.currentIndex ?? progress.processed,
+      completedMoves: progress.currentCompletedMoves,
+      totalMoves: progress.currentTotalMoves,
+    },
+  ];
+}
+
 function liveMessageFor(
   state: BatchAnalysisState,
   gameById: ReadonlyMap<string, GameEntity>,
@@ -65,13 +79,17 @@ function liveMessageFor(
     const progress = state.progress;
     const total = progress?.total ?? 0;
     const processed = progress?.processed ?? 0;
-    const currentGame =
-      progress?.currentGameId !== null && progress?.currentGameId !== undefined
-        ? gameById.get(progress.currentGameId)
-        : undefined;
-    if (currentGame) {
-      const index = progress?.currentIndex ?? processed;
-      return `Analyzing game ${index + 1} of ${total}: vs. ${opponentName(currentGame)}.`;
+    const active = activeGamesFor(progress);
+    if (active.length > 1) {
+      const positions = active.map((item) => item.index + 1).join(', ');
+      return `Analyzing games ${positions} of ${total} in parallel.`;
+    }
+    if (active.length === 1) {
+      const current = active[0]!;
+      const currentGame = gameById.get(current.gameId);
+      if (currentGame) {
+        return `Analyzing game ${current.index + 1} of ${total}: vs. ${opponentName(currentGame)}.`;
+      }
     }
     if (total > 0) {
       return `Batch analysis: ${processed} of ${total} ${total === 1 ? 'game' : 'games'} done.`;
@@ -130,29 +148,28 @@ export function BatchAnalysisPanel({
     const progress = state.progress;
     const total = progress?.total ?? 0;
     const processed = progress?.processed ?? 0;
-    const currentGame =
-      progress?.currentGameId !== null && progress?.currentGameId !== undefined
-        ? gameById.get(progress.currentGameId)
-        : undefined;
-    const fraction =
-      progress && progress.currentTotalMoves > 0
-        ? Math.min(1, progress.currentCompletedMoves / progress.currentTotalMoves)
-        : 0;
-    const percent =
-      total > 0
-        ? Math.min(100, ((processed + (progress?.currentGameId ? fraction : 0)) / total) * 100)
-        : 0;
+    const active = activeGamesFor(progress);
+    const activeFraction = active.reduce((sum, item) => {
+      const fraction = item.totalMoves > 0 ? Math.min(1, item.completedMoves / item.totalMoves) : 0;
+      return sum + fraction;
+    }, 0);
+    const percent = total > 0 ? Math.min(100, ((processed + activeFraction) / total) * 100) : 0;
     const counts = countResults(state);
     const activeDepth = state.depth ?? depth;
-    const moveCopy =
-      progress && progress.currentTotalMoves > 0
-        ? progress.currentCompletedMoves > 0
-          ? `move ${progress.currentCompletedMoves} of ${progress.currentTotalMoves} at depth ${activeDepth}`
+    const single = active.length === 1 ? active[0] : undefined;
+    const currentGame = single ? gameById.get(single.gameId) : undefined;
+    const moveCopy = single
+      ? single.totalMoves > 0
+        ? single.completedMoves > 0
+          ? `move ${single.completedMoves} of ${single.totalMoves} at depth ${activeDepth}`
           : `starting at depth ${activeDepth}`
-        : `starting at depth ${activeDepth}`;
+        : `starting at depth ${activeDepth}`
+      : '';
     const currentCopy = currentGame
-      ? `Analyzing game ${(progress?.currentIndex ?? processed) + 1} of ${total}: vs. ${opponentName(currentGame)} — ${moveCopy}.`
-      : `Preparing batch at depth ${activeDepth}.`;
+      ? `Analyzing game ${single!.index + 1} of ${total}: vs. ${opponentName(currentGame)} — ${moveCopy}.`
+      : active.length > 1
+        ? `Analyzing ${active.length} games in parallel (${active.map((item) => item.index + 1).join(', ')} of ${total}) at depth ${activeDepth}.`
+        : `Preparing batch at depth ${activeDepth}.`;
 
     return (
       <section className={styles.panel} aria-label="Batch analysis">

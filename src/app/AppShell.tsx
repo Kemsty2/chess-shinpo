@@ -10,6 +10,7 @@ import {
   PuzzleIcon,
   SettingsIcon,
 } from '../components/ui/icons';
+import { useBatchAnalysis } from '../features/analysis/batchAnalysisContext';
 import { ThemeToggle } from './ThemeToggle';
 import { routeMeta } from './routes';
 import styles from './AppShell.module.css';
@@ -42,7 +43,11 @@ function isNavActive(to: string, pathname: string, end?: boolean): boolean {
 
 export function AppShell() {
   const { pathname } = useLocation();
+  const { state: batchState } = useBatchAnalysis();
   const { title, announcement } = routeMeta(pathname);
+  const batchProgress = batchState.progress;
+  const batchProcessed = batchProgress?.processed ?? 0;
+  const batchTotal = batchProgress?.total ?? 0;
   const lastAnnouncedPath = useRef(pathname);
   const [routeAnnouncement, setRouteAnnouncement] = useState('');
 
@@ -83,6 +88,19 @@ export function AppShell() {
             })}
           </nav>
           <div className={styles.headerActions}>
+            {batchState.status === 'running' && (
+              <Link
+                to="/games"
+                className={styles.batchLink}
+                aria-label={`Batch analysis running: ${batchProcessed} of ${batchTotal} games done`}
+              >
+                <span className={styles.batchLinkDot} aria-hidden="true" />
+                <span className={styles.batchLinkText}>Analyzing </span>
+                <span>
+                  {batchProcessed}/{batchTotal}
+                </span>
+              </Link>
+            )}
             <Chip tone="green" className={styles.statusChip}>
               Local-only
             </Chip>

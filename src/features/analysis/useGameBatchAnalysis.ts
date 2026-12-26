@@ -20,6 +20,8 @@ export interface UseGameBatchAnalysisOptions {
   createEngine?: () => EngineClient;
   runBatchAnalysis?: typeof analyzeGameBatch;
   thresholds?: ClassificationThresholds;
+  /** Max games analyzed in parallel (defaults to 1). */
+  concurrency?: number;
 }
 
 const IDLE_STATE: BatchAnalysisState = {
@@ -40,9 +42,10 @@ export function useGameBatchAnalysis(options: UseGameBatchAnalysisOptions = {}) 
     createEngine = defaultCreateEngine,
     runBatchAnalysis = analyzeGameBatch,
     thresholds,
+    concurrency = 1,
   } = options;
   const [state, setState] = useState<BatchAnalysisState>(IDLE_STATE);
-  const engineRef = useRef<EngineClient | null>(null);
+  const enginesRef = useRef<EngineClient[]>([]);
   const controllerRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
 
@@ -52,8 +55,10 @@ export function useGameBatchAnalysis(options: UseGameBatchAnalysisOptions = {}) 
       mountedRef.current = false;
       controllerRef.current?.abort();
       controllerRef.current = null;
-      engineRef.current?.dispose();
-      engineRef.current = null;
+      for (const engine of enginesRef.current) {
+        engine.dispose();
+      }
+      enginesRef.current = [];
     };
   }, []);
 
@@ -72,11 +77,15 @@ export function useGameBatchAnalysis(options: UseGameBatchAnalysisOptions = {}) 
       });
 
       try {
-        const engine = engineRef.current ?? createEngine();
-        engineRef.current = engine;
+        const workerCount = Math.max(1, Math.min(concurrency, gameIds.length || 1));
+        while (enginesRef.current.length < workerCount) {
+          enginesRef.current.push(createEngine());
+        }
+        const engines = enginesRef.current.slice(0, workerCount);
         const result = await runBatchAnalysis({
           gameIds,
-          engine,
+          engines,
+          concurrency: workerCount,
           depth,
           force,
           thresholds,
@@ -113,7 +122,7 @@ export function useGameBatchAnalysis(options: UseGameBatchAnalysisOptions = {}) 
         }
       }
     },
-    [createEngine, runBatchAnalysis, thresholds],
+    [concurrency, createEngine, runBatchAnalysis, thresholds],
   );
 
   const cancel = useCallback(() => {

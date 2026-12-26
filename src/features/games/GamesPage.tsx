@@ -12,15 +12,15 @@ import { Pill } from '../../components/ui/Pill';
 import type { AnalysisEntity, GameEntity, GameOutcome, TimeClass } from '../../db/database';
 import { listAnalyses } from '../../db/analysisRepositories';
 import { getProfile, listLibraryGames } from '../../db/repositories';
+import { useBatchAnalysis } from '../analysis/batchAnalysisContext';
 import { analysisStatusLabel } from '../analysis/status';
-import { DEFAULT_ANALYSIS_DEPTH, type EngineClient } from '../analysis/types';
-import { useGameBatchAnalysis } from '../analysis/useGameBatchAnalysis';
+import { DEFAULT_ANALYSIS_DEPTH } from '../analysis/types';
 import { ImportPanel } from '../import/ImportPanel';
 import { ANALYSIS_DEPTH_OPTIONS } from '../settings/model';
 import { profileHandleLabel } from '../settings/profileHandle';
 import { useSettings } from '../settings/useSettings';
 import { BatchAnalysisPanel } from './BatchAnalysisPanel';
-import { filterGames } from './filterGames';
+import { filterGames, type AnalysisFilter } from './filterGames';
 import {
   formatGameDate,
   formatOutcomeLabel,
@@ -33,6 +33,12 @@ import styles from './GamesPage.module.css';
 
 type TimeFilter = TimeClass | 'all';
 type OutcomeFilter = GameOutcome | 'all';
+
+const ANALYSIS_FILTERS: Array<{ value: AnalysisFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'analyzed', label: 'Analyzed' },
+  { value: 'unanalyzed', label: 'Not analyzed' },
+];
 
 const TIME_FILTERS: Array<{ value: TimeFilter; label: string }> = [
   { value: 'all', label: 'All' },
@@ -156,38 +162,39 @@ function LibrarySkeleton({ label }: { label: string }) {
   );
 }
 
-export interface GamesPageProps {
-  createEngine?: () => EngineClient;
-}
-
-export function GamesPage({ createEngine }: GamesPageProps = {}) {
+export function GamesPage() {
   const navigate = useNavigate();
   const { settings, loaded: settingsLoaded } = useSettings();
-  const profile = useLiveQuery(async () => (await getProfile()) ?? null, []);
-  const [showImport, setShowImport] = useState(false);
-  const [importPinned, setImportPinned] = useState(false);
-  const [timeClass, setTimeClass] = useState<TimeFilter>('all');
-  const [outcome, setOutcome] = useState<OutcomeFilter>('all');
-  const [search, setSearch] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
-  const [batchMode, setBatchMode] = useState(false);
-  const [batchDepth, setBatchDepth] = useState<number>(DEFAULT_ANALYSIS_DEPTH);
-  const [selectedGameIds, setSelectedGameIds] = useState<Set<string>>(() => new Set());
   const {
     state: batchState,
     start: startBatchAnalysis,
     cancel: cancelBatch,
     reset: resetBatch,
-  } = useGameBatchAnalysis({ createEngine, thresholds: settings.thresholds });
+  } = useBatchAnalysis();
+  const profile = useLiveQuery(async () => (await getProfile()) ?? null, []);
+  const [showImport, setShowImport] = useState(false);
+  const [importPinned, setImportPinned] = useState(false);
+  const [timeClass, setTimeClass] = useState<TimeFilter>('all');
+  const [outcome, setOutcome] = useState<OutcomeFilter>('all');
+  const [analysisFilter, setAnalysisFilter] = useState<AnalysisFilter>('all');
+  const [search, setSearch] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
+  const [batchMode, setBatchMode] = useState(() => batchState.status !== 'idle');
+  const [batchDepth, setBatchDepth] = useState<number>(DEFAULT_ANALYSIS_DEPTH);
+  const [selectedGameIds, setSelectedGameIds] = useState<Set<string>>(() => new Set());
 
   const allGames = useLiveQuery(async () => listLibraryGames(), []);
   const analyses = useLiveQuery(async () => listAnalyses(), []);
   const analysisByGameId = useMemo(
     () => new Map((analyses ?? []).map((analysis) => [analysis.gameId, analysis])),
     [analyses],
+  );
+  const activeGameIds = useMemo(
+    () => new Set((batchState.progress?.active ?? []).map((item) => item.gameId)),
+    [batchState.progress],
   );
   const selectedIds = useMemo(() => {
     if (!allGames) return selectedGameIds;
@@ -208,12 +215,17 @@ export function GamesPage({ createEngine }: GamesPageProps = {}) {
 
   const games = useMemo(() => {
     if (!allGames) return undefined;
-    return filterGames(allGames, { search, timeClass, outcome, fromDate, toDate });
-  }, [allGames, timeClass, outcome, search, fromDate, toDate]);
+    return filterGames(
+      allGames,
+      { search, timeClass, outcome, analysis: analysisFilter, fromDate, toDate },
+      analysisByGameId,
+    );
+  }, [allGames, timeClass, outcome, analysisFilter, search, fromDate, toDate, analysisByGameId]);
 
   const filtersActive =
     timeClass !== 'all' ||
     outcome !== 'all' ||
+    analysisFilter !== 'all' ||
     search.trim() !== '' ||
     fromDate !== '' ||
     toDate !== '';
@@ -243,6 +255,7 @@ export function GamesPage({ createEngine }: GamesPageProps = {}) {
   const clearFilters = () => {
     setTimeClass('all');
     setOutcome('all');
+    setAnalysisFilter('all');
     setSearch('');
     setFromDate('');
     setToDate('');
@@ -492,6 +505,23 @@ export function GamesPage({ createEngine }: GamesPageProps = {}) {
                     ))}
                   </div>
                 </div>
+                <div className={styles.filterGroup} role="group" aria-label="Filter by analysis">
+                  <span className={styles.filterLabel}>Analysis</span>
+                  <div className={styles.pillRow}>
+                    {ANALYSIS_FILTERS.map((filter) => (
+                      <Pill
+                        key={filter.value}
+                        active={analysisFilter === filter.value}
+                        onClick={() => {
+                          setAnalysisFilter(filter.value);
+                          setPage(1);
+                        }}
+                      >
+                        {filter.label}
+                      </Pill>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -500,7 +530,7 @@ export function GamesPage({ createEngine }: GamesPageProps = {}) {
                 <EmptyState
                   icon={<BoardIcon />}
                   title="No games match these filters"
-                  description="Try adjusting your search, date range, time control or result filters."
+                  description="Try adjusting your search, date range, time control, result or analysis filters."
                   action={
                     <Button variant="secondary" size="sm" onClick={clearFilters}>
                       Clear filters
@@ -523,9 +553,7 @@ export function GamesPage({ createEngine }: GamesPageProps = {}) {
                       game={game}
                       analysis={analysisByGameId.get(game.id)}
                       activelyAnalyzing={
-                        batchMode &&
-                        batchState.status === 'running' &&
-                        batchState.progress?.currentGameId === game.id
+                        batchState.status === 'running' && activeGameIds.has(game.id)
                       }
                       selectionMode={batchMode}
                       selected={selectedIds.has(game.id)}

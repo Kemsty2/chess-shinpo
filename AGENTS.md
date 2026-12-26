@@ -75,7 +75,7 @@ src/
                        MoveList (classification marks), pgn parser, formatting helpers
     analysis/          Stockfish WASM worker wrapper, UCI/FEN helpers, eval math,
                        classification, mistake tags, resumable analyzeGame pipeline,
-                       batchAnalysis runner + useGameBatchAnalysis hook
+                       batchAnalysis runner + concurrency/provider/context + useGameBatchAnalysis
     review/            review helpers (eval formatting/series, best lines, mistake copy),
                        useGameAnalysis, ReviewPanel (trigger/progress/cancel/resume, stats,
                        chart), EvalBar, EvalChart, MistakeCard, LineViewer
@@ -152,17 +152,22 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   `failed`. Classification defaults: win% drop 10 / 20 / 30 → inaccuracy / mistake / blunder;
   engine best move is always `best`; tags only apply to inaccuracy/mistake/blunder. Move rows
   persist the best-play `bestLine` (engine PV in UCI) for the review line viewer.
-- **Batch analysis:** `GamesPage` toggles selection mode (row checkboxes, select page/unanalyzed,
-  depth picker, live progress with a coarse live region, cancel, result/failure summary) and
-  shows per-row status via `analysisStatusLabel` (persisted `running` rows read as paused unless
-  the active batch is on that game). `analyzeGameBatch` (`features/analysis/batchAnalysis.ts`)
-  reuses one engine sequentially, wraps each game's metadata reads and run in per-game error
-  handling, and skips games whose analysis is complete and matches depth + thresholds
-  (including parsed-move and move-row integrity via shared `isGameAnalysisUpToDate`) unless
-  `force` is set. On abort it marks only the in-flight game `cancelled`; unstarted games remain
-  untouched so a later batch resumes them. `useGameBatchAnalysis` owns the engine/abort lifecycle
-  and disposes on unmount; "Select unanalyzed" checks persisted completion at the chosen depth
-  and thresholds.
+- **Batch analysis:** `BatchAnalysisProvider` (`features/analysis/BatchAnalysisProvider.tsx` +
+  `batchAnalysisContext.ts`) wraps `AppRoutes` so a batch keeps running across page navigation
+  and exposes its state to `GamesPage` and the AppShell running indicator. `GamesPage` toggles
+  selection mode (row checkboxes, select page/unanalyzed, depth picker, live progress with a
+  coarse live region, cancel, result/failure summary) and shows per-row status via
+  `analysisStatusLabel` (persisted `running` rows read as paused unless the active batch is on
+  that game). `analyzeGameBatch` (`features/analysis/batchAnalysis.ts`) runs up to
+  `pickBatchConcurrency()` (max 3) games in parallel with an engine pool, wraps each game's
+  metadata reads and run in per-game error handling, and skips games whose analysis is complete
+  and matches depth + thresholds (including parsed-move and move-row integrity via shared
+  `isGameAnalysisUpToDate`) unless `force` is set. On abort it marks only the in-flight games
+  `cancelled`; unstarted games remain untouched so a later batch resumes them.
+  `useGameBatchAnalysis` owns the worker pool/abort lifecycle and disposes every engine on
+  unmount. Library analysis filter (`All | Analyzed | Not analyzed`) is implemented in
+  `filterGames` using the persisted analyses map; "Select unanalyzed" checks persisted completion
+  at the chosen depth and thresholds.
 - **Game review:** `GameDetailPage` live-queries the game, its `analyses` row and `moveEvals`;
   `GameViewer` defaults to the Review tab (analyze CTA when missing, progress/cancel/resume,
   accuracy stats, eval chart, mistake cards), with Moves (classification marks) and Mistakes

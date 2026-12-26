@@ -28,10 +28,13 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
   (`missed_mate`, `allowed_mate`, `missed_capture`, `allowed_capture`, `missed_fork`), and
   per-game progress, cancellation and resume.
 - Batch analysis: select games in the library (or all unanalyzed games matching the current
-  filters), pick Quick or Deep depth, and analyze them one after another with one local engine.
-  Games already analyzed at that depth and thresholds are skipped, failures are reported without
-  stopping the batch, and cancelling saves the in-flight game as paused so the rest can resume
-  later.
+  filters), pick Quick or Deep depth, and analyze them with up to three local engines in
+  parallel (based on available hardware). Games already analyzed at that depth and thresholds
+  are skipped, failures are reported without stopping the batch, and cancelling saves in-flight
+  games as paused so the rest can resume later. The batch keeps running when you move between
+  pages, with a compact running indicator in the header.
+- Library analysis filter: All, Analyzed or Not analyzed, combinable with search, date, time
+  control and result filters.
 - Game review: choose Quick (depth 12) or Deep (depth 18) analysis, watch progress or cancel and
   resume later; review accuracy stats, an interactive evaluation chart, mistake cards with tags
   and explanations, classification marks in the move list, best-line tokens that preview
@@ -102,8 +105,8 @@ handler forwards to chess.com with a server User-Agent:
 `SharedArrayBuffer` or cross-origin isolation, so it runs on mobile Safari. Stockfish engine code
 is GPLv3; see `public/engine/NOTICE.md` and `public/engine/Copying.txt` for source links and the
 license. Analysis code lives in `src/features/analysis/` (`StockfishEngine` worker wrapper,
-`eval` math/classification, `tags` heuristics, `analyzeGame` pipeline, `batchAnalysis` and
-`useGameBatchAnalysis`), review UI in
+`eval` math/classification, `tags` heuristics, `analyzeGame` pipeline, `batchAnalysis`,
+`useGameBatchAnalysis` and the app-level `BatchAnalysisProvider`), review UI in
 `src/features/review/`, puzzle/lesson code in `src/features/puzzles/`, progress stats and
 dashboard in `src/features/progress/`, settings/backup/storage code in
 `src/features/settings/`, and storage helpers in `src/db/analysisRepositories.ts`,

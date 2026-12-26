@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, type GameEntity } from '../../db/database';
 import { getAnalysis } from '../../db/analysisRepositories';
@@ -9,12 +9,13 @@ import { saveSettings } from '../../db/settingsRepositories';
 import { GAME_DRAW, GAME_LOSS, GAME_WIN, USERNAME, makeRecord } from '../../test/fixtures/chesscom';
 import { FakeEngine, NEUTRAL_EVALUATION } from '../../test/fixtures/analysis';
 import { analyzeGame } from '../analysis/analyzeGame';
+import { BatchAnalysisProvider } from '../analysis/BatchAnalysisProvider';
 import type { EngineClient, EngineEvalRequest } from '../analysis/types';
 import { ChesscomApiError } from '../import/chesscom';
 import { mapChesscomGame } from '../import/gameMapper';
 import { syncChesscomGames, type SyncResult } from '../import/sync';
 import { formatGameDate } from './format';
-import { GamesPage, type GamesPageProps } from './GamesPage';
+import { GamesPage } from './GamesPage';
 
 vi.mock('../import/sync', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../import/sync')>();
@@ -36,10 +37,20 @@ function localDateString(unixSeconds: number): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function renderGames(props: GamesPageProps = {}) {
+interface RenderGamesOptions {
+  createEngine?: () => EngineClient;
+  concurrency?: number;
+}
+
+function renderGames(options: RenderGamesOptions = {}) {
   return render(
     <MemoryRouter initialEntries={['/games']}>
-      <GamesPage {...props} />
+      <BatchAnalysisProvider
+        createEngine={options.createEngine}
+        concurrency={options.concurrency ?? 1}
+      >
+        <GamesPage />
+      </BatchAnalysisProvider>
     </MemoryRouter>,
   );
 }
@@ -485,6 +496,59 @@ describe('GamesPage', () => {
     expect(screen.getAllByRole('link')).toHaveLength(3);
   });
 
+  it('filters games by analyzed status', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_LOSS), gameFrom(GAME_WIN)], db);
+    await analyzeGame({
+      gameId: GAME_WIN.uuid!,
+      engine: new FakeEngine(() => NEUTRAL_EVALUATION),
+      depth: 12,
+      db,
+    });
+    renderGames({ createEngine: () => new FakeEngine(() => NEUTRAL_EVALUATION) });
+
+    expect(await screen.findByText('Analyzed · depth 12')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Saved games' });
+    expect(within(list).getByText('Not analyzed')).toBeInTheDocument();
+
+    const group = screen.getByRole('group', { name: 'Filter by analysis' });
+    await user.click(within(group).getByRole('button', { name: 'Analyzed' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1 of 1 game')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: /vs\. priyas/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /vs\. danielk/ })).not.toBeInTheDocument();
+    expect(within(group).getByRole('button', { name: 'Analyzed' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await user.click(within(group).getByRole('button', { name: 'Not analyzed' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1 of 1 game')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: /vs\. danielk/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /vs\. priyas/ })).not.toBeInTheDocument();
+
+    await user.click(within(group).getByRole('button', { name: 'Analyzed' }));
+    await user.type(screen.getByLabelText('Search'), 'no-such-opponent');
+    expect(
+      await screen.findByRole('heading', { name: 'No games match these filters' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1–2 of 2 games')).toBeInTheDocument();
+    });
+    expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByLabelText('Search')).toHaveValue('');
+    expect(screen.getByRole('link', { name: /vs\. priyas/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /vs\. danielk/ })).toBeInTheDocument();
+  });
+
   it('selects games and analyzes them in a batch from the library', async () => {
     const user = userEvent.setup();
     await saveUsername(USERNAME, db);
@@ -543,7 +607,9 @@ describe('GamesPage', () => {
     renderGames({ createEngine: () => new FakeEngine(() => NEUTRAL_EVALUATION) });
 
     expect(await screen.findByText('Analyzed · depth 12')).toBeInTheDocument();
-    expect(screen.getByText('Not analyzed')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Saved games' })).getByText('Not analyzed'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Batch analyze' }));
 
     const depthSelect = screen.getByLabelText('Analysis depth');
@@ -635,6 +701,56 @@ describe('GamesPage', () => {
     });
     expect((await getAnalysis(GAME_LOSS.uuid!))?.status).toBe('done');
     expect((await getAnalysis(GAME_WIN.uuid!))?.status).toBe('done');
+  });
+
+  it('keeps a batch running across page navigation and resumes its summary', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_WIN)], db);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const evaluate = vi.fn(async (request: EngineEvalRequest) => {
+      await gate;
+      return { ...NEUTRAL_EVALUATION, depth: request.depth };
+    });
+    const dispose = vi.fn();
+    const engine: EngineClient = { evaluate, dispose };
+    render(
+      <MemoryRouter initialEntries={['/games']}>
+        <BatchAnalysisProvider createEngine={() => engine} concurrency={1}>
+          <Link to="/other">Go to other page</Link>
+          <Link to="/games">Go to games</Link>
+          <Routes>
+            <Route path="/games" element={<GamesPage />} />
+            <Route path="/other" element={<div>Other page marker</div>} />
+          </Routes>
+        </BatchAnalysisProvider>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('Showing 1 of 1 game');
+    await user.click(screen.getByRole('button', { name: 'Batch analyze' }));
+    await user.click(screen.getByRole('button', { name: 'Select this page' }));
+    await user.click(screen.getByRole('button', { name: 'Analyze 1 game' }));
+    expect(await screen.findByRole('heading', { name: 'Analyzing batch…' })).toBeInTheDocument();
+    await waitFor(() => expect(evaluate).toHaveBeenCalled());
+
+    await user.click(screen.getByRole('link', { name: 'Go to other page' }));
+    expect(screen.getByText('Other page marker')).toBeInTheDocument();
+    expect(dispose).not.toHaveBeenCalled();
+
+    release();
+    await waitFor(async () => {
+      expect((await getAnalysis(GAME_WIN.uuid!))?.status).toBe('done');
+    });
+
+    await user.click(screen.getByRole('link', { name: 'Go to games' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Batch analysis complete' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Analyzed 1 of 1 game.')).toBeInTheDocument();
   });
 
   it('shows an error state when the batch engine cannot start', async () => {

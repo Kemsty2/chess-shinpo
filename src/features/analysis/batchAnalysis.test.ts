@@ -124,6 +124,103 @@ describe('analyzeGameBatch', () => {
     expect(engine.calls).toHaveLength(4);
   });
 
+  it('runs games concurrently with an engine pool and reports both active', async () => {
+    const first = gameFor(PAWN_PGN, 'batch-parallel-first', 1000);
+    const second = gameFor(D4_PGN, 'batch-parallel-second', 2000);
+    await upsertGames([first, second], db);
+    let started = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const makeEngine = () =>
+      new FakeEngine(async (request) => {
+        started += 1;
+        if (started >= 2) release();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            gate,
+            new Promise<never>((_resolve, reject) => {
+              timer = setTimeout(() => reject(new Error('engines did not start together')), 1000);
+            }),
+          ]);
+        } finally {
+          if (timer !== undefined) clearTimeout(timer);
+        }
+        return { ...NEUTRAL_EVALUATION, depth: request.depth };
+      });
+    const engines = [makeEngine(), makeEngine()];
+    const events: BatchAnalysisProgress[] = [];
+
+    const result = await analyzeGameBatch({
+      gameIds: [first.id, second.id],
+      engines,
+      concurrency: 2,
+      depth: 12,
+      db,
+      onProgress: (progress) => events.push(progress),
+    });
+
+    expect(result).toMatchObject({
+      analyzed: 2,
+      skipped: 0,
+      failed: 0,
+      cancelled: 0,
+      notStarted: 0,
+      interrupted: false,
+    });
+    expect(result.results.map((item) => item.gameId)).toEqual([first.id, second.id]);
+    expect(events.some((event) => event.active.length === 2)).toBe(true);
+    expect(engines[0]?.calls.length).toBeGreaterThan(0);
+    expect(engines[1]?.calls.length).toBeGreaterThan(0);
+  });
+
+  it('cancels all in-flight games in a parallel batch and leaves the rest not started', async () => {
+    const first = gameFor(PAWN_PGN, 'batch-parallel-cancel-first', 1000);
+    const second = gameFor(PAWN_PGN, 'batch-parallel-cancel-second', 2000);
+    const third = gameFor(D4_PGN, 'batch-parallel-cancel-third', 3000);
+    await upsertGames([first, second, third], db);
+    const controller = new AbortController();
+    const makeEngine = () =>
+      new FakeEngine(
+        (request) =>
+          new Promise<never>((_resolve, reject) => {
+            const abort = () =>
+              reject(new DOMException('The operation was aborted.', 'AbortError'));
+            if (request.signal?.aborted) abort();
+            else request.signal?.addEventListener('abort', abort, { once: true });
+          }),
+      );
+
+    const result = await analyzeGameBatch({
+      gameIds: [first.id, second.id, third.id],
+      engines: [makeEngine(), makeEngine()],
+      concurrency: 2,
+      depth: 12,
+      db,
+      signal: controller.signal,
+      onProgress: (progress) => {
+        if (progress.active.length === 2) controller.abort();
+      },
+    });
+
+    expect(result).toMatchObject({
+      total: 3,
+      analyzed: 0,
+      skipped: 0,
+      failed: 0,
+      cancelled: 2,
+      notStarted: 1,
+      interrupted: true,
+    });
+    const cancelledIds = result.results
+      .filter((item) => item.status === 'cancelled')
+      .map((item) => item.gameId);
+    expect(cancelledIds).toEqual([first.id, second.id]);
+    expect(await getAnalysis(third.id, db)).toBeNull();
+  });
+
   it('continues after a game fails and records the failure', async () => {
     const goodFirst = gameFor(PAWN_PGN, 'batch-good-first', 1000);
     const broken: GameEntity = {

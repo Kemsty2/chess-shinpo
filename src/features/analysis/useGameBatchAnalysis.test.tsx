@@ -93,7 +93,8 @@ describe('useGameBatchAnalysis', () => {
       depth: 12,
       force: false,
       thresholds,
-      engine,
+      engines: [engine],
+      concurrency: 1,
     });
 
     act(() => {
@@ -105,6 +106,7 @@ describe('useGameBatchAnalysis', () => {
         currentIndex: 0,
         currentCompletedMoves: 0,
         currentTotalMoves: 4,
+        active: [{ gameId: 'game-1', index: 0, completedMoves: 0, totalMoves: 4 }],
         results: [{ gameId: 'game-2', status: 'skipped', error: null }],
       });
     });
@@ -138,7 +140,8 @@ describe('useGameBatchAnalysis', () => {
       depth: 18,
       force: true,
       thresholds,
-      engine,
+      engines: [engine],
+      concurrency: 1,
     });
     await act(async () => {
       secondRun.resolve(batchResult({ total: 1, depth: 18, analyzed: 1, skipped: 0 }));
@@ -267,6 +270,56 @@ describe('useGameBatchAnalysis', () => {
     await waitFor(() => expect(result.current.state.status).toBe('complete'));
   });
 
+  it('creates and reuses a worker pool for parallel batches', async () => {
+    const firstEngine = fakeEngine();
+    const secondEngine = fakeEngine();
+    const thirdEngine = fakeEngine();
+    const createEngine = vi
+      .fn<() => EngineClient>()
+      .mockReturnValueOnce(firstEngine.engine)
+      .mockReturnValueOnce(secondEngine.engine)
+      .mockReturnValueOnce(thirdEngine.engine);
+    const pending = deferred<BatchAnalysisResult>();
+    let captured: AnalyzeGameBatchOptions | undefined;
+    const runBatchAnalysis = vi.fn((options: AnalyzeGameBatchOptions) => {
+      captured = options;
+      return pending.promise;
+    });
+    const { result, unmount } = renderHook(() =>
+      useGameBatchAnalysis({ createEngine, runBatchAnalysis, concurrency: 3 }),
+    );
+
+    act(() => {
+      void result.current.start(['game-1', 'game-2'], 12);
+    });
+    expect(createEngine).toHaveBeenCalledTimes(2);
+    expect(captured).toMatchObject({
+      engines: [firstEngine.engine, secondEngine.engine],
+      concurrency: 2,
+    });
+
+    await act(async () => {
+      pending.resolve(batchResult({ total: 2, analyzed: 2, skipped: 0 }));
+      await pending.promise;
+    });
+    await waitFor(() => expect(result.current.state.status).toBe('complete'));
+
+    act(() => {
+      void result.current.start(['game-1', 'game-2', 'game-3'], 12);
+    });
+    expect(createEngine).toHaveBeenCalledTimes(3);
+    expect(captured).toMatchObject({
+      engines: [firstEngine.engine, secondEngine.engine, thirdEngine.engine],
+      concurrency: 3,
+    });
+    await waitFor(() => expect(result.current.state.status).toBe('complete'));
+
+    unmount();
+    expect(firstEngine.dispose).toHaveBeenCalledTimes(1);
+    expect(secondEngine.dispose).toHaveBeenCalledTimes(1);
+    expect(thirdEngine.dispose).toHaveBeenCalledTimes(1);
+  });
+
   it('aborts and disposes the engine on unmount without updating state after unmount', async () => {
     const { engine, dispose } = fakeEngine();
     const pending = deferred<BatchAnalysisResult>();
@@ -295,6 +348,7 @@ describe('useGameBatchAnalysis', () => {
         currentIndex: 0,
         currentCompletedMoves: 1,
         currentTotalMoves: 4,
+        active: [],
         results: [],
       }),
     ).not.toThrow();

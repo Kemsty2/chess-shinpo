@@ -94,6 +94,11 @@ test('analyzes a batch of games and keeps results after reload', async ({ page }
   await expect(page.getByText('2 games selected')).toBeVisible();
   await page.getByRole('button', { name: 'Analyze 2 games' }).click();
 
+  const primaryNav = page.getByRole('navigation', { name: 'Primary' });
+  await primaryNav.getByRole('link', { name: 'Home' }).click();
+  await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible();
+  await primaryNav.getByRole('link', { name: 'Games' }).click();
+
   await expect(page.getByRole('heading', { name: 'Batch analysis complete' })).toBeVisible({
     timeout: 150_000,
   });
