@@ -80,8 +80,8 @@ test('turns analyzed mistakes into puzzles, lessons and progress', async ({ page
 
   let finished = false;
   for (let index = 0; index < 10 && !finished; index += 1) {
-    await page.getByRole('button', { name: 'Show best move' }).click();
-    await expect(page.getByRole('heading', { name: /^Best move:/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Show solution' }).click();
+    await expect(page.getByRole('button', { name: 'Retry puzzle' })).toBeVisible();
     await expect(page.locator('[data-arrow][data-tone="best"]').first()).toBeVisible();
     await page.getByRole('button', { name: /^(Next puzzle|See results)$/ }).click();
     finished = await page

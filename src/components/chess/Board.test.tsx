@@ -260,6 +260,44 @@ describe('Board component', () => {
     }
   });
 
+  it('supports touch dragging between squares', () => {
+    const onSquareClick = vi.fn();
+    const onSquareDrop = vi.fn();
+    render(
+      <Board
+        fen={START_FEN}
+        interactive
+        onSquareClick={onSquareClick}
+        onSquareDrop={onSquareDrop}
+      />,
+    );
+
+    const e2 = screen.getByRole('button', { name: 'e2, white pawn' });
+    const e4 = screen.getByRole('button', { name: 'e4, empty' });
+    const originalElementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => e4),
+    });
+
+    fireEvent.pointerDown(e2, {
+      pointerId: 3,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(e2, { pointerId: 3, clientX: 10, clientY: 40 });
+    fireEvent.pointerUp(e2, { pointerId: 3, clientX: 10, clientY: 40 });
+    expect(onSquareClick).toHaveBeenCalledWith('e2');
+    expect(onSquareDrop).toHaveBeenCalledWith('e2', 'e4');
+
+    if (originalElementFromPoint) {
+      Object.defineProperty(document, 'elementFromPoint', originalElementFromPoint);
+    } else {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
   it('keeps normal clicks working when the pointer does not drag', () => {
     const onSquareClick = vi.fn();
     const onSquareDrop = vi.fn();

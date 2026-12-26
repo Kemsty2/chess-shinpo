@@ -86,6 +86,10 @@ export function PuzzleSession({
     setSessionState((previous) => {
       const base = previous ?? dueSession;
       if (!base) return previous;
+      const currentId = base.ids[base.index];
+      // Never advance past an unanswered puzzle, even if a caller bypasses
+      // the disabled navigation button.
+      if (!currentId || !base.answers[currentId]) return previous;
       const nextIndex = base.index + 1;
       return nextIndex >= base.ids.length
         ? { ...base, finished: true }
@@ -106,7 +110,6 @@ export function PuzzleSession({
   const answerValues = session ? Object.values(session.answers) : [];
   const solvedCount = answerValues.filter((answer) => answer.correct).length;
   const missedCount = answerValues.filter((answer) => !answer.correct).length;
-  const skippedCount = session ? Math.max(0, session.ids.length - answerValues.length) : 0;
 
   const currentPuzzle =
     session && !session.finished ? puzzlesById.get(session.ids[session.index] ?? '') : undefined;
@@ -133,11 +136,6 @@ export function PuzzleSession({
         <p className={styles.summaryText}>
           Solved {solvedCount} of {session.ids.length}.
         </p>
-        {skippedCount > 0 && (
-          <p className={styles.summaryText}>
-            {skippedCount} {skippedCount === 1 ? 'puzzle' : 'puzzles'} skipped.
-          </p>
-        )}
         {missedCount > 0 && (
           <p className={styles.summaryText}>
             Missed puzzles return in about {relearnMinutes} minutes for another try.
@@ -220,6 +218,7 @@ export function PuzzleSession({
         total={session.ids.length}
         sourceLabel={sourceLabel}
         sourceHref={sourceHref}
+        game={currentGame}
         initialAnswer={currentAnswer}
         autoFocus={hasNavigated}
         onAnswer={(answer) => handleAnswer(currentPuzzle.id, answer)}

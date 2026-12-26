@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -89,7 +90,15 @@ export function Board({
   const [draggingSquare, setDraggingSquare] = useState<string | null>(null);
   const squareRefs = useRef(new Map<string, HTMLButtonElement>());
   const dragRef = useRef<DragState | null>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
   const suppressClickRef = useRef(false);
+
+  useEffect(
+    () => () => {
+      dragCleanupRef.current?.();
+    },
+    [],
+  );
   const hasSquare = (name: string | null): name is string =>
     name !== null && squares.some((square) => square.square === name);
   const activeSquare = hasSquare(rovingSquare)
@@ -144,12 +153,11 @@ export function Board({
     return element?.dataset.square ?? null;
   };
 
-  const finishDrag = (event: ReactPointerEvent<HTMLButtonElement>, allowDrop: boolean) => {
+  const finishDrag = (clientX: number, clientY: number, allowDrop: boolean) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     setDraggingSquare(null);
-    if (!drag.active) return;
+    if (!drag || !drag.active) return;
     // A completed drag still emits a click on the source square in most
     // browsers; swallow that click so it does not toggle the selection off.
     suppressClickRef.current = true;
@@ -157,36 +165,56 @@ export function Board({
       suppressClickRef.current = false;
     }, 0);
     if (!allowDrop) return;
-    const target = squareAtPoint(event.clientX, event.clientY);
+    const target = squareAtPoint(clientX, clientY);
     if (target && target !== drag.from) onSquareDrop?.(drag.from, target);
   };
 
   const handlePointerDown = (squareName: string, event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!interactive || !onSquareDrop) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    dragCleanupRef.current?.();
+    const pointerId = event.pointerId;
     dragRef.current = {
       from: squareName,
-      pointerId: event.pointerId,
+      pointerId,
       startX: event.clientX,
       startY: event.clientY,
       active: false,
     };
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Pointer capture is an enhancement; dragging still works without it.
-    }
-  };
 
-  const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    if (drag.active) return;
-    const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
-    if (distance < DRAG_THRESHOLD_PX) return;
-    drag.active = true;
-    setDraggingSquare(drag.from);
-    onSquareClick?.(drag.from);
+    // Listen on window instead of relying on pointer capture: this keeps the
+    // drag alive when the pointer leaves the source square on any browser.
+    let cleanup = () => {};
+    const handleMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return;
+      const drag = dragRef.current;
+      if (!drag || drag.active) return;
+      const distance = Math.hypot(moveEvent.clientX - drag.startX, moveEvent.clientY - drag.startY);
+      if (distance < DRAG_THRESHOLD_PX) return;
+      drag.active = true;
+      setDraggingSquare(drag.from);
+      onSquareClick?.(drag.from);
+    };
+    const handleUp = (upEvent: PointerEvent) => {
+      if (upEvent.pointerId !== pointerId) return;
+      cleanup();
+      finishDrag(upEvent.clientX, upEvent.clientY, true);
+    };
+    const handleCancel = (cancelEvent: PointerEvent) => {
+      if (cancelEvent.pointerId !== pointerId) return;
+      cleanup();
+      finishDrag(cancelEvent.clientX, cancelEvent.clientY, false);
+    };
+    cleanup = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleCancel);
+      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
+    };
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleCancel);
+    dragCleanupRef.current = cleanup;
   };
 
   return (
@@ -269,10 +297,9 @@ export function Board({
                   }
                   onSquareClick?.(square.square);
                 }}
+                draggable={false}
+                onDragStart={(event) => event.preventDefault()}
                 onPointerDown={(event) => handlePointerDown(square.square, event)}
-                onPointerMove={handlePointerMove}
-                onPointerUp={(event) => finishDrag(event, true)}
-                onPointerCancel={(event) => finishDrag(event, false)}
                 onFocus={() => setRovingSquare(square.square)}
                 onKeyDown={(event) => handleSquareKeyDown(event, square.square)}
               >
