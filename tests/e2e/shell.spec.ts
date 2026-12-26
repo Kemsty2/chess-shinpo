@@ -14,9 +14,11 @@ test('shell loads and navigates between pages', async ({ page }) => {
   await expect(page).toHaveURL(/\/games$/);
   await expect(page.getByRole('heading', { name: 'Your games' })).toBeVisible();
 
-  await primaryNav.getByRole('link', { name: 'Puzzles' }).click();
+  await primaryNav.getByRole('link', { name: 'Practice' }).click();
   await expect(page).toHaveURL(/\/puzzles$/);
   await expect(page.getByRole('heading', { name: 'Your puzzles' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Practice sections' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Lessons' })).toHaveAttribute('href', '/lessons');
 
   await primaryNav.getByRole('link', { name: 'Progress' }).click();
   await expect(page).toHaveURL(/\/progress$/);

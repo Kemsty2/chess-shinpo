@@ -122,6 +122,7 @@ function LoadedViewer({
   createEngine,
   runAnalysis,
   settings,
+  autoAnalyzeDepth,
 }: {
   game: GameEntity;
   parsed: ParsedGame;
@@ -130,6 +131,7 @@ function LoadedViewer({
   createEngine?: () => EngineClient;
   runAnalysis?: RunAnalysis;
   settings: AppSettings;
+  autoAnalyzeDepth?: number;
 }) {
   const navigate = useNavigate();
   const moves = parsed.moves;
@@ -149,6 +151,11 @@ function LoadedViewer({
     runAnalysis,
     thresholds: settings.thresholds,
   });
+
+  useEffect(() => {
+    if (!autoAnalyzeDepth || analysis !== null) return;
+    void analyze(autoAnalyzeDepth);
+  }, [analysis, analyze, autoAnalyzeDepth]);
 
   const moveEvalsByPly = useMemo(
     () => new Map(moveEvals.map((row) => [row.ply, row])),
@@ -420,6 +427,8 @@ function LoadedViewer({
               onCancel={cancel}
               onOpenMistakes={() => setActiveTab('mistakes')}
               onOpenMoves={() => setActiveTab('moves')}
+              onPractice={() => navigate('/puzzles')}
+              onAnalyzeAnother={() => navigate('/games')}
               defaultDepth={settings.analysisDepth}
             />
           )}
@@ -512,6 +521,7 @@ export interface GameViewerProps {
   createEngine?: () => EngineClient;
   runAnalysis?: RunAnalysis;
   settings?: AppSettings;
+  autoAnalyzeDepth?: number;
 }
 
 export function GameViewer({
@@ -521,6 +531,7 @@ export function GameViewer({
   createEngine,
   runAnalysis,
   settings = DEFAULT_SETTINGS,
+  autoAnalyzeDepth,
 }: GameViewerProps) {
   const navigate = useNavigate();
   const parsedResult = useMemo(() => {
@@ -554,6 +565,7 @@ export function GameViewer({
       createEngine={createEngine}
       runAnalysis={runAnalysis}
       settings={settings}
+      autoAnalyzeDepth={autoAnalyzeDepth}
     />
   );
 }

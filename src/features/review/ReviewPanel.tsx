@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, ErrorState } from '../../components/ui/Feedback';
-import { CheckIcon, PlayIcon } from '../../components/ui/icons';
+import { ArrowRightIcon, CheckIcon, PlayIcon } from '../../components/ui/icons';
 import { Pill } from '../../components/ui/Pill';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { AnalysisEntity, MoveEvalEntity } from '../../db/database';
@@ -29,6 +29,8 @@ export interface ReviewPanelProps {
   onCancel: () => void;
   onOpenMistakes: () => void;
   onOpenMoves: () => void;
+  onPractice: () => void;
+  onAnalyzeAnother: () => void;
   defaultDepth?: number;
 }
 
@@ -69,6 +71,8 @@ export function ReviewPanel({
   onCancel,
   onOpenMistakes,
   onOpenMoves,
+  onPractice,
+  onAnalyzeAnother,
   defaultDepth,
 }: ReviewPanelProps) {
   const [selectedDepth, setSelectedDepth] = useState(
@@ -238,6 +242,33 @@ export function ReviewPanel({
             )}
           </div>
           <div className={styles.cardList}>{mistakeCards}</div>
+        </div>
+      )}
+
+      {complete && mistakes.length > 0 && (
+        <div className={styles.nextStepCard}>
+          <h2 className={styles.sectionTitle}>Turn these mistakes into practice</h2>
+          <p className={styles.ctaText}>
+            {mistakes.length === 1
+              ? 'Your mistake is now a scheduled puzzle, with a theme lesson built from the same position.'
+              : `Your ${mistakes.length} mistakes are now scheduled puzzles, with theme lessons built from the same positions.`}
+          </p>
+          <div className={styles.nextStepActions}>
+            <Button variant="accent" iconRight={<ArrowRightIcon />} onClick={onPractice}>
+              Practice these mistakes
+            </Button>
+            <Button variant="secondary" onClick={onAnalyzeAnother}>
+              Analyze another game
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {complete && mistakes.length === 0 && (
+        <div className={styles.nextStepActions}>
+          <Button variant="secondary" onClick={onAnalyzeAnother}>
+            Analyze another game
+          </Button>
         </div>
       )}
     </div>

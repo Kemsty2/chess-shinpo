@@ -30,7 +30,7 @@ describe('App shell', () => {
     const primaryNav = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(primaryNav).getByRole('link', { name: 'Home' })).toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Games' })).toBeInTheDocument();
-    expect(within(primaryNav).getByRole('link', { name: 'Puzzles' })).toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Practice' })).toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Progress' })).toBeInTheDocument();
 
     const mobileNav = document.querySelector<HTMLElement>('nav[aria-label="Primary mobile"]');
@@ -76,7 +76,7 @@ describe('App shell', () => {
     expect(screen.getByRole('heading', { name: 'Your games' })).toBeInTheDocument();
     expect(await screen.findByLabelText('Chess.com username')).toBeInTheDocument();
 
-    await user.click(within(primaryNav).getByRole('link', { name: 'Puzzles' }));
+    await user.click(within(primaryNav).getByRole('link', { name: 'Practice' }));
     expect(screen.getByRole('heading', { name: 'Your puzzles' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
 
@@ -88,9 +88,6 @@ describe('App shell', () => {
 
     await user.click(within(primaryNav).getByRole('link', { name: 'Home' }));
     expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
-
-    await user.click(await screen.findByRole('button', { name: 'Go to games' }));
-    expect(screen.getByRole('heading', { name: 'Your games' })).toBeInTheDocument();
     expect(await screen.findByLabelText('Chess.com username')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: /Chess Shinpo/ }));

@@ -61,7 +61,16 @@ describe('HomePage', () => {
       await screen.findByRole('heading', { name: 'Turn your last game into your next lesson.' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'How it works' })).toBeInTheDocument();
-    expect(screen.getByText(/Connect your public chess.com username/)).toBeInTheDocument();
+    expect(screen.getByText(/Connect chess.com or Lichess/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Import your games' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Chess.com username')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Chess.com' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Lichess' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'PGN file' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Preview theme lessons/ })).toHaveAttribute(
+      'href',
+      '/lessons',
+    );
     expect(
       screen.getByRole('heading', { name: 'Everything you need to improve' }),
     ).toBeInTheDocument();
@@ -187,6 +196,7 @@ describe('HomePage', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Protect your local library' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Review last game' }));
     expect(await screen.findByText('Game detail marker')).toBeInTheDocument();
   });
@@ -204,7 +214,7 @@ describe('HomePage', () => {
         'Not analyzed yet. Run Stockfish locally to find the moments that decided this game.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open games' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyze latest game' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Analyze last game' }));
     expect(await screen.findByText('Game detail marker')).toBeInTheDocument();
   });
@@ -233,15 +243,38 @@ describe('HomePage', () => {
     expect(screen.getByText('Games marker')).toBeInTheDocument();
   });
 
-  it('shows the sync-first hero when a profile has no games yet', async () => {
+  it('keeps first-run onboarding when a profile has no games yet', async () => {
     await saveUsername('alexmorgan');
     renderHome();
 
     expect(
+      await screen.findByRole('heading', { name: 'Welcome to Chess Shinpo' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Welcome back, @alexmorgan' }),
+    ).not.toBeInTheDocument();
+    expect(
       await screen.findByRole('heading', { name: 'Your library is ready for its first game.' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Welcome back, @alexmorgan' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Go to games' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Chess.com username')).toHaveValue('alexmorgan');
+    expect(screen.getByRole('button', { name: 'Sync games' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Go to games' })).not.toBeInTheDocument();
+  });
+
+  it('explains when a completed sync found no public standard games', async () => {
+    await db.profile.put({
+      id: 'local',
+      chesscomUsername: 'alexmorgan',
+      lastSyncedAt: 1767225600000,
+      updatedAt: 1,
+    });
+    renderHome();
+
+    expect(
+      await screen.findByText(
+        'No public standard games were found for @alexmorgan. Check the spelling, or try another import source below.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows the daily puzzle, theme mastery and activity widgets on the dashboard', async () => {

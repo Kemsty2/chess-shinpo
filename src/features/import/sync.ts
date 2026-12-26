@@ -9,7 +9,7 @@ import {
   setLastSyncedAt,
   upsertGames,
 } from '../../db/repositories';
-import { fetchArchives, fetchMonthlyGames, throwIfAborted } from './chesscom';
+import { fetchArchives, fetchMonthlyGames, isAbortError, throwIfAborted } from './chesscom';
 import { mapChesscomGames } from './gameMapper';
 
 export type MonthsBack = number | 'all';
@@ -40,6 +40,19 @@ export interface SyncResult {
   savedGames: number;
   skippedGames: number;
   totalGames: number;
+}
+
+/** Thrown when a sync fails partway through after some months were already imported. */
+export class SyncInterruptedError extends Error {
+  readonly partial: SyncResult;
+  readonly causeError: unknown;
+
+  constructor(partial: SyncResult, causeError: unknown) {
+    super('Sync interrupted');
+    this.name = 'SyncInterruptedError';
+    this.partial = partial;
+    this.causeError = causeError;
+  }
 }
 
 const DEFAULT_MONTHS_BACK = 6;
@@ -115,36 +128,52 @@ export async function syncChesscomGames(options: SyncOptions): Promise<SyncResul
   const monthTotal = toFetch.length;
 
   for (const archiveUrl of toFetch) {
-    throwIfAborted(signal);
-    onProgress?.({
-      stage: 'fetching',
-      completedMonths,
-      monthTotal,
-      savedGames,
-      skippedGames,
-      archiveUrl,
-    });
+    try {
+      throwIfAborted(signal);
+      onProgress?.({
+        stage: 'fetching',
+        completedMonths,
+        monthTotal,
+        savedGames,
+        skippedGames,
+        archiveUrl,
+      });
 
-    const records = await fetchMonthlyGames(archiveUrl, username, { fetchImpl, signal });
-    const importedAt = now();
-    const { games, skipped } = mapChesscomGames(records, username, importedAt);
-    await upsertGames(games, db);
-    await recordSyncedMonth(
-      { url: archiveUrl, username, fetchedAt: importedAt, gameCount: games.length },
-      db,
-    );
+      const records = await fetchMonthlyGames(archiveUrl, username, { fetchImpl, signal });
+      const importedAt = now();
+      const { games, skipped } = mapChesscomGames(records, username, importedAt);
+      await upsertGames(games, db);
+      await recordSyncedMonth(
+        { url: archiveUrl, username, fetchedAt: importedAt, gameCount: games.length },
+        db,
+      );
 
-    savedGames += games.length;
-    skippedGames += skipped;
-    completedMonths += 1;
-    onProgress?.({
-      stage: 'saving',
-      completedMonths,
-      monthTotal,
-      savedGames,
-      skippedGames,
-      archiveUrl,
-    });
+      savedGames += games.length;
+      skippedGames += skipped;
+      completedMonths += 1;
+      onProgress?.({
+        stage: 'saving',
+        completedMonths,
+        monthTotal,
+        savedGames,
+        skippedGames,
+        archiveUrl,
+      });
+    } catch (error) {
+      if (isAbortError(error)) throw error;
+      const totalGames = await getLibraryGameCount(db);
+      throw new SyncInterruptedError(
+        {
+          username,
+          monthsFetched: completedMonths,
+          monthsSkipped,
+          savedGames,
+          skippedGames,
+          totalGames,
+        },
+        error,
+      );
+    }
   }
 
   const timestamp = now();

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/database';
 import { saveAnalysis, saveMoveEvals } from '../../db/analysisRepositories';
 import { listReviewEvents, listPuzzles } from '../../db/puzzleRepositories';
-import { upsertGames } from '../../db/repositories';
+import { saveUsername, upsertGames } from '../../db/repositories';
 import { makeAnalysis, makeGame, makeMove, makePuzzle } from '../../test/fixtures/puzzles';
 import { PuzzlesPage } from './PuzzlesPage';
 
@@ -57,8 +57,10 @@ function renderPuzzles(path = '/puzzles') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
+        <Route path="/" element={<div>Home marker</div>} />
         <Route path="/puzzles" element={<PuzzlesPage />} />
         <Route path="/games" element={<div>Games marker</div>} />
+        <Route path="/games/:gameId" element={<div>Game detail marker</div>} />
         <Route path="/lessons" element={<div>Lessons marker</div>} />
       </Routes>
     </MemoryRouter>,
@@ -74,7 +76,7 @@ afterEach(async () => {
 });
 
 describe('PuzzlesPage', () => {
-  it('shows loading then an empty state that links to the game library', async () => {
+  it('shows loading then an empty state that routes to the next onboarding step', async () => {
     const user = userEvent.setup();
     renderPuzzles();
 
@@ -82,8 +84,19 @@ describe('PuzzlesPage', () => {
     expect(await screen.findByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lessons' })).toHaveAttribute('href', '/lessons');
 
-    await user.click(screen.getByRole('button', { name: 'Review a game' }));
-    expect(screen.getByText('Games marker')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Import games' }));
+    expect(screen.getByText('Home marker')).toBeInTheDocument();
+  });
+
+  it('deep-links the empty state to the latest unanalyzed game', async () => {
+    const user = userEvent.setup();
+    await saveUsername('alexmorgan', db);
+    await upsertGames([makeGame()], db);
+    renderPuzzles();
+
+    expect(await screen.findByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Analyze latest game' }));
+    expect(screen.getByText('Game detail marker')).toBeInTheDocument();
   });
 
   it('builds puzzles from analyzed games and records a solved review', async () => {

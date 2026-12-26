@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { THEME_STORAGE_KEY } from '../../app/theme-context';
 import { ThemeProvider } from '../../app/ThemeProvider';
@@ -35,7 +36,9 @@ async function clearDb() {
 function renderSettings() {
   return render(
     <ThemeProvider>
-      <SettingsPage />
+      <MemoryRouter initialEntries={['/settings']}>
+        <SettingsPage />
+      </MemoryRouter>
     </ThemeProvider>,
   );
 }

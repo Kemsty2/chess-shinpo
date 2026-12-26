@@ -26,6 +26,7 @@ function renderViewer(
       <Routes>
         <Route path="/games/:gameId" element={<GameViewer game={game} {...props} />} />
         <Route path="/games" element={<div>Games list marker</div>} />
+        <Route path="/puzzles" element={<div>Practice marker</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -343,6 +344,48 @@ describe('GameViewer', () => {
     renderViewer(unanalyzed, '/games/test');
     await user.click(screen.getAllByRole('button', { name: 'Mistakes' }).at(-1)!);
     expect(screen.getByText('No mistakes to show yet')).toBeInTheDocument();
+  });
+
+  it('links a completed analysis with mistakes to practice and another game', async () => {
+    const user = userEvent.setup();
+    const game = gameFrom(GAME_LOSS);
+    const { analysis, moveEvals } = analyzedGame(game);
+
+    const first = renderViewer(game, '/games/test', { analysis, moveEvals });
+    expect(
+      screen.getByRole('heading', { name: 'Turn these mistakes into practice' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Practice these mistakes' }));
+    expect(screen.getByText('Practice marker')).toBeInTheDocument();
+    first.unmount();
+
+    renderViewer(game, '/games/test', { analysis, moveEvals });
+    await user.click(screen.getByRole('button', { name: 'Analyze another game' }));
+    expect(screen.getByText('Games list marker')).toBeInTheDocument();
+  });
+
+  it('auto-starts quick analysis from a next-step link', async () => {
+    const game = gameFrom(GAME_LOSS);
+    let captured: AnalyzeGameOptions | undefined;
+    const engine: EngineClient = { evaluate: vi.fn(), dispose: vi.fn() };
+    const runAnalysis = vi.fn((options: AnalyzeGameOptions) => {
+      captured = options;
+      return new Promise<never>((_resolve, reject) => {
+        options.signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        });
+      });
+    }) as unknown as GameViewerProps['runAnalysis'];
+
+    renderViewer(game, '/games/test', {
+      createEngine: () => engine,
+      runAnalysis,
+      autoAnalyzeDepth: 12,
+    });
+
+    expect(await screen.findByText('Analyzing game…')).toBeInTheDocument();
+    expect(runAnalysis).toHaveBeenCalledTimes(1);
+    expect(captured).toMatchObject({ gameId: game.id, depth: 12, engine });
   });
 
   it('starts analysis at the chosen depth, streams progress and cancels', async () => {

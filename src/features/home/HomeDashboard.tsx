@@ -1,10 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
+import { analyzeLatestHref } from '../games/nextStep';
 import { buildAccuracyTrend, buildRecentActivity } from '../progress/stats';
 import { ActivityCard } from './ActivityCard';
 import { AccuracyTrendCard } from './AccuracyTrendCard';
 import { DailyPuzzleCard } from './DailyPuzzleCard';
+import { KeepDataCard } from './KeepDataCard';
 import { LastGameCard } from './LastGameCard';
 import { QuickActions } from './QuickActions';
 import { RecentGamesCard } from './RecentGamesCard';
@@ -29,6 +31,7 @@ export function HomeDashboard({ snapshot }: { snapshot: HomeSnapshot }) {
   const activity = buildRecentActivity(snapshot.analyses, snapshot.games, snapshot.events, 4);
   const dailyPuzzle = pickDailyPuzzle(snapshot.puzzles, snapshot.now);
   const hasPuzzles = snapshot.puzzles.length > 0;
+  const latestGameId = recent[0]?.game.id ?? null;
 
   return (
     <>
@@ -54,8 +57,11 @@ export function HomeDashboard({ snapshot }: { snapshot: HomeSnapshot }) {
               </p>
             </div>
             <div className={styles.cardActions}>
-              <Button variant="secondary" onClick={() => navigate('/games')}>
-                Open games
+              <Button
+                variant="secondary"
+                onClick={() => navigate(latestGameId ? analyzeLatestHref(latestGameId) : '/games')}
+              >
+                Analyze latest game
               </Button>
             </div>
           </Card>
@@ -86,6 +92,8 @@ export function HomeDashboard({ snapshot }: { snapshot: HomeSnapshot }) {
           <ActivityCard items={activity} />
         </div>
       </div>
+
+      <KeepDataCard />
     </>
   );
 }

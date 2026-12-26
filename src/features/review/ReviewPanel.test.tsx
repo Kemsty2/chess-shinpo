@@ -79,6 +79,8 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     onCancel: vi.fn(),
     onOpenMistakes: vi.fn(),
     onOpenMoves: vi.fn(),
+    onPractice: vi.fn(),
+    onAnalyzeAnother: vi.fn(),
     ...overrides,
   };
   return { ...render(<ReviewPanel {...props} />), props };
@@ -168,6 +170,8 @@ describe('ReviewPanel', () => {
         onCancel={vi.fn()}
         onOpenMistakes={vi.fn()}
         onOpenMoves={vi.fn()}
+        onPractice={vi.fn()}
+        onAnalyzeAnother={vi.fn()}
       />,
     );
     expect(screen.getByText('Preparing analysis at depth 18…')).toBeInTheDocument();
@@ -185,6 +189,8 @@ describe('ReviewPanel', () => {
         onCancel={vi.fn()}
         onOpenMistakes={vi.fn()}
         onOpenMoves={vi.fn()}
+        onPractice={vi.fn()}
+        onAnalyzeAnother={vi.fn()}
       />,
     );
     expect(screen.getByText('Cancelling analysis…')).toBeInTheDocument();
@@ -313,5 +319,34 @@ describe('ReviewPanel', () => {
     expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Review moves' }));
     expect(props.onOpenMoves).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Analyze another game' }));
+    expect(props.onAnalyzeAnother).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers practice and another-game actions when analysis completes with mistakes', async () => {
+    const user = userEvent.setup();
+    const { props } = renderPanel({
+      parsed: parsePgn('[Event "Test"]\n\n1. e4 e5 *'),
+      analysis: analysis({ totalMoves: 2, analyzedMoves: 2 }),
+      moveEvals: [
+        move({ ply: 1, classification: 'best' }),
+        move({
+          ply: 2,
+          moveNumber: 1,
+          color: 'b',
+          san: 'e5',
+          classification: 'blunder',
+          bestMoveSan: 'e5',
+        }),
+      ],
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Turn these mistakes into practice' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Practice these mistakes' }));
+    expect(props.onPractice).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Analyze another game' }));
+    expect(props.onAnalyzeAnother).toHaveBeenCalledTimes(1);
   });
 });

@@ -58,6 +58,7 @@ test('analyzes a game locally and keeps the review after reload', async ({ page 
 
   await page.goto('/games');
   await page.getByLabel('Chess.com username').fill('testuser');
+  await page.getByRole('button', { name: 'More options' }).click();
   await page.getByRole('button', { name: '3 months' }).click();
   await page.getByRole('button', { name: 'Sync games' }).click();
   await expect(

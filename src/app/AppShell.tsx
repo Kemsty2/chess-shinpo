@@ -26,9 +26,13 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Home', end: true, Icon: HomeIcon },
   { to: '/games', label: 'Games', Icon: BoardIcon },
-  { to: '/puzzles', label: 'Puzzles', Icon: PuzzleIcon },
+  { to: '/puzzles', label: 'Practice', Icon: PuzzleIcon },
   { to: '/progress', label: 'Progress', Icon: ProgressIcon },
 ];
+
+function isPracticePath(pathname: string): boolean {
+  return pathname === '/lessons' || pathname.startsWith('/lessons/');
+}
 
 export function AppShell() {
   const { pathname } = useLocation();
@@ -63,7 +67,13 @@ export function AppShell() {
                 key={to}
                 to={to}
                 end={end}
-                className={({ isActive }) => cx(styles.navLink, isActive && styles.navLinkActive)}
+                className={({ isActive }) =>
+                  cx(
+                    styles.navLink,
+                    (isActive || (to === '/puzzles' && isPracticePath(pathname))) &&
+                      styles.navLinkActive,
+                  )
+                }
               >
                 {label}
               </NavLink>
@@ -99,7 +109,13 @@ export function AppShell() {
             to={to}
             end={end}
             aria-label={label}
-            className={({ isActive }) => cx(styles.bottomTab, isActive && styles.bottomTabActive)}
+            className={({ isActive }) =>
+              cx(
+                styles.bottomTab,
+                (isActive || (to === '/puzzles' && isPracticePath(pathname))) &&
+                  styles.bottomTabActive,
+              )
+            }
           >
             <Icon />
             <span className="sr-only">{label}</span>

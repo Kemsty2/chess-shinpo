@@ -114,6 +114,12 @@ export default defineConfig({
             icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
           },
           {
+            name: 'Lessons',
+            short_name: 'Lessons',
+            url: '/lessons',
+            icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
             name: 'Progress',
             short_name: 'Progress',
             url: '/progress',

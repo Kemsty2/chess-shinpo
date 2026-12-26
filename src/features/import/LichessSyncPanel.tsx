@@ -13,6 +13,12 @@ import styles from './SyncPanel.module.css';
 
 export interface LichessSyncPanelProps {
   profile: ProfileEntity | null;
+  latestGameId?: string | null;
+  browseLabel?: string;
+  onOpenGame?: (gameId: string) => void;
+  onBrowseLibrary?: () => void;
+  onComplete?: () => void;
+  onSyncingChange?: (syncing: boolean) => void;
 }
 
 const RANGES: Array<{ value: MonthsBack; label: string }> = [
@@ -24,15 +30,19 @@ const RANGES: Array<{ value: MonthsBack; label: string }> = [
 
 const USERNAME_ERROR = 'Enter a valid Lichess username (letters, numbers, _ or -).';
 
-type SyncStatus = 'idle' | 'syncing' | 'success' | 'error';
+type SyncStatus = 'idle' | 'syncing' | 'success' | 'info' | 'error';
 
 function plural(count: number, singular: string, pluralForm: string): string {
   return count === 1 ? singular : pluralForm;
 }
 
+function rangeLabel(monthsBack: MonthsBack): string {
+  return monthsBack === 'all' ? 'All months' : `Last ${monthsBack} months`;
+}
+
 function successMessage(result: LichessSyncResult): string {
   if (result.savedGames === 0) {
-    return `No standard Lichess games found for ${result.username} in this range.`;
+    return `No standard Lichess games found for ${result.username} in this range. Try a wider range or pick another source.`;
   }
   const skipped = result.skippedGames > 0 ? `, ${result.skippedGames} skipped` : '';
   const capped = result.capped
@@ -44,7 +54,15 @@ function successMessage(result: LichessSyncResult): string {
   );
 }
 
-export function LichessSyncPanel({ profile }: LichessSyncPanelProps) {
+export function LichessSyncPanel({
+  profile,
+  latestGameId = null,
+  browseLabel = 'View library',
+  onOpenGame,
+  onBrowseLibrary,
+  onComplete,
+  onSyncingChange,
+}: LichessSyncPanelProps) {
   const profileUsername = profile?.lichessUsername ?? '';
   const [username, setUsername] = useState(profileUsername);
   // Follow profile changes (backup restore, clear data, first sync) without
@@ -59,6 +77,7 @@ export function LichessSyncPanel({ profile }: LichessSyncPanelProps) {
   const [progress, setProgress] = useState<SyncProgress | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const [showOptions, setShowOptions] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -96,6 +115,7 @@ export function LichessSyncPanel({ profile }: LichessSyncPanelProps) {
     setMessage(null);
     setInlineError(null);
     setProgress(null);
+    onSyncingChange?.(true);
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -108,10 +128,11 @@ export function LichessSyncPanel({ profile }: LichessSyncPanelProps) {
         onProgress: setProgress,
       });
       setMessage(successMessage(result));
-      setStatus('success');
+      setStatus(result.savedGames === 0 ? 'info' : 'success');
+      onComplete?.();
     } catch (error) {
       if (isAbortError(error)) {
-        setStatus('idle');
+        setStatus('info');
         setMessage('Sync cancelled. Your existing library is unchanged.');
         return;
       }
@@ -120,6 +141,7 @@ export function LichessSyncPanel({ profile }: LichessSyncPanelProps) {
     } finally {
       abortRef.current = null;
       setProgress(null);
+      onSyncingChange?.(false);
     }
   };
 
@@ -138,6 +160,8 @@ export function LichessSyncPanel({ profile }: LichessSyncPanelProps) {
   const invalidInput = status === 'error' && inlineError === USERNAME_ERROR;
   const matchesProfile =
     profile !== null && profile.lichessUsername === username.trim().toLowerCase();
+  const showSuccess = status === 'success';
+  const showInfo = status === 'info';
 
   return (
     <section className={styles.panel} aria-label="Sync Lichess games">
@@ -178,21 +202,39 @@ export function LichessSyncPanel({ profile }: LichessSyncPanelProps) {
           </p>
         </div>
 
-        <fieldset className={styles.rangeField} disabled={syncing}>
-          <legend className={styles.label}>How far back</legend>
-          <div className={styles.pillRow}>
-            {RANGES.map((range) => (
-              <Pill
-                key={String(range.value)}
-                active={monthsBack === range.value}
-                disabled={syncing}
-                onClick={() => handleRangeChange(range.value)}
-              >
-                {range.label}
-              </Pill>
-            ))}
-          </div>
-        </fieldset>
+        <div className={styles.optionsRow}>
+          <span className={styles.rangeSummary}>{rangeLabel(monthsBack)}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={showOptions}
+            disabled={syncing}
+            onClick={() => setShowOptions((open) => !open)}
+          >
+            {showOptions ? 'Hide options' : 'More options'}
+          </Button>
+        </div>
+
+        {showOptions && (
+          <fieldset className={styles.rangeField} disabled={syncing}>
+            <legend className={styles.label}>How far back</legend>
+            <div className={styles.pillRow}>
+              {RANGES.map((range) => (
+                <Pill
+                  key={String(range.value)}
+                  active={monthsBack === range.value}
+                  disabled={syncing}
+                  onClick={() => handleRangeChange(range.value)}
+                >
+                  {range.label}
+                </Pill>
+              ))}
+            </div>
+            <p className={styles.help}>
+              6 months is usually enough to start. All fetches up to the latest 1000 games.
+            </p>
+          </fieldset>
+        )}
 
         {syncing && (
           <div className={styles.syncing} role="status" aria-live="polite">
@@ -209,14 +251,48 @@ export function LichessSyncPanel({ profile }: LichessSyncPanelProps) {
         {inlineError && (
           <div className={styles.errorBanner} role="alert">
             <AlertIcon />
-            <span>{inlineError}</span>
+            <div className={styles.bannerBody}>
+              <span>{inlineError}</span>
+              {!invalidInput && !syncing && (
+                <div className={styles.bannerActions}>
+                  <Button variant="secondary" size="sm" onClick={() => void runSync()}>
+                    Try again
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
-        {message && !syncing && (
-          <div className={styles.successBanner} role="status" aria-live="polite">
-            <CheckIcon />
-            <span>{message}</span>
+        {message && !syncing && (showSuccess || showInfo) && (
+          <div
+            className={showSuccess ? styles.successBanner : styles.infoBanner}
+            role="status"
+            aria-live="polite"
+          >
+            {showSuccess ? <CheckIcon /> : <AlertIcon />}
+            <div className={styles.bannerBody}>
+              <span>{message}</span>
+              {showSuccess && (latestGameId || onBrowseLibrary) && (
+                <div className={styles.bannerActions}>
+                  {latestGameId && onOpenGame && (
+                    <Button
+                      variant="accent"
+                      size="sm"
+                      iconRight={<ArrowRightIcon />}
+                      onClick={() => onOpenGame(latestGameId)}
+                    >
+                      Analyze latest game
+                    </Button>
+                  )}
+                  {onBrowseLibrary && (
+                    <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
+                      {browseLabel}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </form>

@@ -19,7 +19,7 @@ import {
   createFetchMock,
   fakeResponse,
 } from '../../test/fixtures/chesscom';
-import { selectArchives, syncChesscomGames, type SyncProgress } from './sync';
+import { SyncInterruptedError, selectArchives, syncChesscomGames, type SyncProgress } from './sync';
 
 let db: ChessShinpoDB;
 
@@ -229,15 +229,23 @@ describe('syncChesscomGames', () => {
       },
     });
 
-    await expect(
-      syncChesscomGames({
-        username: USERNAME,
-        monthsBack: 2,
-        fetchImpl,
-        db,
-        now: () => NOW,
-      }),
-    ).rejects.toMatchObject({ code: 'not_found' });
+    const error = await syncChesscomGames({
+      username: USERNAME,
+      monthsBack: 2,
+      fetchImpl,
+      db,
+      now: () => NOW,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SyncInterruptedError);
+    const interrupted = error as SyncInterruptedError;
+    expect(interrupted.partial).toMatchObject({
+      username: USERNAME,
+      monthsFetched: 1,
+      savedGames: 3,
+      totalGames: 3,
+    });
+    expect(interrupted.causeError).toMatchObject({ code: 'not_found' });
 
     expect((await getProfile(db))?.lastSyncedAt).toBeNull();
     expect(await getGameCount(USERNAME, db)).toBe(3);

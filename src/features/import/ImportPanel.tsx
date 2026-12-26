@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { cx } from '../../components/ui/cx';
 import type { ProfileEntity } from '../../db/database';
 import { LichessSyncPanel } from './LichessSyncPanel';
 import { PgnImportPanel } from './PgnImportPanel';
@@ -15,9 +16,25 @@ const TABS: Array<{ id: ImportTab; label: string }> = [
 
 export interface ImportPanelProps {
   profile: ProfileEntity | null;
+  variant?: 'default' | 'onboarding';
+  latestGameId?: string | null;
+  browseLabel?: string;
+  onOpenGame?: (gameId: string) => void;
+  onBrowseLibrary?: () => void;
+  onComplete?: () => void;
+  onSyncingChange?: (syncing: boolean) => void;
 }
 
-export function ImportPanel({ profile }: ImportPanelProps) {
+export function ImportPanel({
+  profile,
+  variant = 'default',
+  latestGameId = null,
+  browseLabel = 'View library',
+  onOpenGame,
+  onBrowseLibrary,
+  onComplete,
+  onSyncingChange,
+}: ImportPanelProps) {
   const [activeTab, setActiveTab] = useState<ImportTab>('chesscom');
   const tabRefs = useRef<Partial<Record<ImportTab, HTMLButtonElement | null>>>({});
 
@@ -39,8 +56,19 @@ export function ImportPanel({ profile }: ImportPanelProps) {
     if (next) selectTab(next.id);
   };
 
+  const shared = {
+    latestGameId,
+    browseLabel,
+    onOpenGame,
+    onBrowseLibrary,
+    onComplete,
+    onSyncingChange,
+  };
+
   return (
-    <div className={styles.importPanel}>
+    <div
+      className={cx(styles.importPanel, variant === 'onboarding' && styles.importPanelOnboarding)}
+    >
       <div className={styles.tabs} role="tablist" aria-label="Game import source">
         {TABS.map((tab) => {
           const selected = activeTab === tab.id;
@@ -72,7 +100,7 @@ export function ImportPanel({ profile }: ImportPanelProps) {
         aria-labelledby="import-tab-chesscom"
         hidden={activeTab !== 'chesscom'}
       >
-        <SyncPanel profile={profile} />
+        <SyncPanel profile={profile} autoFocus={variant === 'onboarding'} {...shared} />
       </div>
       <div
         role="tabpanel"
@@ -80,7 +108,7 @@ export function ImportPanel({ profile }: ImportPanelProps) {
         aria-labelledby="import-tab-lichess"
         hidden={activeTab !== 'lichess'}
       >
-        <LichessSyncPanel profile={profile} />
+        <LichessSyncPanel profile={profile} {...shared} />
       </div>
       <div
         role="tabpanel"
@@ -88,7 +116,7 @@ export function ImportPanel({ profile }: ImportPanelProps) {
         aria-labelledby="import-tab-pgn"
         hidden={activeTab !== 'pgn'}
       >
-        <PgnImportPanel />
+        <PgnImportPanel {...shared} />
       </div>
     </div>
   );

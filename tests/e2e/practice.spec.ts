@@ -58,6 +58,7 @@ test('turns analyzed mistakes into puzzles, lessons and progress', async ({ page
 
   await page.goto('/games');
   await page.getByLabel('Chess.com username').fill('testuser');
+  await page.getByRole('button', { name: 'More options' }).click();
   await page.getByRole('button', { name: '3 months' }).click();
   await page.getByRole('button', { name: 'Sync games' }).click();
   await expect(
@@ -70,7 +71,7 @@ test('turns analyzed mistakes into puzzles, lessons and progress', async ({ page
   await expect(page.getByText('Analyzed · depth 12')).toBeVisible({ timeout: 100_000 });
 
   const primaryNav = page.getByRole('navigation', { name: 'Primary' });
-  await primaryNav.getByRole('link', { name: 'Puzzles' }).click();
+  await primaryNav.getByRole('link', { name: 'Practice' }).click();
   await expect(page).toHaveURL(/\/puzzles$/);
   await expect(page.getByRole('heading', { name: /to play$/ })).toBeVisible({ timeout: 15_000 });
 

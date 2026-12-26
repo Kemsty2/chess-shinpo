@@ -6,6 +6,7 @@ import { PuzzleIcon } from '../../components/ui/icons';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { formatDateTime } from '../games/format';
+import { useNextStep } from '../games/useNextStep';
 import { THEME_LESSONS } from './lessonContent';
 import { PracticeTabs } from './PracticeTabs';
 import { summarizeThemes } from './summary';
@@ -16,6 +17,9 @@ import styles from './Lessons.module.css';
 export function LessonsPage() {
   const navigate = useNavigate();
   const { puzzles, now, loading, error, retry } = usePuzzleLibrary();
+  const nextStep = useNextStep();
+  const nextHref = nextStep?.href ?? '/games';
+  const nextLabel = nextStep?.actionLabel ?? 'Open games';
 
   const header = (
     <>
@@ -65,8 +69,8 @@ export function LessonsPage() {
           title="No lessons yet"
           description="Analyze a game and your mistakes will be grouped into lessons by theme."
           action={
-            <Button variant="accent" onClick={() => navigate('/games')}>
-              Review a game
+            <Button variant="accent" onClick={() => navigate(nextHref)}>
+              {nextLabel}
             </Button>
           }
         />

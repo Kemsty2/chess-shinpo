@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/database';
 import { saveAnalysis, saveMoveEvals } from '../../db/analysisRepositories';
-import { upsertGames } from '../../db/repositories';
+import { saveUsername, upsertGames } from '../../db/repositories';
 import { makeAnalysis, makeGame, makeMove, makePuzzle } from '../../test/fixtures/puzzles';
 import { ProgressPage } from './ProgressPage';
 
@@ -29,8 +29,10 @@ function renderProgress() {
   return render(
     <MemoryRouter initialEntries={['/progress']}>
       <Routes>
+        <Route path="/" element={<div>Home marker</div>} />
         <Route path="/progress" element={<ProgressPage />} />
         <Route path="/games" element={<div>Games marker</div>} />
+        <Route path="/games/:gameId" element={<div>Game detail marker</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -45,7 +47,7 @@ afterEach(async () => {
 });
 
 describe('ProgressPage', () => {
-  it('shows loading then an empty state with a game-library action', async () => {
+  it('shows loading then an empty state that points at the next step', async () => {
     const user = userEvent.setup();
     renderProgress();
 
@@ -54,8 +56,21 @@ describe('ProgressPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'No progress data yet' }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Go to games' }));
-    expect(screen.getByText('Games marker')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Import games' }));
+    expect(screen.getByText('Home marker')).toBeInTheDocument();
+  });
+
+  it('deep-links the empty state to the latest unanalyzed game', async () => {
+    const user = userEvent.setup();
+    await saveUsername('alexmorgan', db);
+    await upsertGames([makeGame()], db);
+    renderProgress();
+
+    expect(
+      await screen.findByRole('heading', { name: 'No progress data yet' }),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Analyze latest game' }));
+    expect(screen.getByText('Game detail marker')).toBeInTheDocument();
   });
 
   it('shows accuracy, blunder rate, phase breakdown, theme mastery and activity', async () => {

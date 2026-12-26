@@ -70,6 +70,7 @@ test('syncs chess.com games, filters the library and replays a game', async ({ p
   await expect(page.getByRole('button', { name: 'Sync games' })).toBeDisabled();
 
   await page.getByLabel('Chess.com username').fill('testuser');
+  await page.getByRole('button', { name: 'More options' }).click();
   await page.getByRole('button', { name: '3 months' }).click();
   await page.getByRole('button', { name: 'Sync games' }).click();
 

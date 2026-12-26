@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../db/database';
 import { listLibraryGames } from '../../db/repositories';
 import { DRAW_PGN, SCHOLARS_PGN } from '../../test/fixtures/chesscom';
@@ -83,7 +83,9 @@ describe('PgnImportPanel', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Import PGN games' }));
     expect(
-      await screen.findByText('No standard games found in that PGN file (1 skipped).'),
+      await screen.findByText(
+        'No standard games found in that PGN file (1 skipped). Try another export or source.',
+      ),
     ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Choose PGN file'), {
@@ -111,5 +113,34 @@ describe('PgnImportPanel', () => {
     expect(
       await screen.findByText('Imported 1 game, 1 skipped. Library: 1 game.'),
     ).toBeInTheDocument();
+  });
+
+  it('offers next-step actions and reports callbacks after a PGN import', async () => {
+    const onOpenGame = vi.fn();
+    const onBrowseLibrary = vi.fn();
+    const onComplete = vi.fn();
+    const onSyncingChange = vi.fn();
+    render(
+      <PgnImportPanel
+        latestGameId="pgn:abc"
+        onOpenGame={onOpenGame}
+        onBrowseLibrary={onBrowseLibrary}
+        onComplete={onComplete}
+        onSyncingChange={onSyncingChange}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Choose PGN file'), {
+      target: { files: [pgnFile(SCHOLARS_PGN)] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Import PGN games' }));
+    await screen.findByText('Imported 1 game. Library: 1 game.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze latest game' }));
+    expect(onOpenGame).toHaveBeenCalledWith('pgn:abc');
+    fireEvent.click(screen.getByRole('button', { name: 'View library' }));
+    expect(onBrowseLibrary).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onSyncingChange).toHaveBeenNthCalledWith(1, true);
+    expect(onSyncingChange).toHaveBeenLastCalledWith(false);
   });
 });

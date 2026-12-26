@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from '../../components/ui/Button';
 import { Chip } from '../../components/ui/Chip';
@@ -21,6 +21,7 @@ import {
   formatTimeClass,
   formatTimeControl,
 } from './format';
+import { analyzeLatestHref } from './nextStep';
 import styles from './GamesPage.module.css';
 
 type TimeFilter = TimeClass | 'all';
@@ -109,7 +110,10 @@ function LibrarySkeleton({ label }: { label: string }) {
 }
 
 export function GamesPage() {
+  const navigate = useNavigate();
   const profile = useLiveQuery(async () => (await getProfile()) ?? null, []);
+  const [showImport, setShowImport] = useState(false);
+  const [importPinned, setImportPinned] = useState(false);
   const [timeClass, setTimeClass] = useState<TimeFilter>('all');
   const [outcome, setOutcome] = useState<OutcomeFilter>('all');
   const [search, setSearch] = useState('');
@@ -143,6 +147,14 @@ export function GamesPage() {
   const rangeStart = totalGames > 0 ? (currentPage - 1) * pageSize + 1 : 0;
   const rangeEnd = Math.min(currentPage * pageSize, totalGames);
   const summary = formatGameRange(rangeStart, rangeEnd, totalGames);
+  const latestGameId = allGames?.[0]?.id ?? null;
+  const hasLibrary = (allGames?.length ?? 0) > 0;
+  const importVisible = !hasLibrary || showImport || importPinned;
+
+  const collapseImport = () => {
+    setImportPinned(false);
+    setShowImport(false);
+  };
 
   const clearFilters = () => {
     setTimeClass('all');
@@ -169,8 +181,31 @@ export function GamesPage() {
 
       {profile === undefined ? (
         <LibrarySkeleton label="Loading library…" />
+      ) : importVisible ? (
+        <ImportPanel
+          profile={profile}
+          latestGameId={latestGameId}
+          onOpenGame={(gameId) => navigate(analyzeLatestHref(gameId))}
+          onBrowseLibrary={hasLibrary ? collapseImport : undefined}
+          onComplete={() => setImportPinned(true)}
+          onSyncingChange={(next) => {
+            if (next) setImportPinned(true);
+          }}
+        />
       ) : (
-        <ImportPanel profile={profile} />
+        <div className={styles.syncBar}>
+          <div className={styles.syncBarCopy}>
+            <span className={styles.syncBarTitle}>Import games</span>
+            <span className={styles.syncBarMeta}>
+              {profileHandleLabel(profile)
+                ? `${profileHandleLabel(profile)} · Sync or import more games and PGN files`
+                : 'Sync chess.com or Lichess games or import a PGN file'}
+            </span>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => setShowImport(true)}>
+            Import or sync games
+          </Button>
+        </div>
       )}
 
       <section className={styles.library} aria-label="Game library">
@@ -321,7 +356,7 @@ export function GamesPage() {
                 <EmptyState
                   icon={<BoardIcon />}
                   title="No games yet"
-                  description="Import games from chess.com, Lichess or a PGN file above to see them here."
+                  description="Import games from chess.com, Lichess or a PGN file above to see them here. Only public standard games that involve you are imported."
                 />
               )
             ) : (
