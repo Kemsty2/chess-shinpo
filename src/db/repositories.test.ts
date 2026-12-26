@@ -3,14 +3,19 @@ import { ChessShinpoDB, type GameEntity } from './database';
 import {
   getGame,
   getGameCount,
+  getLibraryGameCount,
   getProfile,
   getSyncedMonthUrls,
   isValidChesscomUsername,
+  isValidLichessUsername,
   listGamesForUser,
+  listLibraryGames,
   normalizeUsername,
   recordSyncedMonth,
+  saveLichessUsername,
   saveUsername,
   setLastSyncedAt,
+  setLichessLastSyncedAt,
   upsertGames,
 } from './repositories';
 import { GAME_DRAW, GAME_LOSS, GAME_WIN, USERNAME } from '../test/fixtures/chesscom';
@@ -41,6 +46,10 @@ describe('username helpers', () => {
     expect(isValidChesscomUsername('bad name')).toBe(false);
     expect(isValidChesscomUsername('bad!name')).toBe(false);
     expect(isValidChesscomUsername('')).toBe(false);
+    expect(isValidLichessUsername('Thibault')).toBe(true);
+    expect(isValidLichessUsername('Dr_Nykterstein-1')).toBe(true);
+    expect(isValidLichessUsername('a')).toBe(false);
+    expect(isValidLichessUsername('bad name')).toBe(false);
   });
 });
 
@@ -75,6 +84,55 @@ describe('profile repository', () => {
     await saveUsername('alexmorgan', db);
     await setLastSyncedAt('differentuser', 999, db);
     expect((await getProfile(db))?.lastSyncedAt).toBeNull();
+  });
+
+  it('links a Lichess account without clearing the chess.com account', async () => {
+    await saveUsername('alexmorgan', db);
+    await setLastSyncedAt('alexmorgan', 111, db);
+
+    const linked = await saveLichessUsername(' Thibault ', db);
+    expect(linked).toMatchObject({
+      id: 'local',
+      chesscomUsername: 'alexmorgan',
+      lichessUsername: 'thibault',
+      lastSyncedAt: 111,
+      lichessLastSyncedAt: null,
+    });
+
+    await setLichessLastSyncedAt('thibault', 222, db);
+    expect((await getProfile(db))?.lichessLastSyncedAt).toBe(222);
+
+    const chesscomChanged = await saveUsername('newuser', db);
+    expect(chesscomChanged).toMatchObject({
+      chesscomUsername: 'newuser',
+      lichessUsername: 'thibault',
+      lichessLastSyncedAt: 222,
+      lastSyncedAt: null,
+    });
+
+    const switched = await saveLichessUsername('someoneelse', db);
+    expect(switched.lichessUsername).toBe('someoneelse');
+    expect(switched.lichessLastSyncedAt).toBeNull();
+  });
+
+  it('creates a Lichess-only profile with an empty chess.com username', async () => {
+    const profile = await saveLichessUsername('Thibault', db);
+    expect(profile).toMatchObject({
+      id: 'local',
+      chesscomUsername: '',
+      lichessUsername: 'thibault',
+      lastSyncedAt: null,
+      lichessLastSyncedAt: null,
+    });
+
+    await setLichessLastSyncedAt('differentuser', 999, db);
+    expect((await getProfile(db))?.lichessLastSyncedAt).toBeNull();
+    await setLichessLastSyncedAt('thibault', 333, db);
+    expect((await getProfile(db))?.lichessLastSyncedAt).toBe(333);
+  });
+
+  it('rejects invalid Lichess usernames', async () => {
+    await expect(saveLichessUsername('bad name', db)).rejects.toThrow('Invalid Lichess username');
   });
 });
 
@@ -116,6 +174,32 @@ describe('games repository', () => {
     await upsertGames([mapped, { ...mapped, id: 'other-game', username: 'otheruser' }], db);
     expect(await getGameCount(USERNAME, db)).toBe(1);
     expect(await getGameCount('otheruser', db)).toBe(1);
+  });
+
+  it('lists the whole library across sources sorted newest first', async () => {
+    const chesscom = gameFrom(GAME_LOSS);
+    const lichess: GameEntity = {
+      ...chesscom,
+      id: 'lichess:abc',
+      username: 'thibault',
+      source: 'lichess',
+      endTime: 1767500000,
+    };
+    const pgn: GameEntity = {
+      ...chesscom,
+      id: 'pgn:def',
+      username: 'pgn',
+      source: 'pgn',
+      endTime: 1767000000,
+    };
+    await upsertGames([chesscom, lichess, pgn], db);
+
+    expect((await listLibraryGames(db)).map((game) => game.id)).toEqual([
+      lichess.id,
+      chesscom.id,
+      pgn.id,
+    ]);
+    expect(await getLibraryGameCount(db)).toBe(3);
   });
 });
 

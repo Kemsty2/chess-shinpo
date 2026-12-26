@@ -7,6 +7,7 @@ import type {
 } from '../features/analysis/types';
 import type { PuzzleTheme } from '../features/puzzles/types';
 
+export type GameSource = 'chesscom' | 'lichess' | 'pgn';
 export type UserColor = 'white' | 'black';
 export type GameOutcome = 'win' | 'loss' | 'draw';
 export type GameResult = '1-0' | '0-1' | '1/2-1/2';
@@ -23,6 +24,8 @@ export interface GamePlayer {
 export interface GameEntity {
   /** Stable identifier: chess.com uuid when present, otherwise the game URL. */
   id: string;
+  /** Where the game came from. Legacy rows without a source are chess.com games. */
+  source?: GameSource;
   url: string;
   /** Normalized lower-case account this game belongs to. */
   username: string;
@@ -46,8 +49,11 @@ export interface GameEntity {
 
 export interface ProfileEntity {
   id: 'local';
+  /** Empty string when only other accounts (Lichess, PGN) have been used. */
   chesscomUsername: string;
+  lichessUsername?: string;
   lastSyncedAt: number | null;
+  lichessLastSyncedAt?: number | null;
   updatedAt: number;
 }
 

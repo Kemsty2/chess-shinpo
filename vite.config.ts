@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { CHESSCOM_PROXY_PREFIX, handleChesscomProxyRequest } from './server/chesscom-proxy.ts';
+import { LICHESS_PROXY_PREFIX, handleLichessProxyRequest } from './server/lichess-proxy.ts';
 
 type ProxyMiddleware = (
   req: IncomingMessage,
@@ -12,22 +13,24 @@ type ProxyMiddleware = (
   next: (err?: unknown) => void,
 ) => void;
 
-function chesscomProxyMiddleware(): ProxyMiddleware {
+function proxyMiddleware(
+  prefix: string,
+  handler: (request: Request) => Promise<Response>,
+): ProxyMiddleware {
   return (req, res, next) => {
     const rawUrl = req.url ?? '/';
-    if (!rawUrl.startsWith(`${CHESSCOM_PROXY_PREFIX}/`)) {
+    if (!rawUrl.startsWith(`${prefix}/`)) {
       next();
       return;
     }
 
     void (async () => {
       try {
-        const host = req.headers.host ?? 'localhost';
-        const request = new Request(`http://${host}${rawUrl}`, {
+        const request = new Request(`http://localhost${rawUrl}`, {
           method: req.method ?? 'GET',
           headers: { accept: req.headers.accept ?? '' },
         });
-        const response = await handleChesscomProxyRequest(request);
+        const response = await handler(request);
         res.statusCode = response.status;
         response.headers.forEach((value, key) => {
           res.setHeader(key, value);
@@ -40,14 +43,16 @@ function chesscomProxyMiddleware(): ProxyMiddleware {
   };
 }
 
-function chesscomProxyPlugin(): Plugin {
+function apiProxyPlugin(): Plugin {
   return {
-    name: 'chess-shinpo:chesscom-proxy',
+    name: 'chess-shinpo:api-proxy',
     configureServer(server) {
-      server.middlewares.use(chesscomProxyMiddleware());
+      server.middlewares.use(proxyMiddleware(CHESSCOM_PROXY_PREFIX, handleChesscomProxyRequest));
+      server.middlewares.use(proxyMiddleware(LICHESS_PROXY_PREFIX, handleLichessProxyRequest));
     },
     configurePreviewServer(server) {
-      server.middlewares.use(chesscomProxyMiddleware());
+      server.middlewares.use(proxyMiddleware(CHESSCOM_PROXY_PREFIX, handleChesscomProxyRequest));
+      server.middlewares.use(proxyMiddleware(LICHESS_PROXY_PREFIX, handleLichessProxyRequest));
     },
   };
 }
@@ -55,7 +60,7 @@ function chesscomProxyPlugin(): Plugin {
 export default defineConfig({
   plugins: [
     react(),
-    chesscomProxyPlugin(),
+    apiProxyPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
@@ -64,7 +69,7 @@ export default defineConfig({
         name: 'Chess Shinpo',
         short_name: 'Shinpo',
         description:
-          'Review your chess.com games, turn your mistakes into lessons and puzzles, and practice the positions you got wrong.',
+          'Review your chess.com, Lichess or PGN games, turn your mistakes into lessons and puzzles, and practice the positions you got wrong.',
         lang: 'en',
         dir: 'ltr',
         theme_color: '#F7F4EE',

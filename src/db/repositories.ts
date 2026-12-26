@@ -18,6 +18,10 @@ export function isValidChesscomUsername(raw: string): boolean {
   return USERNAME_PATTERN.test(raw.trim());
 }
 
+export function isValidLichessUsername(raw: string): boolean {
+  return USERNAME_PATTERN.test(raw.trim());
+}
+
 export async function getProfile(db: ChessShinpoDB = defaultDb): Promise<ProfileEntity | null> {
   return (await db.profile.get('local')) ?? null;
 }
@@ -34,6 +38,7 @@ export async function saveUsername(
   const existing = await db.profile.get('local');
   const now = Date.now();
   const profile: ProfileEntity = {
+    ...existing,
     id: 'local',
     chesscomUsername: username,
     lastSyncedAt: existing?.chesscomUsername === username ? existing.lastSyncedAt : null,
@@ -41,6 +46,42 @@ export async function saveUsername(
   };
   await db.profile.put(profile);
   return profile;
+}
+
+export async function saveLichessUsername(
+  rawUsername: string,
+  db: ChessShinpoDB = defaultDb,
+): Promise<ProfileEntity> {
+  const username = normalizeUsername(rawUsername);
+  if (!isValidLichessUsername(username)) {
+    throw new Error('Invalid Lichess username');
+  }
+
+  const existing = await db.profile.get('local');
+  const profile: ProfileEntity = {
+    ...existing,
+    id: 'local',
+    chesscomUsername: existing?.chesscomUsername ?? '',
+    lichessUsername: username,
+    lastSyncedAt: existing?.lastSyncedAt ?? null,
+    lichessLastSyncedAt:
+      existing?.lichessUsername === username ? (existing.lichessLastSyncedAt ?? null) : null,
+    updatedAt: Date.now(),
+  };
+  await db.profile.put(profile);
+  return profile;
+}
+
+export async function setLichessLastSyncedAt(
+  username: string,
+  timestamp: number,
+  db: ChessShinpoDB = defaultDb,
+): Promise<void> {
+  const existing = await db.profile.get('local');
+  if (!existing || existing.lichessUsername !== normalizeUsername(username)) {
+    return;
+  }
+  await db.profile.put({ ...existing, lichessLastSyncedAt: timestamp, updatedAt: Date.now() });
 }
 
 export async function setLastSyncedAt(
@@ -107,6 +148,16 @@ export async function getGame(
 
 export async function listAllGames(db: ChessShinpoDB = defaultDb): Promise<GameEntity[]> {
   return db.games.toArray();
+}
+
+/** Every imported game across all sources, sorted newest first. */
+export async function listLibraryGames(db: ChessShinpoDB = defaultDb): Promise<GameEntity[]> {
+  const rows = await db.games.toArray();
+  return rows.sort((a, b) => b.endTime - a.endTime || a.id.localeCompare(b.id));
+}
+
+export async function getLibraryGameCount(db: ChessShinpoDB = defaultDb): Promise<number> {
+  return db.games.count();
 }
 
 export async function getGameCount(
