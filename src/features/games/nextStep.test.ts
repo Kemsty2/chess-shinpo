@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameEntity } from '../../db/database';
-import { analyzeLatestHref, pickNextStep } from './nextStep';
+import { analyzeLatestHref, gameEntryHref, pickAnalyzeTarget, pickNextStep } from './nextStep';
 
 function game(id: string, endTime: number, importedAt = 1000): GameEntity {
   return {
@@ -52,7 +52,7 @@ describe('pickNextStep', () => {
     expect(step).toMatchObject({
       status: 'analyze',
       gameId: 'pgn-game',
-      actionLabel: 'Analyze latest game',
+      actionLabel: 'Analyze next game',
     });
   });
 
@@ -72,7 +72,7 @@ describe('pickNextStep', () => {
       status: 'analyze',
       gameId: 'older',
       href: analyzeLatestHref('older'),
-      actionLabel: 'Analyze latest game',
+      actionLabel: 'Analyze next game',
     });
   });
 
@@ -91,5 +91,19 @@ describe('pickNextStep', () => {
       href: '/games/b',
       actionLabel: 'Open latest game',
     });
+  });
+
+  it('returns null analyze targets when every game has a completed analysis', () => {
+    expect(
+      pickAnalyzeTarget({
+        games: [game('a', 1000)],
+        analyses: [{ gameId: 'a', status: 'done' }],
+      }),
+    ).toBeNull();
+  });
+
+  it('builds review vs quick-analysis game links', () => {
+    expect(gameEntryHref('game/1', true)).toBe('/games/game%2F1');
+    expect(gameEntryHref('game/1', false)).toBe('/games/game%2F1?analyze=quick');
   });
 });

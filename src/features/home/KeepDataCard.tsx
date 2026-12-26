@@ -1,17 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { downloadTextFile } from '../../lib/download';
 import { backupFileName, createBackup, serializeBackup, summarizeBackup } from '../settings/backup';
 import { errorMessage } from '../settings/errorMessage';
-import {
-  getStorageStatus,
-  requestPersistentStorage,
-  type StorageStatus,
-} from '../settings/storage';
+import { DATA_PROTECTION_DISMISSED_KEY } from '../settings/storage';
+import { usePersistentStorage } from '../settings/usePersistentStorage';
 import styles from './Home.module.css';
 
-export const DATA_PROTECTION_DISMISSED_KEY = 'chess-shinpo:data-protection-dismissed';
+export { DATA_PROTECTION_DISMISSED_KEY };
 
 function wasDismissed(): boolean {
   try {
@@ -27,22 +24,28 @@ function countLabel(count: number, singular: string, plural = `${singular}s`): s
 
 export function KeepDataCard() {
   const [dismissed, setDismissed] = useState(wasDismissed);
-  const [status, setStatus] = useState<StorageStatus | null>(null);
-  const [busy, setBusy] = useState<'persist' | 'export' | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    status,
+    busy: persistBusy,
+    notice,
+    error,
+    setNotice,
+    setError,
+    requestPersist,
+  } = usePersistentStorage();
+  const [exporting, setExporting] = useState(false);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    let active = true;
-    void getStorageStatus().then((next) => {
-      if (active) setStatus(next);
-    });
+    mountedRef.current = true;
     return () => {
-      active = false;
+      mountedRef.current = false;
     };
   }, []);
 
   if (dismissed) return null;
+
+  const busy = persistBusy || exporting;
 
   const dismiss = () => {
     setDismissed(true);
@@ -53,40 +56,25 @@ export function KeepDataCard() {
     }
   };
 
-  const handlePersist = async () => {
-    setBusy('persist');
-    setNotice(null);
-    setError(null);
-    try {
-      const granted = await requestPersistentStorage();
-      setStatus(await getStorageStatus());
-      setNotice(
-        granted
-          ? 'Persistent storage is on. Your data is protected from automatic cleanup.'
-          : 'The browser declined persistent storage. Export a backup to keep your data safe.',
-      );
-    } catch (persistError) {
-      setError(errorMessage(persistError, 'Could not request persistent storage.'));
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const handleExport = async () => {
-    setBusy('export');
+    setExporting(true);
     setNotice(null);
     setError(null);
     try {
       const backup = await createBackup();
       downloadTextFile(backupFileName(new Date(backup.exportedAt)), serializeBackup(backup));
       const counts = summarizeBackup(backup);
-      setNotice(
-        `Backup exported — ${countLabel(counts.games, 'game')}, ${countLabel(counts.puzzles, 'puzzle')}.`,
-      );
+      if (mountedRef.current) {
+        setNotice(
+          `Backup exported — ${countLabel(counts.games, 'game')}, ${countLabel(counts.puzzles, 'puzzle')}.`,
+        );
+      }
     } catch (exportError) {
-      setError(errorMessage(exportError, 'Could not export your backup.'));
+      if (mountedRef.current) {
+        setError(errorMessage(exportError, 'Could not export your backup.'));
+      }
     } finally {
-      setBusy(null);
+      if (mountedRef.current) setExporting(false);
     }
   };
 
@@ -113,22 +101,22 @@ export function KeepDataCard() {
       <div className={styles.keepActions}>
         <Button
           variant="secondary"
-          loading={busy === 'persist'}
-          disabled={busy !== null || !storageReady || persisted}
-          onClick={() => void handlePersist()}
+          loading={persistBusy}
+          disabled={busy || !storageReady || persisted}
+          onClick={() => void requestPersist()}
         >
           {persisted ? 'Storage protected' : 'Keep data on this device'}
         </Button>
         <Button
           variant="secondary"
-          loading={busy === 'export'}
-          disabled={busy !== null}
+          loading={exporting}
+          disabled={busy}
           onClick={() => void handleExport()}
         >
           Export backup
         </Button>
-        <Button variant="ghost" disabled={busy !== null} onClick={dismiss}>
-          Not now
+        <Button variant="ghost" disabled={busy} onClick={dismiss}>
+          Don&apos;t show again
         </Button>
       </div>
 

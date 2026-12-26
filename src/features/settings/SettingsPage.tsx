@@ -8,9 +8,10 @@ import { Card } from '../../components/ui/Card';
 import { Skeleton } from '../../components/ui/Feedback';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Pill } from '../../components/ui/Pill';
+import { listAnalyses } from '../../db/analysisRepositories';
 import { getProfile, listLibraryGames } from '../../db/repositories';
 import { resetSettings, saveSettings } from '../../db/settingsRepositories';
-import { analyzeLatestHref } from '../games/nextStep';
+import { analyzeLatestHref, pickAnalyzeTarget } from '../games/nextStep';
 import { ImportPanel } from '../import/ImportPanel';
 import { BackupSection } from './BackupSection';
 import { ClearDataSection } from './ClearDataSection';
@@ -68,9 +69,9 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const { settings, loaded } = useSettings();
   const profile = useLiveQuery(async () => (await getProfile()) ?? null, []);
-  const latestGameId = useLiveQuery(async () => {
-    const games = await listLibraryGames();
-    return games[0]?.id ?? null;
+  const analyzeTarget = useLiveQuery(async () => {
+    const [games, analyses] = await Promise.all([listLibraryGames(), listAnalyses()]);
+    return pickAnalyzeTarget({ games, analyses });
   }, []);
   const { theme, preference, setPreference } = useTheme();
 
@@ -175,7 +176,7 @@ export function SettingsPage() {
         </div>
         <ImportPanel
           profile={profile}
-          latestGameId={latestGameId ?? null}
+          analyzeGameId={analyzeTarget?.gameId ?? null}
           onOpenGame={(gameId) => navigate(analyzeLatestHref(gameId))}
           onBrowseLibrary={() => navigate('/games')}
         />

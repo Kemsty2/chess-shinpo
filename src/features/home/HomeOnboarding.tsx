@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
-import { analyzeLatestHref } from '../games/nextStep';
+import { analyzeLatestHref, pickAnalyzeTarget } from '../games/nextStep';
 import { ImportPanel } from '../import/ImportPanel';
 import { profileHandleLabel } from '../settings/profileHandle';
 import { OnboardingFeatures } from './OnboardingFeatures';
@@ -27,14 +27,26 @@ export function HomeOnboarding({
   const stats = buildHomePracticeStats(snapshot);
   const profile = snapshot.profile;
   const handleLabel = profileHandleLabel(profile);
-  const syncedWithNoGames = Boolean(
-    profile &&
-    ((profile.chesscomUsername !== '' && profile.lastSyncedAt !== null) ||
-      (profile.lichessUsername !== undefined &&
-        profile.lichessUsername !== '' &&
-        (profile.lichessLastSyncedAt ?? null) !== null)),
-  );
+  const syncedHandles: string[] = [];
+  if (profile) {
+    if (profile.chesscomUsername !== '' && profile.lastSyncedAt !== null) {
+      syncedHandles.push(`@${profile.chesscomUsername}`);
+    }
+    if (
+      profile.lichessUsername !== undefined &&
+      profile.lichessUsername !== '' &&
+      (profile.lichessLastSyncedAt ?? null) !== null
+    ) {
+      syncedHandles.push(`@${profile.lichessUsername}`);
+    }
+  }
+  const syncedWithNoGames = syncedHandles.length > 0;
+  // A zero-result import keeps importCompleted false so this guidance stays visible.
   const showEmptyNotice = syncedWithNoGames && snapshot.games.length === 0 && !importCompleted;
+  const analyzeTarget = pickAnalyzeTarget({
+    games: snapshot.games,
+    analyses: snapshot.analyses,
+  });
 
   return (
     <>
@@ -54,8 +66,8 @@ export function HomeOnboarding({
 
       {showEmptyNotice && (
         <p className={styles.emptyNotice} role="status">
-          No public standard games were found for {handleLabel}. Check the spelling, or try another
-          import source below.
+          No public standard games were found for {syncedHandles.join(' & ')} yet. Try a wider range
+          or another import source below.
         </p>
       )}
 
@@ -73,12 +85,12 @@ export function HomeOnboarding({
         <ImportPanel
           profile={profile}
           variant="onboarding"
-          latestGameId={snapshot.games[0]?.id ?? null}
+          analyzeGameId={analyzeTarget?.gameId ?? null}
           browseLabel="Go to dashboard"
           onOpenGame={(gameId) => navigate(analyzeLatestHref(gameId))}
-          onBrowseLibrary={onContinue}
-          onComplete={onImportCompleted}
-          onSyncingChange={onImportingChange}
+          onBrowseLibrary={snapshot.games.length > 0 ? onContinue : undefined}
+          onImported={onImportCompleted}
+          onBusyChange={onImportingChange}
         />
       </Card>
 
@@ -118,9 +130,11 @@ export function HomeOnboarding({
               <p className={styles.stepText}>
                 The positions you got wrong become spaced-repetition puzzles and theme lessons.
               </p>
-              <Link to="/lessons" className={styles.stepLink}>
-                Preview theme lessons →
-              </Link>
+              {snapshot.puzzles.length > 0 && (
+                <Link to="/lessons" className={styles.stepLink}>
+                  Browse theme lessons →
+                </Link>
+              )}
             </div>
           </li>
         </ol>

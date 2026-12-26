@@ -7,7 +7,7 @@ import {
   PuzzleIcon,
 } from '../../components/ui/icons';
 import { formatOutcomeLabel } from '../games/format';
-import { analyzeLatestHref } from '../games/nextStep';
+import { gameEntryHref } from '../games/nextStep';
 import { THEME_LABELS } from '../puzzles/types';
 import type { HomePracticeStats, RecentGame } from './homeData';
 import styles from './HomeWidgets.module.css';
@@ -35,11 +35,7 @@ export function QuickActions({
       ? lastGame.game.black.username
       : lastGame.game.white.username
     : null;
-  const gameHref = lastGame
-    ? lastGame.analyzed
-      ? `/games/${encodeURIComponent(lastGame.game.id)}`
-      : analyzeLatestHref(lastGame.game.id)
-    : '/games';
+  const gameHref = lastGame ? gameEntryHref(lastGame.game.id, lastGame.analyzed) : '/games';
 
   return (
     <nav className={styles.quickNav} aria-label="Quick actions">

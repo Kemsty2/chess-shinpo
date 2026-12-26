@@ -17,9 +17,12 @@ import styles from './Lessons.module.css';
 export function LessonsPage() {
   const navigate = useNavigate();
   const { puzzles, now, loading, error, retry } = usePuzzleLibrary();
-  const nextStep = useNextStep();
-  const nextHref = nextStep?.href ?? '/games';
-  const nextLabel = nextStep?.actionLabel ?? 'Open games';
+  const summaries = puzzles ? summarizeThemes(puzzles, now) : [];
+  // Only read the library for the empty-state CTA; skip the live query when
+  // lesson themes already exist.
+  const { step: nextStep, error: nextStepError } = useNextStep(
+    puzzles !== undefined && summaries.length === 0,
+  );
 
   const header = (
     <>
@@ -59,7 +62,6 @@ export function LessonsPage() {
     );
   }
 
-  const summaries = puzzles ? summarizeThemes(puzzles, now) : [];
   if (summaries.length === 0) {
     return (
       <div className={styles.page}>
@@ -69,9 +71,15 @@ export function LessonsPage() {
           title="No lessons yet"
           description="Analyze a game and your mistakes will be grouped into lessons by theme."
           action={
-            <Button variant="accent" onClick={() => navigate(nextHref)}>
-              {nextLabel}
-            </Button>
+            nextStep ? (
+              <Button variant="accent" onClick={() => navigate(nextStep.href)}>
+                {nextStep.actionLabel}
+              </Button>
+            ) : nextStepError ? (
+              <Button variant="secondary" onClick={() => navigate('/games')}>
+                Open games
+              </Button>
+            ) : undefined
           }
         />
       </div>

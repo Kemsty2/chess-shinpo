@@ -94,6 +94,24 @@ describe('App shell', () => {
     expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
   });
 
+  it('marks Practice as current on lessons routes in both navigations', () => {
+    renderAt('/lessons');
+
+    const primaryNav = screen.getByRole('navigation', { name: 'Primary' });
+    expect(within(primaryNav).getByRole('link', { name: 'Practice' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(primaryNav).getByRole('link', { name: 'Games' })).not.toHaveAttribute(
+      'aria-current',
+    );
+
+    const mobileNav = document.querySelector<HTMLElement>('nav[aria-label="Primary mobile"]');
+    expect(
+      within(mobileNav!).getByRole('link', { name: 'Practice', hidden: true }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
   it('renders the not-found page for unknown routes', () => {
     renderAt('/does-not-exist');
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();

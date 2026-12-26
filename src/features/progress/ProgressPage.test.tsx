@@ -69,7 +69,7 @@ describe('ProgressPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'No progress data yet' }),
     ).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'Analyze latest game' }));
+    await user.click(await screen.findByRole('button', { name: 'Analyze next game' }));
     expect(screen.getByText('Game detail marker')).toBeInTheDocument();
   });
 

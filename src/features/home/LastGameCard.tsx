@@ -11,7 +11,7 @@ import {
   formatTimeControl,
 } from '../games/format';
 import type { AccuracyTrendPoint } from '../progress/stats';
-import { analyzeLatestHref } from '../games/nextStep';
+import { gameEntryHref } from '../games/nextStep';
 import { formatAccuracy, formatAccuracyDelta, type LastGameInsight } from './homeData';
 import styles from './Home.module.css';
 
@@ -121,11 +121,7 @@ export function LastGameCard({ insight }: { insight: LastGameInsight }) {
       <div className={styles.lastGameActions}>
         <Button
           variant="accent"
-          onClick={() =>
-            navigate(
-              analyzed ? `/games/${encodeURIComponent(game.id)}` : analyzeLatestHref(game.id),
-            )
-          }
+          onClick={() => navigate(gameEntryHref(game.id, analyzed))}
           iconRight={<ArrowRightIcon />}
         >
           {analyzed ? 'Review last game' : 'Analyze last game'}

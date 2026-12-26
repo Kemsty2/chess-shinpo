@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/database';
 import { saveAnalysis, saveMoveEvals } from '../../db/analysisRepositories';
@@ -53,6 +53,16 @@ async function seedAnalyzedGame() {
   return game;
 }
 
+function GameDetailProbe() {
+  const location = useLocation();
+  return (
+    <div>
+      Game detail marker
+      <span data-testid="game-location">{location.pathname + location.search}</span>
+    </div>
+  );
+}
+
 function renderPuzzles(path = '/puzzles') {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -60,7 +70,7 @@ function renderPuzzles(path = '/puzzles') {
         <Route path="/" element={<div>Home marker</div>} />
         <Route path="/puzzles" element={<PuzzlesPage />} />
         <Route path="/games" element={<div>Games marker</div>} />
-        <Route path="/games/:gameId" element={<div>Game detail marker</div>} />
+        <Route path="/games/:gameId" element={<GameDetailProbe />} />
         <Route path="/lessons" element={<div>Lessons marker</div>} />
       </Routes>
     </MemoryRouter>,
@@ -95,8 +105,11 @@ describe('PuzzlesPage', () => {
     renderPuzzles();
 
     expect(await screen.findByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'Analyze latest game' }));
+    await user.click(await screen.findByRole('button', { name: 'Analyze next game' }));
     expect(screen.getByText('Game detail marker')).toBeInTheDocument();
+    expect(screen.getByTestId('game-location')).toHaveTextContent(
+      '/games/game-loss-1?analyze=quick',
+    );
   });
 
   it('builds puzzles from analyzed games and records a solved review', async () => {

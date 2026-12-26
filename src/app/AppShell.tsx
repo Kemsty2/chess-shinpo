@@ -34,6 +34,12 @@ function isPracticePath(pathname: string): boolean {
   return pathname === '/lessons' || pathname.startsWith('/lessons/');
 }
 
+/** Shared active check so Practice is announced as current on Lessons routes too. */
+function isNavActive(to: string, pathname: string, end?: boolean): boolean {
+  if (to === '/puzzles' && isPracticePath(pathname)) return true;
+  return end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`);
+}
+
 export function AppShell() {
   const { pathname } = useLocation();
   const { title, announcement } = routeMeta(pathname);
@@ -62,22 +68,19 @@ export function AppShell() {
             <Logo />
           </Link>
           <nav className={styles.topNav} aria-label="Primary">
-            {NAV_ITEMS.map(({ to, label, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cx(
-                    styles.navLink,
-                    (isActive || (to === '/puzzles' && isPracticePath(pathname))) &&
-                      styles.navLinkActive,
-                  )
-                }
-              >
-                {label}
-              </NavLink>
-            ))}
+            {NAV_ITEMS.map(({ to, label, end }) => {
+              const active = isNavActive(to, pathname, end);
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  aria-current={active ? 'page' : undefined}
+                  className={cx(styles.navLink, active && styles.navLinkActive)}
+                >
+                  {label}
+                </Link>
+              );
+            })}
           </nav>
           <div className={styles.headerActions}>
             <Chip tone="green" className={styles.statusChip}>
@@ -103,24 +106,21 @@ export function AppShell() {
       </main>
 
       <nav className={styles.bottomNav} aria-label="Primary mobile">
-        {NAV_ITEMS.map(({ to, label, end, Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            aria-label={label}
-            className={({ isActive }) =>
-              cx(
-                styles.bottomTab,
-                (isActive || (to === '/puzzles' && isPracticePath(pathname))) &&
-                  styles.bottomTabActive,
-              )
-            }
-          >
-            <Icon />
-            <span className="sr-only">{label}</span>
-          </NavLink>
-        ))}
+        {NAV_ITEMS.map(({ to, label, end, Icon }) => {
+          const active = isNavActive(to, pathname, end);
+          return (
+            <Link
+              key={to}
+              to={to}
+              aria-label={label}
+              aria-current={active ? 'page' : undefined}
+              className={cx(styles.bottomTab, active && styles.bottomTabActive)}
+            >
+              <Icon />
+              <span className="sr-only">{label}</span>
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

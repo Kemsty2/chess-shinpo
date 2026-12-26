@@ -1,27 +1,23 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Pill } from '../../components/ui/Pill';
 import { AlertIcon, ArrowRightIcon, CheckIcon } from '../../components/ui/icons';
 import type { UserColor } from '../../db/database';
+import { isAbortError } from '../../lib/abort';
 import { importPgnFile, PgnImportError, type PgnImportResult } from './pgnImport';
+import {
+  describeUnexpectedImportError,
+  plural,
+  type ImportActionProps,
+  type ImportBannerError,
+} from './importShared';
 import styles from './SyncPanel.module.css';
 
 type ImportStatus = 'idle' | 'importing' | 'success' | 'info' | 'error';
 
-export interface PgnImportPanelProps {
-  latestGameId?: string | null;
-  browseLabel?: string;
-  onOpenGame?: (gameId: string) => void;
-  onBrowseLibrary?: () => void;
-  onComplete?: () => void;
-  onSyncingChange?: (syncing: boolean) => void;
-}
+export type PgnImportPanelProps = ImportActionProps;
 
 const CHOOSE_FILE_ERROR = 'Choose a PGN file first.';
-
-function plural(count: number, singular: string, pluralForm: string): string {
-  return count === 1 ? singular : pluralForm;
-}
 
 function successMessage(result: PgnImportResult): string {
   if (result.imported === 0) {
@@ -36,20 +32,30 @@ function successMessage(result: PgnImportResult): string {
 }
 
 export function PgnImportPanel({
-  latestGameId = null,
+  analyzeGameId = null,
   browseLabel = 'View library',
   onOpenGame,
   onBrowseLibrary,
-  onComplete,
-  onSyncingChange,
+  onImported,
+  onBusyChange,
 }: PgnImportPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
   const [file, setFile] = useState<File | null>(null);
   const [username, setUsername] = useState('');
   const [fallbackColor, setFallbackColor] = useState<UserColor>('white');
   const [status, setStatus] = useState<ImportStatus>('idle');
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ImportBannerError | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const importing = status === 'importing';
 
@@ -83,32 +89,47 @@ export function PgnImportPanel({
     if (!file) {
       setStatus('error');
       setMessage(null);
-      setError(CHOOSE_FILE_ERROR);
+      setError({ kind: 'validation', message: CHOOSE_FILE_ERROR, retryable: false });
       return;
     }
 
     setStatus('importing');
     setError(null);
     setMessage(null);
-    onSyncingChange?.(true);
+    onBusyChange?.(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       const result = await importPgnFile(file, {
         username: username.trim() === '' ? undefined : username,
         fallbackColor,
+        signal: controller.signal,
       });
+      if (!mountedRef.current) return;
       setStatus(result.imported === 0 ? 'info' : 'success');
       setMessage(successMessage(result));
-      onComplete?.();
+      if (result.imported > 0) onImported?.();
     } catch (importError) {
-      setStatus('error');
-      setError(
+      if (!mountedRef.current || isAbortError(importError)) return;
+      if (!(importError instanceof PgnImportError)) {
+        console.error('PGN import failed:', importError);
+      }
+      const message =
         importError instanceof PgnImportError
           ? importError.message
-          : 'Could not import that PGN file.',
-      );
+          : describeUnexpectedImportError(importError, 'Could not import that PGN file.');
+      setStatus('error');
+      setMessage(null);
+      setError({
+        kind: 'import',
+        message,
+        retryable: !(importError instanceof PgnImportError),
+      });
     } finally {
-      onSyncingChange?.(false);
+      abortRef.current = null;
+      if (mountedRef.current) onBusyChange?.(false);
     }
   };
 
@@ -208,12 +229,19 @@ export function PgnImportPanel({
           <div className={styles.errorBanner} role="alert">
             <AlertIcon />
             <div className={styles.bannerBody}>
-              <span>{error}</span>
-              {error !== CHOOSE_FILE_ERROR && !importing && (
+              <span>{error.message}</span>
+              {!importing && (error.retryable || (error.kind === 'import' && onBrowseLibrary)) && (
                 <div className={styles.bannerActions}>
-                  <Button variant="secondary" size="sm" onClick={() => void runImport()}>
-                    Try again
-                  </Button>
+                  {error.retryable && (
+                    <Button variant="secondary" size="sm" onClick={() => void runImport()}>
+                      Try again
+                    </Button>
+                  )}
+                  {error.kind === 'import' && onBrowseLibrary && (
+                    <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
+                      {browseLabel}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -229,16 +257,16 @@ export function PgnImportPanel({
             {showSuccess ? <CheckIcon /> : <AlertIcon />}
             <div className={styles.bannerBody}>
               <span>{message}</span>
-              {showSuccess && (latestGameId || onBrowseLibrary) && (
+              {showSuccess && (analyzeGameId || onBrowseLibrary) && (
                 <div className={styles.bannerActions}>
-                  {latestGameId && onOpenGame && (
+                  {analyzeGameId && onOpenGame && (
                     <Button
                       variant="accent"
                       size="sm"
                       iconRight={<ArrowRightIcon />}
-                      onClick={() => onOpenGame(latestGameId)}
+                      onClick={() => onOpenGame(analyzeGameId)}
                     >
-                      Analyze latest game
+                      Analyze next game
                     </Button>
                   )}
                   {onBrowseLibrary && (
@@ -246,6 +274,13 @@ export function PgnImportPanel({
                       {browseLabel}
                     </Button>
                   )}
+                </div>
+              )}
+              {showInfo && onBrowseLibrary && (
+                <div className={styles.bannerActions}>
+                  <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
+                    {browseLabel}
+                  </Button>
                 </div>
               )}
             </div>

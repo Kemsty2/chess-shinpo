@@ -21,6 +21,7 @@ import type {
   GamePlayer,
   MoveEvalEntity,
 } from '../../db/database';
+import { isCompleteAnalysis } from '../analysis/status';
 import { parseUciMove } from '../analysis/uci';
 import type { EngineClient } from '../analysis/types';
 import { EvalBar } from '../review/EvalBar';
@@ -152,10 +153,16 @@ function LoadedViewer({
     thresholds: settings.thresholds,
   });
 
+  // `?analyze=quick` deep links start or resume analysis unless a complete
+  // result already exists. The one-shot ref stops a failing auto-run (which
+  // writes a failed/cancelled row) from immediately re-triggering itself.
+  const autoStartedRef = useRef(false);
   useEffect(() => {
-    if (!autoAnalyzeDepth || analysis !== null) return;
-    void analyze(autoAnalyzeDepth);
-  }, [analysis, analyze, autoAnalyzeDepth]);
+    if (!autoAnalyzeDepth || autoStartedRef.current) return;
+    if (isCompleteAnalysis(analysis, moves.length)) return;
+    autoStartedRef.current = true;
+    void analyze(analysis?.depth ?? autoAnalyzeDepth);
+  }, [analysis, analyze, autoAnalyzeDepth, moves.length]);
 
   const moveEvalsByPly = useMemo(
     () => new Map(moveEvals.map((row) => [row.ply, row])),
@@ -277,11 +284,7 @@ function LoadedViewer({
     lastPly,
     runState.error,
   );
-  const analysisComplete =
-    analysis !== null &&
-    analysis.status === 'done' &&
-    analysis.totalMoves === lastPly &&
-    analysis.analyzedMoves >= analysis.totalMoves;
+  const analysisComplete = isCompleteAnalysis(analysis, lastPly);
 
   return (
     <div
@@ -418,6 +421,7 @@ function LoadedViewer({
           {activeTab === 'review' && (
             <ReviewPanel
               parsed={parsed}
+              userColor={game.userColor === 'white' ? 'w' : 'b'}
               analysis={analysis}
               moveEvals={moveEvals}
               runState={runState}

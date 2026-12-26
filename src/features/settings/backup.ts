@@ -23,6 +23,7 @@ import type {
 } from '../analysis/types';
 import { isPuzzleTheme, PUZZLE_THEMES, type PuzzleTheme } from '../puzzles/types';
 import { validateAnalysisDepth, validateThresholds } from './model';
+import { DATA_PROTECTION_DISMISSED_KEY } from './storage';
 
 export const BACKUP_APP = 'chess-shinpo';
 export const BACKUP_SCHEMA_VERSION = 1;
@@ -610,6 +611,14 @@ export async function clearAllData(db: ChessShinpoDB = defaultDb): Promise<void>
       ]);
     },
   );
+  // A full reset should bring back the Home data-protection reminder.
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(DATA_PROTECTION_DISMISSED_KEY);
+    }
+  } catch {
+    // Ignore unavailable storage; the reset itself succeeded.
+  }
 }
 
 function readFileText(file: Blob): Promise<string> {

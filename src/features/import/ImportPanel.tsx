@@ -4,6 +4,7 @@ import type { ProfileEntity } from '../../db/database';
 import { LichessSyncPanel } from './LichessSyncPanel';
 import { PgnImportPanel } from './PgnImportPanel';
 import { SyncPanel } from './SyncPanel';
+import type { ImportActionProps } from './importShared';
 import styles from './SyncPanel.module.css';
 
 type ImportTab = 'chesscom' | 'lichess' | 'pgn';
@@ -14,26 +15,24 @@ const TABS: Array<{ id: ImportTab; label: string }> = [
   { id: 'pgn', label: 'PGN file' },
 ];
 
-export interface ImportPanelProps {
+export interface ImportPanelProps extends ImportActionProps {
   profile: ProfileEntity | null;
+  /**
+   * `onboarding` is reserved for the first-run Home card; it no longer
+   * auto-focuses the username field so mobile keyboards do not open on load.
+   */
   variant?: 'default' | 'onboarding';
-  latestGameId?: string | null;
-  browseLabel?: string;
-  onOpenGame?: (gameId: string) => void;
-  onBrowseLibrary?: () => void;
-  onComplete?: () => void;
-  onSyncingChange?: (syncing: boolean) => void;
 }
 
 export function ImportPanel({
   profile,
   variant = 'default',
-  latestGameId = null,
+  analyzeGameId = null,
   browseLabel = 'View library',
   onOpenGame,
   onBrowseLibrary,
-  onComplete,
-  onSyncingChange,
+  onImported,
+  onBusyChange,
 }: ImportPanelProps) {
   const [activeTab, setActiveTab] = useState<ImportTab>('chesscom');
   const tabRefs = useRef<Partial<Record<ImportTab, HTMLButtonElement | null>>>({});
@@ -56,13 +55,13 @@ export function ImportPanel({
     if (next) selectTab(next.id);
   };
 
-  const shared = {
-    latestGameId,
+  const shared: ImportActionProps = {
+    analyzeGameId,
     browseLabel,
     onOpenGame,
     onBrowseLibrary,
-    onComplete,
-    onSyncingChange,
+    onImported,
+    onBusyChange,
   };
 
   return (
@@ -100,7 +99,7 @@ export function ImportPanel({
         aria-labelledby="import-tab-chesscom"
         hidden={activeTab !== 'chesscom'}
       >
-        <SyncPanel profile={profile} autoFocus={variant === 'onboarding'} {...shared} />
+        <SyncPanel profile={profile} {...shared} />
       </div>
       <div
         role="tabpanel"

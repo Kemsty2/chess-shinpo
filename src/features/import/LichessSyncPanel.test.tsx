@@ -62,12 +62,18 @@ describe('LichessSyncPanel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('disables sync when empty and hides last-synced text for other accounts', () => {
+  it('disables sync when empty, explains ranges and hides last-synced text for other accounts', () => {
     render(<LichessSyncPanel profile={null} />);
     expect(screen.getByRole('button', { name: 'Sync Lichess games' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Lichess username'), { target: { value: 'other' } });
     expect(screen.getByRole('button', { name: 'Sync Lichess games' })).toBeEnabled();
     expect(screen.queryByText(/Last synced/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(
+      screen.getByText(
+        '6 months is usually enough to start. All looks back all-time, capped at your latest 1000 games.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows progress and a success summary while syncing', async () => {
@@ -132,7 +138,7 @@ describe('LichessSyncPanel', () => {
         'No standard Lichess games found for thibault in this range. Try a wider range or pick another source.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Analyze latest game' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Analyze next game' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: '3 months' }));
@@ -163,13 +169,25 @@ describe('LichessSyncPanel', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows friendly API errors and can cancel an in-flight sync', async () => {
+  it('shows friendly API errors, retries retryable failures and can cancel', async () => {
     mockSync.mockRejectedValueOnce(new LichessApiError('not_found', 'missing'));
     render(<LichessSyncPanel profile={PROFILE} />);
     fireEvent.click(screen.getByRole('button', { name: 'Sync Lichess games' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("We couldn't find that Lichess username");
     expect(screen.getByLabelText('Lichess username')).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+
+    mockSync.mockRejectedValueOnce(new LichessApiError('network', 'Could not reach Lichess.'));
+    mockSync.mockResolvedValueOnce(result());
+    fireEvent.click(screen.getByRole('button', { name: 'Sync Lichess games' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach Lichess");
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByText(
+        'Lichess sync complete — 2 games imported, 1 skipped. Library: 5 games.',
+      ),
+    ).toBeInTheDocument();
 
     mockSync.mockImplementation(
       (options) =>
@@ -188,20 +206,33 @@ describe('LichessSyncPanel', () => {
     expect(screen.getByRole('button', { name: 'Sync Lichess games' })).toBeEnabled();
   });
 
+  it('uses all-time copy when an all-range Lichess sync finds no games', async () => {
+    mockSync.mockResolvedValueOnce(result({ savedGames: 0, skippedGames: 0, totalGames: 2 }));
+    render(<LichessSyncPanel profile={PROFILE} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sync Lichess games' }));
+    expect(
+      await screen.findByText(
+        'No standard Lichess games found for thibault. Try another import source or add a PGN file.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('offers next-step actions after a successful Lichess sync', async () => {
     mockSync.mockResolvedValueOnce(result());
     const onOpenGame = vi.fn();
     const onBrowseLibrary = vi.fn();
-    const onComplete = vi.fn();
-    const onSyncingChange = vi.fn();
+    const onImported = vi.fn();
+    const onBusyChange = vi.fn();
     render(
       <LichessSyncPanel
         profile={PROFILE}
-        latestGameId="lichess:abc"
+        analyzeGameId="lichess:abc"
         onOpenGame={onOpenGame}
         onBrowseLibrary={onBrowseLibrary}
-        onComplete={onComplete}
-        onSyncingChange={onSyncingChange}
+        onImported={onImported}
+        onBusyChange={onBusyChange}
       />,
     );
 
@@ -209,11 +240,11 @@ describe('LichessSyncPanel', () => {
     await screen.findByText(
       'Lichess sync complete — 2 games imported, 1 skipped. Library: 5 games.',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze latest game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze next game' }));
     expect(onOpenGame).toHaveBeenCalledWith('lichess:abc');
     fireEvent.click(screen.getByRole('button', { name: 'View library' }));
     expect(onBrowseLibrary).toHaveBeenCalledTimes(1);
-    expect(onComplete).toHaveBeenCalledTimes(1);
-    expect(onSyncingChange).toHaveBeenLastCalledWith(false);
+    expect(onImported).toHaveBeenCalledTimes(1);
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
   });
 });

@@ -69,7 +69,7 @@ test('new user connects from Home, analyzes in one click and lands in practice',
   await expect(
     page.getByText('Sync complete — 1 game from 1 month. Library: 1 game.'),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Analyze latest game' }).click();
+  await page.getByRole('button', { name: 'Analyze next game' }).click();
   await expect(page).toHaveURL(/\/games\/e2e-first-run-1\?analyze=quick$/);
   await expect(page.getByText('Analyzed · depth 12')).toBeVisible({ timeout: 100_000 });
 

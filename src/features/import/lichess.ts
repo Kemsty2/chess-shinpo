@@ -179,3 +179,9 @@ export function describeLichessError(error: unknown): string {
   }
   return 'Sync failed. Please try again.';
 }
+
+/** Whether retrying the same request could succeed (e.g. not a bad username). */
+export function isRetryableLichessError(error: unknown): boolean {
+  if (!(error instanceof LichessApiError)) return true;
+  return error.code === 'rate_limited' || error.code === 'network' || error.code === 'http_error';
+}
