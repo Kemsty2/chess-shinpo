@@ -30,9 +30,10 @@ Notes:
 
 - `npm run e2e` starts its own `vite preview` on `127.0.0.1:4173`; tests cover shell navigation,
   theme toggle, mobile bottom nav, offline shell reload, a mocked chess.com sync → filter →
-  game viewer flow, real Stockfish analysis/review, and the analyze → puzzle trainer → lessons →
-  progress persistence flow. Do not run two preview/e2e/dev servers for this project
-  simultaneously — Vite's command lock rejects a second server unless you pass `--bypass-lock`.
+  game viewer flow, real Stockfish analysis/review, real Stockfish batch analysis, and the
+  analyze → puzzle trainer → lessons → progress persistence flow. Do not run two
+  preview/e2e/dev servers for this project simultaneously — Vite's command lock rejects a
+  second server unless you pass `--bypass-lock`.
 - On this Windows machine, if the `npm` shim is unavailable in bash, run
   `node "C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js" run <script>`.
 
@@ -69,11 +70,12 @@ src/
     import/            chess.com client + mapper + sync + SyncPanel, Lichess client +
                        mapper + syncLichess + LichessSyncPanel, PGN importer +
                        PgnImportPanel, ImportPanel (Chess.com/Lichess/PGN tabs)
-    games/             GamesPage (library + filters), GameDetailPage (live game/analysis/
-                       settings query), GameViewer, MoveList (classification marks), pgn
-                       parser, formatting helpers
+    games/             GamesPage (library + filters + batch selection), BatchAnalysisPanel,
+                       GameDetailPage (live game/analysis/settings query), GameViewer,
+                       MoveList (classification marks), pgn parser, formatting helpers
     analysis/          Stockfish WASM worker wrapper, UCI/FEN helpers, eval math,
-                       classification, mistake tags, resumable analyzeGame pipeline
+                       classification, mistake tags, resumable analyzeGame pipeline,
+                       batchAnalysis runner + useGameBatchAnalysis hook
     review/            review helpers (eval formatting/series, best lines, mistake copy),
                        useGameAnalysis, ReviewPanel (trigger/progress/cancel/resume, stats,
                        chart), EvalBar, EvalChart, MistakeCard, LineViewer
@@ -150,6 +152,17 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   `failed`. Classification defaults: win% drop 10 / 20 / 30 → inaccuracy / mistake / blunder;
   engine best move is always `best`; tags only apply to inaccuracy/mistake/blunder. Move rows
   persist the best-play `bestLine` (engine PV in UCI) for the review line viewer.
+- **Batch analysis:** `GamesPage` toggles selection mode (row checkboxes, select page/unanalyzed,
+  depth picker, live progress with a coarse live region, cancel, result/failure summary) and
+  shows per-row status via `analysisStatusLabel` (persisted `running` rows read as paused unless
+  the active batch is on that game). `analyzeGameBatch` (`features/analysis/batchAnalysis.ts`)
+  reuses one engine sequentially, wraps each game's metadata reads and run in per-game error
+  handling, and skips games whose analysis is complete and matches depth + thresholds
+  (including parsed-move and move-row integrity via shared `isGameAnalysisUpToDate`) unless
+  `force` is set. On abort it marks only the in-flight game `cancelled`; unstarted games remain
+  untouched so a later batch resumes them. `useGameBatchAnalysis` owns the engine/abort lifecycle
+  and disposes on unmount; "Select unanalyzed" checks persisted completion at the chosen depth
+  and thresholds.
 - **Game review:** `GameDetailPage` live-queries the game, its `analyses` row and `moveEvals`;
   `GameViewer` defaults to the Review tab (analyze CTA when missing, progress/cancel/resume,
   accuracy stats, eval chart, mistake cards), with Moves (classification marks) and Mistakes

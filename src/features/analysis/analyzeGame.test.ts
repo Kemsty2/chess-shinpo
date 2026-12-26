@@ -502,6 +502,37 @@ describe('analyzeGame', () => {
     expect((await getGame(game.id, db))?.analysisStatus).toBe('pending');
   });
 
+  it('marks the run cancelled when the engine rejects after the signal aborts', async () => {
+    const pgn = '[Event "Test"]\n\n1. e4 *';
+    const game = gameFor(pgn, 'abort-dispose');
+    await upsertGames([game], db);
+    const controller = new AbortController();
+    const engine = new FakeEngine(() => {
+      controller.abort();
+      throw new Error('Engine has been disposed.');
+    });
+
+    await expect(
+      analyzeGame({
+        gameId: game.id,
+        engine,
+        db,
+        depth: 8,
+        signal: controller.signal,
+        now: () => 6500,
+      }),
+    ).rejects.toThrow('Engine has been disposed.');
+
+    expect(await getAnalysis(game.id, db)).toMatchObject({
+      status: 'cancelled',
+      analyzedMoves: 0,
+      totalMoves: 1,
+      error: null,
+      completedAt: null,
+    });
+    expect((await getGame(game.id, db))?.analysisStatus).toBe('pending');
+  });
+
   it('records a failed analysis when the engine fails', async () => {
     const pgn = '[Event "Test"]\n\n1. e4 Nf6 *';
     const game = gameFor(pgn, 'engine-failure');

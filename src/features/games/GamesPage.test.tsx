@@ -3,13 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, type GameEntity } from '../../db/database';
+import { getAnalysis } from '../../db/analysisRepositories';
 import { saveLichessUsername, saveUsername, upsertGames } from '../../db/repositories';
+import { saveSettings } from '../../db/settingsRepositories';
 import { GAME_DRAW, GAME_LOSS, GAME_WIN, USERNAME, makeRecord } from '../../test/fixtures/chesscom';
+import { FakeEngine, NEUTRAL_EVALUATION } from '../../test/fixtures/analysis';
+import { analyzeGame } from '../analysis/analyzeGame';
+import type { EngineClient, EngineEvalRequest } from '../analysis/types';
 import { ChesscomApiError } from '../import/chesscom';
 import { mapChesscomGame } from '../import/gameMapper';
 import { syncChesscomGames, type SyncResult } from '../import/sync';
 import { formatGameDate } from './format';
-import { GamesPage } from './GamesPage';
+import { GamesPage, type GamesPageProps } from './GamesPage';
 
 vi.mock('../import/sync', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../import/sync')>();
@@ -31,21 +36,26 @@ function localDateString(unixSeconds: number): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function renderGames() {
+function renderGames(props: GamesPageProps = {}) {
   return render(
     <MemoryRouter initialEntries={['/games']}>
-      <GamesPage />
+      <GamesPage {...props} />
     </MemoryRouter>,
   );
 }
 
 async function clearDb() {
-  await db.transaction('rw', db.games, db.profile, db.syncMonths, db.analyses, async () => {
-    await db.games.clear();
-    await db.profile.clear();
-    await db.syncMonths.clear();
-    await db.analyses.clear();
-  });
+  await Promise.all([
+    db.games.clear(),
+    db.profile.clear(),
+    db.syncMonths.clear(),
+    db.analyses.clear(),
+    db.moveEvals.clear(),
+    db.evalCache.clear(),
+    db.puzzles.clear(),
+    db.reviewEvents.clear(),
+    db.settings.clear(),
+  ]);
 }
 
 beforeEach(async () => {
@@ -473,5 +483,213 @@ describe('GamesPage', () => {
     expect(fromInput).toHaveValue('');
     expect(toInput).toHaveValue('');
     expect(screen.getAllByRole('link')).toHaveLength(3);
+  });
+
+  it('selects games and analyzes them in a batch from the library', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_LOSS), gameFrom(GAME_WIN)], db);
+    const engine = new FakeEngine(() => NEUTRAL_EVALUATION);
+    const createEngine = vi.fn(() => engine);
+    renderGames({ createEngine });
+
+    await screen.findByText('Showing 1–2 of 2 games');
+    await user.click(screen.getByRole('button', { name: 'Batch analyze' }));
+    expect(screen.getByRole('region', { name: 'Batch analysis' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Batch analyze' })).toBeInTheDocument();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Analyze games' })).toBeDisabled();
+    expect(screen.getByText('0 games selected')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Select this page' }));
+    expect(screen.getByText('2 games selected')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Select game vs\. danielk/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Select game vs\. priyas/ })).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(screen.getByText('0 games selected')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analyze games' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Select this page' }));
+
+    await user.click(screen.getByRole('button', { name: 'Analyze 2 games' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Analyzed 2 of 2 games.')).toBeInTheDocument();
+    expect(screen.getAllByText('Analyzed · depth 12')).toHaveLength(2);
+    expect(createEngine).toHaveBeenCalledTimes(1);
+    expect((await getAnalysis(GAME_LOSS.uuid!))?.status).toBe('done');
+    expect((await getAnalysis(GAME_WIN.uuid!))?.status).toBe('done');
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('heading', { name: 'Batch analyze' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Select game vs\. danielk/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Close batch' }));
+    expect(screen.queryByRole('region', { name: 'Batch analysis' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Batch analyze' })).toBeInTheDocument();
+  });
+
+  it('skips completed games and selects unanalyzed games for the chosen depth', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_LOSS), gameFrom(GAME_WIN)], db);
+    await analyzeGame({
+      gameId: GAME_WIN.uuid!,
+      engine: new FakeEngine(() => NEUTRAL_EVALUATION),
+      depth: 12,
+      db,
+    });
+    renderGames({ createEngine: () => new FakeEngine(() => NEUTRAL_EVALUATION) });
+
+    expect(await screen.findByText('Analyzed · depth 12')).toBeInTheDocument();
+    expect(screen.getByText('Not analyzed')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Batch analyze' }));
+
+    const depthSelect = screen.getByLabelText('Analysis depth');
+    expect(depthSelect).toHaveValue('12');
+    expect(
+      within(depthSelect)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Quick · depth 12', 'Deep · depth 18']);
+
+    await user.selectOptions(depthSelect, '18');
+    expect(screen.getByRole('button', { name: 'Select unanalyzed (2)' })).toBeInTheDocument();
+    await user.selectOptions(depthSelect, '12');
+    await user.click(screen.getByRole('button', { name: 'Select unanalyzed (1)' }));
+    expect(screen.getByText('1 game selected')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Select game vs\. danielk/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Select game vs\. priyas/ })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Analyze 1 game' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Select this page' }));
+    expect(screen.getByText('2 games selected')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Analyze 2 games' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Analyzed 1 of 2 games, skipped 1 already analyzed.'),
+    ).toBeInTheDocument();
+    expect((await getAnalysis(GAME_WIN.uuid!))?.status).toBe('done');
+    expect((await getAnalysis(GAME_LOSS.uuid!))?.status).toBe('done');
+  });
+
+  it('uses the saved default depth and treats changed thresholds as unanalyzed', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_LOSS), gameFrom(GAME_WIN)], db);
+    await analyzeGame({
+      gameId: GAME_WIN.uuid!,
+      engine: new FakeEngine(() => NEUTRAL_EVALUATION),
+      depth: 12,
+      db,
+    });
+    await saveSettings(
+      {
+        analysisDepth: 18,
+        thresholds: { inaccuracy: 5, mistake: 15, blunder: 25 },
+      },
+      db,
+    );
+    renderGames({ createEngine: () => new FakeEngine(() => NEUTRAL_EVALUATION) });
+
+    expect(await screen.findByText('Analyzed · depth 12')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Batch analyze' }));
+    const depthSelect = screen.getByLabelText('Analysis depth');
+    expect(depthSelect).toHaveValue('18');
+    expect(screen.getByRole('button', { name: 'Select unanalyzed (2)' })).toBeInTheDocument();
+
+    await user.selectOptions(depthSelect, '12');
+    expect(screen.getByRole('button', { name: 'Select unanalyzed (2)' })).toBeInTheDocument();
+  });
+
+  it('continues the batch when one game fails and lists the failure', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    const broken: GameEntity = {
+      ...gameFrom(GAME_DRAW),
+      id: 'broken-pgn-game',
+      pgn: '',
+      endTime: 1767500000,
+    };
+    await upsertGames([gameFrom(GAME_LOSS), gameFrom(GAME_WIN), broken], db);
+    renderGames({ createEngine: () => new FakeEngine(() => NEUTRAL_EVALUATION) });
+
+    await screen.findByText('Showing 1–3 of 3 games');
+    await user.click(screen.getByRole('button', { name: 'Batch analyze' }));
+    await user.click(screen.getByRole('button', { name: 'Select this page' }));
+    await user.click(screen.getByRole('button', { name: 'Analyze 3 games' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Batch analysis complete' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Analyzed 2 of 3 games, 1 failed.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Failed games' })).toBeInTheDocument();
+    expect(screen.getByText('vs. marco — PGN is empty.')).toBeInTheDocument();
+    expect(screen.getByText('Analysis failed')).toBeInTheDocument();
+    expect(await getAnalysis(broken.id)).toMatchObject({
+      status: 'failed',
+      error: 'PGN is empty.',
+    });
+    expect((await getAnalysis(GAME_LOSS.uuid!))?.status).toBe('done');
+    expect((await getAnalysis(GAME_WIN.uuid!))?.status).toBe('done');
+  });
+
+  it('shows an error state when the batch engine cannot start', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_WIN)], db);
+    renderGames({
+      createEngine: () => {
+        throw new Error('worker blocked');
+      },
+    });
+
+    await screen.findByText('Showing 1 of 1 game');
+    await user.click(screen.getByRole('button', { name: 'Batch analyze' }));
+    await user.click(screen.getByRole('button', { name: 'Select this page' }));
+    await user.click(screen.getByRole('button', { name: 'Analyze 1 game' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Batch analysis failed' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('worker blocked');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('heading', { name: 'Batch analyze' })).toBeInTheDocument();
+  });
+
+  it('cancels a running batch and reports the interrupted summary', async () => {
+    const user = userEvent.setup();
+    await saveUsername(USERNAME, db);
+    await upsertGames([gameFrom(GAME_WIN)], db);
+    const evaluate = vi.fn(
+      (request: EngineEvalRequest) =>
+        new Promise<never>((_resolve, reject) => {
+          const abort = () => reject(new DOMException('The operation was aborted.', 'AbortError'));
+          if (request.signal?.aborted) {
+            abort();
+            return;
+          }
+          request.signal?.addEventListener('abort', abort, { once: true });
+        }),
+    );
+    const engine: EngineClient = { evaluate, dispose: vi.fn() };
+    renderGames({ createEngine: () => engine });
+
+    await screen.findByText('Showing 1 of 1 game');
+    await user.click(screen.getByRole('button', { name: 'Batch analyze' }));
+    await user.click(screen.getByRole('button', { name: 'Select this page' }));
+    await user.click(screen.getByRole('button', { name: 'Analyze 1 game' }));
+
+    expect(await screen.findByRole('heading', { name: 'Analyzing batch…' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Cancel batch' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Batch analysis stopped' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Analyzed 0 of 1 game, 1 cancelled.')).toBeInTheDocument();
+    expect(await getAnalysis(GAME_WIN.uuid!)).toMatchObject({ status: 'cancelled' });
   });
 });

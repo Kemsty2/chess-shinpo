@@ -2,6 +2,7 @@ import {
   db as defaultDb,
   type AnalysisEntity,
   type ChessShinpoDB,
+  type GameEntity,
   type MoveEvalEntity,
 } from '../../db/database';
 import {
@@ -113,6 +114,60 @@ function movesMatchParsed(moves: MoveEvalEntity[], parsed: ParsedGame, depth: nu
   });
 }
 
+function isAnalysisCandidateUpToDate(
+  analysis: AnalysisEntity | null,
+  parsed: ParsedGame,
+  depth: number,
+  thresholds: ClassificationThresholds,
+): boolean {
+  return (
+    analysis !== null &&
+    analysis.status === 'done' &&
+    analysis.depth === depth &&
+    thresholdsEqual(analysis.thresholds, thresholds) &&
+    analysis.totalMoves === parsed.moves.length &&
+    analysis.analyzedMoves === analysis.totalMoves
+  );
+}
+
+export interface GameAnalysisUpToDateInput {
+  game: Pick<GameEntity, 'id' | 'pgn'>;
+  analysis: AnalysisEntity | null;
+  depth: number;
+  thresholds?: ClassificationThresholds;
+  db?: ChessShinpoDB;
+  parsed?: ParsedGame;
+  moves?: MoveEvalEntity[];
+}
+
+/**
+ * Shared "can this analysis be reused as-is?" check: the stored analysis must
+ * be complete for the requested depth and thresholds, and every persisted move
+ * row must still match the parsed PGN at that depth. Used by both `analyzeGame`
+ * and the batch runner so skipping and repair decisions stay aligned.
+ */
+export async function isGameAnalysisUpToDate(input: GameAnalysisUpToDateInput): Promise<boolean> {
+  const {
+    game,
+    analysis,
+    depth,
+    thresholds = DEFAULT_CLASSIFICATION_THRESHOLDS,
+    db = defaultDb,
+    moves,
+  } = input;
+  let parsed = input.parsed;
+  if (!parsed) {
+    try {
+      parsed = parsePgn(game.pgn);
+    } catch {
+      return false;
+    }
+  }
+  if (!isAnalysisCandidateUpToDate(analysis, parsed, depth, thresholds)) return false;
+  const storedMoves = moves ?? (await getMoveEvals(game.id, db));
+  return movesMatchParsed(storedMoves, parsed, depth);
+}
+
 async function syncPuzzlesSafely(gameId: string, db: ChessShinpoDB, now: number): Promise<void> {
   try {
     await syncPuzzlesForGame(gameId, db, now);
@@ -192,15 +247,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   const totalMoves = parsed.moves.length;
   const sameThresholds = existing !== null && thresholdsEqual(existing.thresholds, thresholds);
 
-  if (
-    !force &&
-    existing &&
-    existing.status === 'done' &&
-    existing.depth === depth &&
-    sameThresholds &&
-    existing.totalMoves === totalMoves &&
-    existing.analyzedMoves === existing.totalMoves
-  ) {
+  if (!force && existing && isAnalysisCandidateUpToDate(existing, parsed, depth, thresholds)) {
     const storedMoves = await getMoveEvals(gameId, db);
     if (movesMatchParsed(storedMoves, parsed, depth)) {
       await setGameAnalysisStatus(gameId, 'done', db);
@@ -396,7 +443,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   } catch (error) {
     const savedMoves = await getMoveEvals(gameId, db);
     const summary = summarizeMoves(savedMoves);
-    if (isAbortError(error)) {
+    if (isAbortError(error) || signal?.aborted) {
       const stoppedAt = now();
       analysis = {
         ...analysis,

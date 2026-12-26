@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from '../../components/ui/Button';
@@ -9,11 +9,17 @@ import { BoardIcon, ChevronRightIcon, SearchIcon } from '../../components/ui/ico
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
 import { Pill } from '../../components/ui/Pill';
-import type { GameEntity, GameOutcome, TimeClass } from '../../db/database';
+import type { AnalysisEntity, GameEntity, GameOutcome, TimeClass } from '../../db/database';
 import { listAnalyses } from '../../db/analysisRepositories';
 import { getProfile, listLibraryGames } from '../../db/repositories';
+import { analysisStatusLabel } from '../analysis/status';
+import { DEFAULT_ANALYSIS_DEPTH, type EngineClient } from '../analysis/types';
+import { useGameBatchAnalysis } from '../analysis/useGameBatchAnalysis';
 import { ImportPanel } from '../import/ImportPanel';
+import { ANALYSIS_DEPTH_OPTIONS } from '../settings/model';
 import { profileHandleLabel } from '../settings/profileHandle';
+import { useSettings } from '../settings/useSettings';
+import { BatchAnalysisPanel } from './BatchAnalysisPanel';
 import { filterGames } from './filterGames';
 import {
   formatGameDate,
@@ -59,7 +65,25 @@ function formatGameRange(start: number, end: number, total: number): string {
   return `Showing ${start}–${end} of ${total} games`;
 }
 
-function GameRow({ game }: { game: GameEntity }) {
+interface GameRowProps {
+  game: GameEntity;
+  analysis: AnalysisEntity | undefined;
+  activelyAnalyzing: boolean;
+  selectionMode: boolean;
+  selected: boolean;
+  selectionDisabled: boolean;
+  onToggleSelected: (gameId: string) => void;
+}
+
+const GameRow = memo(function GameRow({
+  game,
+  analysis,
+  activelyAnalyzing,
+  selectionMode,
+  selected,
+  selectionDisabled,
+  onToggleSelected,
+}: GameRowProps) {
   const opponent = game.userColor === 'white' ? game.black : game.white;
   const meta = [
     game.opening ?? 'Opening unknown',
@@ -68,9 +92,30 @@ function GameRow({ game }: { game: GameEntity }) {
   ]
     .filter(Boolean)
     .join(' · ');
+  const statusLabel = analysisStatusLabel(analysis, { active: activelyAnalyzing });
+  const completed = analysis?.status === 'done' && analysis.analyzedMoves >= analysis.totalMoves;
+  const statusClass = completed
+    ? styles.analysisDone
+    : analysis?.status === 'failed'
+      ? styles.analysisFailed
+      : analysis?.status === 'running' && activelyAnalyzing
+        ? styles.analysisRunning
+        : undefined;
+  const colorLabel = game.userColor === 'white' ? 'White' : 'Black';
 
   return (
-    <li>
+    <li className={cx(styles.gameListItem, selected && styles.gameItemSelected)}>
+      {selectionMode && (
+        <label className={styles.selectCell}>
+          <input
+            type="checkbox"
+            checked={selected}
+            disabled={selectionDisabled}
+            onChange={() => onToggleSelected(game.id)}
+            aria-label={`Select game vs. ${opponent.username}, ${colorLabel}, ${formatGameDate(game.endTime)}`}
+          />
+        </label>
+      )}
       <Link to={`/games/${encodeURIComponent(game.id)}`} className={styles.gameRow}>
         <span
           className={cx(styles.resultBadge, OUTCOME_CLASS[game.userOutcome])}
@@ -90,6 +135,7 @@ function GameRow({ game }: { game: GameEntity }) {
           <span className={styles.colorTag}>
             {game.userColor === 'white' ? 'White' : 'Black'} · {game.rated ? 'Rated' : 'Casual'}
           </span>
+          <span className={cx(styles.analysisTag, statusClass)}>{statusLabel}</span>
         </span>
         <span className={styles.chevron} aria-hidden="true">
           <ChevronRightIcon />
@@ -97,7 +143,7 @@ function GameRow({ game }: { game: GameEntity }) {
       </Link>
     </li>
   );
-}
+});
 
 function LibrarySkeleton({ label }: { label: string }) {
   return (
@@ -110,8 +156,13 @@ function LibrarySkeleton({ label }: { label: string }) {
   );
 }
 
-export function GamesPage() {
+export interface GamesPageProps {
+  createEngine?: () => EngineClient;
+}
+
+export function GamesPage({ createEngine }: GamesPageProps = {}) {
   const navigate = useNavigate();
+  const { settings, loaded: settingsLoaded } = useSettings();
   const profile = useLiveQuery(async () => (await getProfile()) ?? null, []);
   const [showImport, setShowImport] = useState(false);
   const [importPinned, setImportPinned] = useState(false);
@@ -122,9 +173,33 @@ export function GamesPage() {
   const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
+  const [batchMode, setBatchMode] = useState(false);
+  const [batchDepth, setBatchDepth] = useState<number>(DEFAULT_ANALYSIS_DEPTH);
+  const [selectedGameIds, setSelectedGameIds] = useState<Set<string>>(() => new Set());
+  const {
+    state: batchState,
+    start: startBatchAnalysis,
+    cancel: cancelBatch,
+    reset: resetBatch,
+  } = useGameBatchAnalysis({ createEngine, thresholds: settings.thresholds });
 
   const allGames = useLiveQuery(async () => listLibraryGames(), []);
   const analyses = useLiveQuery(async () => listAnalyses(), []);
+  const analysisByGameId = useMemo(
+    () => new Map((analyses ?? []).map((analysis) => [analysis.gameId, analysis])),
+    [analyses],
+  );
+  const selectedIds = useMemo(() => {
+    if (!allGames) return selectedGameIds;
+    const existingIds = new Set(allGames.map((game) => game.id));
+    const next = new Set([...selectedGameIds].filter((id) => existingIds.has(id)));
+    return next.size === selectedGameIds.size ? selectedGameIds : next;
+  }, [allGames, selectedGameIds]);
+  const depthChoices = useMemo<number[]>(() => {
+    const values: number[] = [...ANALYSIS_DEPTH_OPTIONS];
+    if (!values.includes(settings.analysisDepth)) values.push(settings.analysisDepth);
+    return values;
+  }, [settings.analysisDepth]);
   const handleLabel = useMemo(() => profileHandleLabel(profile ?? null), [profile]);
   const analyzeTarget = useMemo(
     () => (allGames && analyses ? pickAnalyzeTarget({ games: allGames, analyses }) : null),
@@ -174,6 +249,45 @@ export function GamesPage() {
     setPage(1);
   };
 
+  const openBatch = () => {
+    resetBatch();
+    setBatchDepth(settings.analysisDepth);
+    setBatchMode(true);
+  };
+
+  const closeBatch = () => {
+    if (batchState.status === 'running') return;
+    resetBatch();
+    setSelectedGameIds(new Set());
+    setBatchMode(false);
+  };
+
+  const toggleSelected = useCallback((gameId: string) => {
+    setSelectedGameIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(gameId)) next.delete(gameId);
+      else next.add(gameId);
+      return next;
+    });
+  }, []);
+
+  const selectGames = (gameIds: readonly string[]) => {
+    setSelectedGameIds((previous) => new Set([...previous, ...gameIds]));
+  };
+
+  const clearSelection = () => {
+    setSelectedGameIds(new Set());
+  };
+
+  const startBatch = () => {
+    if (selectedIds.size === 0) return;
+    const ordered = (allGames ?? [])
+      .filter((game) => selectedIds.has(game.id))
+      .map((game) => game.id);
+    if (ordered.length === 0) return;
+    void startBatchAnalysis(ordered, batchDepth);
+  };
+
   return (
     <div className={styles.page}>
       <PageHeader
@@ -220,7 +334,7 @@ export function GamesPage() {
       )}
 
       <section className={styles.library} aria-label="Game library">
-        {games === undefined ? (
+        {games === undefined || analyses === undefined || !settingsLoaded ? (
           <LibrarySkeleton label="Loading games…" />
         ) : (
           <>
@@ -250,9 +364,39 @@ export function GamesPage() {
                     </select>
                   </label>
                 )}
+                {hasLibrary && (
+                  <Button
+                    variant={batchMode ? 'ghost' : 'secondary'}
+                    size="sm"
+                    onClick={batchMode ? closeBatch : openBatch}
+                    disabled={batchMode && batchState.status === 'running'}
+                  >
+                    {batchMode ? 'Close batch' : 'Batch analyze'}
+                  </Button>
+                )}
                 <Chip tone="green">Local library</Chip>
               </div>
             </div>
+
+            {batchMode && (
+              <BatchAnalysisPanel
+                games={allGames ?? []}
+                matchingGames={games}
+                pageGames={visibleGames}
+                analysesById={analysisByGameId}
+                selectedIds={selectedIds}
+                depth={batchDepth}
+                depthChoices={depthChoices}
+                thresholds={settings.thresholds}
+                state={batchState}
+                onDepthChange={setBatchDepth}
+                onSelectGames={selectGames}
+                onClearSelection={clearSelection}
+                onStart={startBatch}
+                onCancel={cancelBatch}
+                onDismiss={resetBatch}
+              />
+            )}
 
             {(games.length > 0 || filtersActive) && (
               <div className={styles.filters}>
@@ -374,7 +518,20 @@ export function GamesPage() {
               <>
                 <ul className={styles.gameList} aria-label="Saved games">
                   {visibleGames.map((game) => (
-                    <GameRow key={game.id} game={game} />
+                    <GameRow
+                      key={game.id}
+                      game={game}
+                      analysis={analysisByGameId.get(game.id)}
+                      activelyAnalyzing={
+                        batchMode &&
+                        batchState.status === 'running' &&
+                        batchState.progress?.currentGameId === game.id
+                      }
+                      selectionMode={batchMode}
+                      selected={selectedIds.has(game.id)}
+                      selectionDisabled={batchState.status !== 'idle'}
+                      onToggleSelected={toggleSelected}
+                    />
                   ))}
                 </ul>
                 <Pagination

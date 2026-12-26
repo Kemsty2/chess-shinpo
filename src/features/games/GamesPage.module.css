@@ -244,6 +244,41 @@
   border-top: 1px solid var(--border);
 }
 
+.gameListItem {
+  display: flex;
+  align-items: stretch;
+}
+
+.gameListItem .gameRow {
+  flex: 1;
+  min-width: 0;
+}
+
+.gameItemSelected .gameRow {
+  background: var(--surface-3);
+}
+
+.selectCell {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 48px;
+  padding-left: var(--space-2);
+  cursor: pointer;
+}
+
+.selectCell input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+
+.selectCell input:disabled {
+  cursor: default;
+}
+
 .gameRow {
   display: flex;
   align-items: center;
@@ -343,6 +378,28 @@
   white-space: nowrap;
 }
 
+.analysisTag {
+  font-family: var(--font-score);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.analysisDone {
+  color: var(--success);
+}
+
+.analysisFailed {
+  color: var(--blunder);
+}
+
+.analysisRunning {
+  color: var(--text);
+}
+
 .chevron {
   display: grid;
   place-items: center;
@@ -384,10 +441,16 @@
   .gameSide {
     flex: 1 1 100%;
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
+    row-gap: 2px;
     padding-left: 46px;
     text-align: left;
+  }
+
+  .analysisTag {
+    flex-basis: 100%;
   }
 
   .chevron {

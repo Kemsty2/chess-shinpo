@@ -27,6 +27,11 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
   classification (`best`, `good`, `inaccuracy`, `mistake`, `blunder`), tactical mistake tags
   (`missed_mate`, `allowed_mate`, `missed_capture`, `allowed_capture`, `missed_fork`), and
   per-game progress, cancellation and resume.
+- Batch analysis: select games in the library (or all unanalyzed games matching the current
+  filters), pick Quick or Deep depth, and analyze them one after another with one local engine.
+  Games already analyzed at that depth and thresholds are skipped, failures are reported without
+  stopping the batch, and cancelling saves the in-flight game as paused so the rest can resume
+  later.
 - Game review: choose Quick (depth 12) or Deep (depth 18) analysis, watch progress or cancel and
   resume later; review accuracy stats, an interactive evaluation chart, mistake cards with tags
   and explanations, classification marks in the move list, best-line tokens that preview
@@ -97,7 +102,8 @@ handler forwards to chess.com with a server User-Agent:
 `SharedArrayBuffer` or cross-origin isolation, so it runs on mobile Safari. Stockfish engine code
 is GPLv3; see `public/engine/NOTICE.md` and `public/engine/Copying.txt` for source links and the
 license. Analysis code lives in `src/features/analysis/` (`StockfishEngine` worker wrapper,
-`eval` math/classification, `tags` heuristics, `analyzeGame` pipeline), review UI in
+`eval` math/classification, `tags` heuristics, `analyzeGame` pipeline, `batchAnalysis` and
+`useGameBatchAnalysis`), review UI in
 `src/features/review/`, puzzle/lesson code in `src/features/puzzles/`, progress stats and
 dashboard in `src/features/progress/`, settings/backup/storage code in
 `src/features/settings/`, and storage helpers in `src/db/analysisRepositories.ts`,
