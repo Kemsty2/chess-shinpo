@@ -1,13 +1,13 @@
 # Chess Shinpo — Agent Guide
 
-Chess Shinpo is a phone-first PWA that imports your public chess.com games, analyzes your
-mistakes locally with Stockfish, and turns them into lessons and puzzles.
+Chess Shinpo is a phone-first PWA that imports your chess.com and Lichess games (or PGN exports
+from En Croissant and other apps), analyzes your mistakes locally with Stockfish, and turns them
+into lessons and puzzles.
 
-**Current milestone: Phase 5 complete — settings (chess.com account, analysis depth and
-classification thresholds, System/Light/Dark theme, persistent storage), validated JSON backup
-export/import with confirmation, clear local data, and accessibility/PWA polish (route titles and
-announcer, focus-trapped dialogs, PWA manifest shortcuts/metadata). All roadmap phases done;
-next work is maintenance and v1 release polish.**
+**Current milestone: Phase 5 complete plus multi-source import — settings (chess.com/Lichess
+accounts, analysis depth and classification thresholds, System/Light/Dark theme, persistent
+storage), validated JSON backup export/import with confirmation, clear local data,
+accessibility/PWA polish, and Lichess sync + PGN file import.**
 
 ## Commands
 
@@ -15,7 +15,7 @@ Run from the project root:
 
 | Command                                   | Purpose                                                                                               |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `npm run dev`                             | Vite dev server (includes the `/api/chesscom` proxy middleware)                                       |
+| `npm run dev`                             | Vite dev server (includes the `/api/chesscom` and `/api/lichess` proxy middleware)                    |
 | `npm run build`                           | Typecheck + production build (`dist/`) with PWA service worker                                        |
 | `npm run preview`                         | Serve the production build locally (also includes the proxy middleware)                               |
 | `npm run typecheck`                       | `tsc --noEmit`                                                                                        |
@@ -52,8 +52,9 @@ Notes:
 docs/design/           DESIGN.md, design-tokens.json, tokens.css, design-preview.html
 public/                favicon.svg, icons/ (192, 512, maskable 512, apple-touch 180),
                        engine/ (Stockfish 19 lite single-threaded WASM + GPLv3 notice)
-server/                chesscom-proxy.ts + tests (allowlisted chess.com fetch proxy)
-functions/api/chesscom/[[path]].ts   Cloudflare Pages Function adapter for the proxy
+server/                chesscom-proxy.ts, lichess-proxy.ts + tests (allowlisted fetch proxies)
+functions/api/chesscom/[[path]].ts   Cloudflare Pages Function adapter for chess.com proxy
+functions/api/lichess/[[path]].ts    Cloudflare Pages Function adapter for Lichess proxy
 src/
   app/                 AppShell, theme provider/toggle, routing shell styles
   components/
@@ -65,7 +66,9 @@ src/
                        (profile, games, syncMonths, analyses, moveEvals, evalCache,
                        puzzles, reviewEvents, settings)
   features/
-    import/            chess.com client, game mapper, sync service, SyncPanel
+    import/            chess.com client + mapper + sync + SyncPanel, Lichess client +
+                       mapper + syncLichess + LichessSyncPanel, PGN importer +
+                       PgnImportPanel, ImportPanel (Chess.com/Lichess/PGN tabs)
     games/             GamesPage (library + filters), GameDetailPage (live game/analysis/
                        settings query), GameViewer, MoveList (classification marks), pgn
                        parser, formatting helpers
@@ -103,11 +106,37 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   - Production adapter: `functions/api/chesscom/[[path]].ts` (Cloudflare Pages Function).
   - Never widen the proxy into an open proxy. Validate upstream archive URLs
     (`assertChesscomArchiveUrl`) and proxy paths (`assertProxyArchiveUrl`).
+- **Lichess API also goes through our proxy.** The client calls same-origin `/api/lichess/...`.
+  - Shared handler: `server/lichess-proxy.ts` — GET only, allowlisted to
+    `/api/lichess/games/user/{username}` with numeric `since`/`until`/`max` params (`until`
+    requires `since`; `max` defaults to and is capped at 1000; upstream responses capped at
+    10 MB), fixed upstream NDJSON options (`pgnInJson=true`, `opening=true`, `finished=true`,
+    clocks/evals off), server-side `User-Agent`, 15s timeout, `no-store`.
+  - Local dev/preview: Vite plugin middleware in `vite.config.ts`; production adapter:
+    `functions/api/lichess/[[path]].ts`. Never widen it into an open proxy.
 - **Local-first storage:** profile, games, and synced-month records live in IndexedDB via Dexie
-  (`src/db/database.ts`, `src/db/repositories.ts`). No server-side user data.
+  (`src/db/database.ts`, `src/db/repositories.ts`). No server-side user data. `GameEntity.source`
+  (`chesscom | lichess | pgn`, optional for legacy rows) tags each game; `ProfileEntity` can hold
+  `chesscomUsername` (empty when unlinked) and `lichessUsername` + `lichessLastSyncedAt`.
 - **Sync:** `syncChesscomGames` fetches the latest N archive months (default 6; options 3/6/12/all),
   always refreshes the latest month, skips already-synced older months, upserts games by `uuid`
-  (fallback URL), and only keeps standard chess games involving the user.
+  (fallback URL), and only keeps standard chess games involving the user. `syncLichessGames`
+  requests games since the start of the selected calendar-month range (or all-time), up to 1000
+  most recent, maps NDJSON records to `lichess:<id>` keys (standard chess only;
+  aborted/variant/other-player games skipped; speed → bullet/blitz/rapid/daily), and upserts
+  them. `listLibraryGames`/`getLibraryGameCount` cover every source for the library, home and
+  sync totals.
+- **PGN import (En Croissant and other apps):** En Croissant exports games as PGN. `pgnImport.ts`
+  splits single/multi-game PGN (`splitPgnGames`), validates moves with `chess.js`, skips variants,
+  custom setups, incomplete results, illegal/missing moves, caps files at 5 MB (UTF-8 bytes) /
+  1000 games (checked incrementally while splitting),
+  maps headers (players, ratings, result, date, time control → time class, ECO/opening, rated),
+  derives stable `pgn:<hash>` ids for dedupe, keeps only allowlisted https chess-site URLs, and
+  uses an optional username to auto-detect color (fallback side White/Black). Import history has
+  no sync-month rows.
+- **Import UI:** `ImportPanel` provides accessible tabs (`Chess.com`, `Lichess`, `PGN file`) used
+  by GamesPage and SettingsPage; GamePage lists the whole library across sources. Games/settings
+  copy and account handles use `profileHandles`.
 - **PGN viewer:** parse with `chess.js`; moves carry before/after FEN (and UCI); viewer supports
   buttons, keyboard (←/→, Home/End) and autoplay; board orientation follows the user's color.
 - **Engine analysis:** served from `public/engine/stockfish-19-lite-single.{js,wasm}` (Stockfish
@@ -156,7 +185,11 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   `ThemeProvider` resolves `system` via `prefers-color-scheme` and listens for changes.
   Backup format (`features/settings/backup.ts`): JSON `{ app: 'chess-shinpo', schemaVersion: 1,
 exportedAt, data }` with `profile, games, syncMonths, analyses, moveEvals, puzzles,
-reviewEvents, settings`; `evalCache` is excluded and cleared on import. `parseBackup` /
+reviewEvents, settings`; `evalCache` is excluded and cleared on import. New optional fields
+  (`game.source`, `profile.lichessUsername` / `lichessLastSyncedAt`, empty chess.com username for
+  Lichess-only profiles) remain schema v1 and legacy rows without a source are accepted. Usernames
+  are normalized and game/sync-month URLs must be https chess.com or lichess.org hosts (or empty
+  for games). `parseBackup` /
   `importBackupFile` strictly validate every row and strip unknown fields; `applyBackup`
   replaces local data in one transaction after confirmation; `clearAllData` clears every table.
   Export/import goes through `downloadTextFile` (Blob + anchor) and a hidden file input.
