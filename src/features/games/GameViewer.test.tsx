@@ -130,7 +130,7 @@ describe('GameViewer', () => {
 
     expect(screen.getByRole('heading', { name: 'alexmorgan vs. danielk' })).toBeInTheDocument();
     expect(screen.getByText('Loss')).toBeInTheDocument();
-    expect(screen.getByText('Italian Game Giuoco Piano')).toBeInTheDocument();
+    expect(screen.getAllByText('Italian Game Giuoco Piano').length).toBeGreaterThan(0);
     expect(screen.getByText('You')).toBeInTheDocument();
     expect(screen.getAllByText(/alexmorgan/).length).toBeGreaterThan(1);
     expect(screen.getByText('danielk')).toBeInTheDocument();
@@ -191,6 +191,7 @@ describe('GameViewer', () => {
       renderViewer(game);
 
       expect(screen.getByRole('group', { name: 'Export game' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Export/ }));
       expect(screen.getByRole('button', { name: 'Download PNG' })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Download FEN' }));
@@ -237,6 +238,16 @@ describe('GameViewer', () => {
     expect(screen.getByText('You played')).toBeInTheDocument();
     const grid = container.querySelector('[role="img"][aria-label^="Chess board"] > div');
     expect(grid?.firstElementChild?.getAttribute('data-square')).toBe('h1');
+  });
+
+  it('shows the correct source for Lichess and PGN games', () => {
+    const base = gameFrom(GAME_LOSS);
+    const first = renderViewer({ ...base, source: 'lichess' });
+    expect(screen.getByText('Lichess')).toBeInTheDocument();
+    first.unmount();
+
+    renderViewer({ ...base, source: 'pgn' });
+    expect(screen.getByText('PGN import')).toBeInTheDocument();
   });
 
   it('navigates with keyboard shortcuts', () => {
@@ -379,8 +390,11 @@ describe('GameViewer', () => {
 
     await user.click(screen.getByRole('button', { name: 'Moves' }));
     expect(screen.getByText('11 moves · 22 plies')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Move navigation' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bxf7+' }).textContent).toContain('??');
+    expect(screen.getByRole('button', { name: 'Bxf7+' })).toHaveAccessibleDescription('Blunder');
     expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('!');
+    expect(screen.getByRole('button', { name: 'e4' })).toHaveAccessibleDescription('Best move');
   });
 
   it('filters mistakes, marks, arrows and stats to the user moves only', async () => {

@@ -1,4 +1,4 @@
-import type { GameOutcome, TimeClass } from '../../db/database';
+import type { GameOutcome, GameSource, TimeClass } from '../../db/database';
 
 const TIME_CLASS_LABELS: Record<TimeClass, string> = {
   bullet: 'Bullet',
@@ -7,6 +7,16 @@ const TIME_CLASS_LABELS: Record<TimeClass, string> = {
   daily: 'Daily',
   unknown: 'Chess',
 };
+
+const GAME_SOURCE_LABELS: Record<GameSource, string> = {
+  chesscom: 'Chess.com',
+  lichess: 'Lichess',
+  pgn: 'PGN import',
+};
+
+export function formatGameSource(source?: GameSource): string {
+  return GAME_SOURCE_LABELS[source ?? 'chesscom'];
+}
 
 export function formatTimeClass(timeClass: TimeClass): string {
   return TIME_CLASS_LABELS[timeClass];

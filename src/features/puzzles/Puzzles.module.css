@@ -19,6 +19,27 @@
   gap: var(--space-2);
 }
 
+.pillCount {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.syncWarning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--blunder-border);
+  border-radius: var(--radius-md);
+  background: var(--blunder-tint);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .kicker {
   font-family: var(--font-score);
   font-size: 11px;
@@ -71,6 +92,11 @@
   color: var(--text);
 }
 
+.prompt:focus,
+.feedbackTitle:focus {
+  outline: none;
+}
+
 .promptHint {
   font-size: var(--text-md);
   color: var(--text-2);
@@ -80,6 +106,16 @@
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-3);
+}
+
+.source a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.source a:hover {
+  color: var(--text);
 }
 
 .trainerMeta {

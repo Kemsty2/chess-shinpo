@@ -1,13 +1,25 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../db/database';
 import { saveAnalysis, saveMoveEvals } from '../../db/analysisRepositories';
-import { listReviewEvents, listPuzzles } from '../../db/puzzleRepositories';
+import {
+  listReviewEvents,
+  listPuzzles,
+  syncPuzzlesFromAnalyses,
+} from '../../db/puzzleRepositories';
 import { saveUsername, upsertGames } from '../../db/repositories';
 import { makeAnalysis, makeGame, makeMove, makePuzzle } from '../../test/fixtures/puzzles';
 import { PuzzlesPage } from './PuzzlesPage';
+
+vi.mock('../../db/puzzleRepositories', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../db/puzzleRepositories')>();
+  return {
+    ...actual,
+    syncPuzzlesFromAnalyses: vi.fn(actual.syncPuzzlesFromAnalyses),
+  };
+});
 
 async function clearDb() {
   await db.transaction(
@@ -78,6 +90,7 @@ function renderPuzzles(path = '/puzzles') {
 }
 
 beforeEach(async () => {
+  vi.mocked(syncPuzzlesFromAnalyses).mockClear();
   await clearDb();
 });
 
@@ -114,13 +127,16 @@ describe('PuzzlesPage', () => {
 
   it('builds puzzles from analyzed games and records a solved review', async () => {
     const user = userEvent.setup();
-    await seedAnalyzedGame();
+    const game = await seedAnalyzedGame();
     renderPuzzles();
 
     expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
     expect(screen.getByText('Puzzle 1 of 1')).toBeInTheDocument();
     expect(screen.getByText(/From your game vs\. danielk · Move 5/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Missed capture' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /From your game vs\. danielk · Move 5/ }),
+    ).toHaveAttribute('href', `/games/${game.id}`);
+    expect(screen.getByRole('button', { name: 'Missed capture 1 due' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
     expect(screen.getByRole('button', { name: 'd4, empty' })).toHaveAttribute('data-legal', 'true');
@@ -177,6 +193,9 @@ describe('PuzzlesPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'See results' }));
     expect(screen.getByText('Solved 0 of 1.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Missed puzzles return in about 10 minutes for another try.'),
+    ).toBeInTheDocument();
   });
 
   it('lets the learner reveal the best move as a missed puzzle', async () => {
@@ -236,7 +255,7 @@ describe('PuzzlesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Next puzzle' }));
 
     expect(await screen.findByText('Puzzle 2 of 2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Positional play' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Positional play 1 due' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'e2, white pawn' }));
     await user.click(screen.getByRole('button', { name: 'e4, empty' }));
     await screen.findByRole('heading', { name: 'Correct' });
@@ -273,9 +292,17 @@ describe('PuzzlesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Show all themes' }));
     expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
     const filter = screen.getByRole('group', { name: 'Filter puzzles by theme' });
-    expect(within(filter).getByRole('button', { name: 'All themes' })).toHaveAttribute(
+    expect(within(filter).getByRole('button', { name: 'All themes 1 due' })).toHaveAttribute(
       'aria-pressed',
       'true',
+    );
+    expect(within(filter).getByRole('button', { name: 'Missed capture 1 due' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(within(filter).getByRole('button', { name: 'Positional play 0 due' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
     );
     unmount();
 
@@ -285,5 +312,38 @@ describe('PuzzlesPage', () => {
     expect(await screen.findByRole('heading', { name: "You're caught up" })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Browse lessons' }));
     expect(screen.getByText('Lessons marker')).toBeInTheDocument();
+  });
+
+  it('keeps an in-progress session when the active theme filter is clicked again', async () => {
+    const user = userEvent.setup();
+    await db.puzzles.put(makePuzzle({ id: 'due', dueAt: Date.now() - 1000 }));
+    renderPuzzles();
+
+    await screen.findByRole('heading', { name: 'White to play' });
+    await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
+    await user.click(screen.getByRole('button', { name: 'd4, empty' }));
+    expect(await screen.findByRole('heading', { name: 'Correct' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^All themes/ }));
+    expect(screen.getByRole('heading', { name: 'Correct' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See results' })).toBeInTheDocument();
+  });
+
+  it('keeps cached puzzles usable when refreshing the library fails', async () => {
+    const user = userEvent.setup();
+    await db.puzzles.put(makePuzzle({ id: 'cached', dueAt: Date.now() - 1000 }));
+    vi.mocked(syncPuzzlesFromAnalyses).mockRejectedValueOnce(
+      new Error('Could not rebuild puzzles.'),
+    );
+
+    renderPuzzles();
+
+    expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't refresh puzzles: Could not rebuild puzzles.");
+
+    await user.click(within(alert).getByRole('button', { name: 'Retry refresh' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
   });
 });

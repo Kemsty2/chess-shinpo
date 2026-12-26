@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useId, type RefObject } from 'react';
 import { cx } from '../../components/ui/cx';
 import type { MoveEvalEntity } from '../../db/database';
 import type { MoveClassification } from '../analysis/types';
@@ -24,6 +24,14 @@ const MARK_CLASS: Record<MoveClassification, string | undefined> = {
   blunder: styles.markBlunder,
 };
 
+const MARK_DESCRIPTION: Record<MoveClassification, string> = {
+  best: 'Best move',
+  good: 'Good move',
+  inaccuracy: 'Inaccuracy',
+  mistake: 'Mistake',
+  blunder: 'Blunder',
+};
+
 export function MoveList({
   moves,
   moveEvalsByPly,
@@ -42,7 +50,7 @@ export function MoveList({
   }
 
   return (
-    <div className={styles.moveList} ref={listRef} aria-label="Move navigation">
+    <div className={styles.moveList} ref={listRef} role="group" aria-label="Move navigation">
       {rows.length === 0 ? (
         <p className={styles.noMoves}>No moves in this game.</p>
       ) : (
@@ -83,23 +91,32 @@ function MoveButton({
   markedColor?: SideToMove;
   onSelect: () => void;
 }) {
+  const descriptionId = useId();
   const mark =
     row && (markedColor === undefined || row.color === markedColor)
       ? classificationMark(row.classification)
       : '';
   return (
-    <button
-      type="button"
-      className={cx(styles.moveButton, active && styles.moveButtonActive)}
-      aria-current={active ? 'step' : undefined}
-      onClick={onSelect}
-    >
-      <span>{move.san}</span>
+    <>
+      <button
+        type="button"
+        className={cx(styles.moveButton, active && styles.moveButtonActive)}
+        aria-current={active ? 'step' : undefined}
+        aria-describedby={mark && row ? descriptionId : undefined}
+        onClick={onSelect}
+      >
+        <span>{move.san}</span>
+        {mark && row && (
+          <span className={cx(styles.moveMark, MARK_CLASS[row.classification])} aria-hidden="true">
+            {mark}
+          </span>
+        )}
+      </button>
       {mark && row && (
-        <span className={cx(styles.moveMark, MARK_CLASS[row.classification])} aria-hidden="true">
-          {mark}
+        <span id={descriptionId} className="sr-only">
+          {MARK_DESCRIPTION[row.classification]}
         </span>
       )}
-    </button>
+    </>
   );
 }

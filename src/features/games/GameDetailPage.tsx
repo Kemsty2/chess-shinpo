@@ -27,6 +27,53 @@ const EMPTY_RECORD: DetailRecord = {
   neighbors: null,
 };
 
+function ViewerSkeleton() {
+  return (
+    <div className={styles.viewerSkeleton} role="status" aria-busy="true">
+      <span className="sr-only">Loading game…</span>
+      <div className={styles.skeletonTopBar} aria-hidden="true">
+        <Skeleton width={44} height={44} className={styles.skeletonCircle} />
+        <div className={styles.skeletonTitle}>
+          <Skeleton width="22%" height={12} />
+          <Skeleton width="58%" height={30} className={styles.skeletonTitleBar} />
+          <Skeleton width="74%" height={12} />
+        </div>
+        <div className={styles.skeletonChips}>
+          <Skeleton width={118} height={26} />
+          <Skeleton width={50} height={26} />
+        </div>
+      </div>
+      <div className={styles.skeletonGrid} aria-hidden="true">
+        <div className={styles.skeletonBoardColumn}>
+          <Skeleton width="34%" height={22} />
+          <Skeleton width="100%" height={420} className={styles.skeletonBoard} />
+          <Skeleton width="34%" height={22} />
+          <div className={styles.skeletonControls}>
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton key={index} width={44} height={44} className={styles.skeletonCircle} />
+            ))}
+            <Skeleton width={104} height={14} />
+          </div>
+        </div>
+        <div className={styles.skeletonPanel}>
+          <div className={styles.skeletonTabs}>
+            <Skeleton width={78} height={44} />
+            <Skeleton width={70} height={44} />
+            <Skeleton width={92} height={44} />
+          </div>
+          <div className={styles.skeletonStats}>
+            {Array.from({ length: 3 }, (_, index) => (
+              <Skeleton key={index} width="100%" height={68} className={styles.skeletonTile} />
+            ))}
+          </div>
+          <Skeleton width="100%" height={148} className={styles.skeletonTile} />
+          <Skeleton width="100%" height={172} className={styles.skeletonTile} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function GameDetailPage() {
   const { gameId = '' } = useParams();
   const navigate = useNavigate();
@@ -47,13 +94,7 @@ export function GameDetailPage() {
   }, [gameId]);
 
   if (record === undefined) {
-    return (
-      <div className={styles.loadingBlock} role="status">
-        <span className="sr-only">Loading game…</span>
-        <Skeleton width="48%" height={24} />
-        <Skeleton width="100%" height={420} />
-      </div>
-    );
+    return <ViewerSkeleton />;
   }
 
   if (record.game === null) {

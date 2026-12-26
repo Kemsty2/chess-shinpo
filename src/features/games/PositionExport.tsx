@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { BoardArrow } from '../../components/chess/Board';
 import type { Orientation } from '../../components/chess/board-utils';
 import { Button } from '../../components/ui/Button';
 import { cx } from '../../components/ui/cx';
+import { ChevronDownIcon } from '../../components/ui/icons';
 import { downloadBlob, downloadTextFile } from '../../lib/download';
 import { boardPngBlob } from './boardExport';
 import styles from './PositionExport.module.css';
@@ -24,6 +25,8 @@ export interface PositionExportProps {
   arrows?: BoardArrow[];
   fileBase: string;
   gameFileBase: string;
+  /** Keep the export panel expanded on first render. */
+  defaultOpen?: boolean;
 }
 
 export function PositionExport({
@@ -34,10 +37,13 @@ export function PositionExport({
   arrows = [],
   fileBase,
   gameFileBase: gameBase,
+  defaultOpen = false,
 }: PositionExportProps) {
+  const [open, setOpen] = useState(defaultOpen);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exportingPng, setExportingPng] = useState(false);
+  const panelId = useId();
 
   const clearFeedback = () => {
     setNotice(null);
@@ -101,8 +107,20 @@ export function PositionExport({
 
   return (
     <div className={styles.export} role="group" aria-label="Export game">
-      <div className={styles.header}>
-        <span className={styles.label}>Export</span>
+      <button
+        type="button"
+        className={styles.toggle}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className={styles.toggleCopy}>
+          <span className={styles.label}>Export</span>
+          <span className={styles.hint}>FEN, PGN or board PNG</span>
+        </span>
+        <ChevronDownIcon className={cx(styles.chevron, open && styles.chevronOpen)} />
+      </button>
+      <div id={panelId} className={styles.panel} hidden={!open}>
         <div className={styles.actions}>
           <Button
             variant="secondary"
@@ -150,12 +168,12 @@ export function PositionExport({
             Download PNG
           </Button>
         </div>
+        <p className={cx(styles.status, error && styles.error)} role="status">
+          {error ??
+            notice ??
+            'Copy or download the current position as FEN/PNG, or the full game as PGN.'}
+        </p>
       </div>
-      <p className={cx(styles.status, error && styles.error)} role="status">
-        {error ??
-          notice ??
-          'Copy or download the current position as FEN/PNG, or the full game as PGN.'}
-      </p>
     </div>
   );
 }

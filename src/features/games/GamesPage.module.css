@@ -474,6 +474,118 @@
   background: var(--surface);
 }
 
+.viewerSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: calc(620px + var(--space-5) + var(--panel-w));
+  margin-inline: auto;
+}
+
+.skeletonTopBar {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.skeletonCircle {
+  border-radius: var(--radius-full);
+}
+
+.skeletonTitle {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.skeletonTitleBar {
+  border-radius: var(--radius-sm);
+}
+
+.skeletonChips {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.skeletonBoardColumn,
+.skeletonPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.skeletonBoardColumn {
+  max-width: calc(620px - 38px);
+  justify-self: end;
+}
+
+.skeletonBoard {
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-lg);
+}
+
+.skeletonControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.skeletonPanel {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.skeletonTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.skeletonStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.skeletonTile {
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 900px) {
+  .skeletonGrid {
+    grid-template-columns: 1fr;
+    width: 100%;
+    max-width: var(--board-max);
+    margin-inline: auto;
+  }
+
+  .skeletonBoardColumn {
+    max-width: none;
+    justify-self: stretch;
+  }
+
+  .skeletonPanel {
+    padding: var(--space-3);
+  }
+}
+
 @media (max-width: 767px) {
   .filterBar {
     padding: var(--space-3) var(--space-4);

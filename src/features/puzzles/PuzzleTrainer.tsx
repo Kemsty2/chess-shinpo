@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Board, type BoardArrow } from '../../components/chess/Board';
 import { Button } from '../../components/ui/Button';
 import { Chip } from '../../components/ui/Chip';
@@ -23,6 +24,7 @@ export interface PuzzleTrainerProps {
   index: number;
   total: number;
   sourceLabel?: string;
+  sourceHref?: string;
   onReview: (result: PuzzleReviewResult) => Promise<void>;
   onNext: () => void;
 }
@@ -37,6 +39,7 @@ export function PuzzleTrainer({
   index,
   total,
   sourceLabel,
+  sourceHref,
   onReview,
   onNext,
 }: PuzzleTrainerProps) {
@@ -44,6 +47,21 @@ export function PuzzleTrainer({
   const [answer, setAnswer] = useState<AnswerState | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const promptRef = useRef<HTMLHeadingElement>(null);
+  const feedbackHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  // When the session advances to a new puzzle (the trainer remounts with the
+  // new puzzle's id and a higher index), move focus to its prompt instead of
+  // letting it fall back to the document body when the Next button unmounts.
+  useEffect(() => {
+    if (index > 0) promptRef.current?.focus();
+  }, [index]);
+
+  // After answering, the board becomes non-interactive; move focus to the
+  // feedback heading so keyboard and screen-reader users land on the result.
+  useEffect(() => {
+    if (answer) feedbackHeadingRef.current?.focus();
+  }, [answer]);
 
   const bestLabel = formatMoveLabel({
     color: puzzle.sideToMove,
@@ -127,9 +145,15 @@ export function PuzzleTrainer({
       <div className={styles.trainerHead}>
         <div className={styles.trainerTitle}>
           <span className={styles.kicker}>Due review</span>
-          <h2 className={styles.prompt}>{puzzlePrompt(puzzle)}</h2>
+          <h2 ref={promptRef} tabIndex={-1} className={styles.prompt}>
+            {puzzlePrompt(puzzle)}
+          </h2>
           <p className={styles.promptHint}>Find the best move.</p>
-          {sourceLabel && <p className={styles.source}>{sourceLabel}</p>}
+          {sourceLabel && (
+            <p className={styles.source}>
+              {sourceHref ? <Link to={sourceHref}>{sourceLabel}</Link> : sourceLabel}
+            </p>
+          )}
         </div>
         <div className={styles.trainerMeta}>
           <Chip>{THEME_LABELS[puzzle.theme]}</Chip>
@@ -146,11 +170,11 @@ export function PuzzleTrainer({
           fen={puzzle.fen}
           orientation={orientation}
           arrows={arrows}
-          interactive
+          interactive={!answer}
           selectedSquare={selected}
           legalSquares={legalSquares}
           onSquareClick={handleSquareClick}
-          ariaLabel="Puzzle board"
+          ariaLabel={answer ? 'Puzzle board with solution arrows' : 'Puzzle board'}
         />
       </div>
 
@@ -165,7 +189,9 @@ export function PuzzleTrainer({
 
       {answer && (
         <div className={styles.feedback} role="status">
-          <h3 className={styles.feedbackTitle}>{feedbackTitle}</h3>
+          <h3 ref={feedbackHeadingRef} tabIndex={-1} className={styles.feedbackTitle}>
+            {feedbackTitle}
+          </h3>
           {answer.moveUci && !answer.correct && <p>You played {playedLabel}.</p>}
           <p className={styles.explanation}>{explainPuzzle(puzzle)}</p>
           {bestLine.length > 1 && (
@@ -186,7 +212,7 @@ export function PuzzleTrainer({
           )}
           {!saveError && (
             <div className={styles.feedbackActions}>
-              <Button variant="accent" onClick={onNext}>
+              <Button variant="accent" loading={saving} onClick={onNext}>
                 {index + 1 >= total ? 'See results' : 'Next puzzle'}
               </Button>
             </div>

@@ -99,12 +99,17 @@ describe('EvalChart', () => {
     expect(onSelectPly).toHaveBeenCalledWith(3);
 
     expect(container.querySelector('[data-mistake-ply="2"]')).toBeNull();
-    const marker = container.querySelector('[data-mistake-ply="3"]');
-    expect(marker).not.toBeNull();
-    if (!marker) return;
+    const marker = screen.getByRole('button', { name: 'Jump to blunder on ply 3' });
     fireEvent.click(marker);
     expect(onSelectPly).toHaveBeenCalledTimes(2);
     expect(onSelectPly).toHaveBeenLastCalledWith(3);
+
+    fireEvent.keyDown(marker, { key: 'Enter' });
+    expect(onSelectPly).toHaveBeenCalledTimes(3);
+    fireEvent.keyDown(marker, { key: ' ' });
+    expect(onSelectPly).toHaveBeenCalledTimes(4);
+    fireEvent.keyDown(marker, { key: 'a' });
+    expect(onSelectPly).toHaveBeenCalledTimes(4);
   });
 
   it('handles a chart without moves or markers', () => {

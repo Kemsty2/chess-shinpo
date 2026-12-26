@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type KeyboardEvent } from 'react';
 import { cx } from '../../components/ui/cx';
 import type { MoveEvalEntity } from '../../db/database';
 import { buildEvalSeries, isSevereClassification, type SideToMove } from './review';
@@ -71,6 +71,12 @@ export function EvalChart({
       (userPlies === null || userPlies.has(entry.point.ply)),
   );
 
+  const selectOnKey = (event: KeyboardEvent<SVGGElement>, ply: number) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onSelectPly(ply);
+  };
+
   return (
     <figure className={styles.chart}>
       <figcaption className={styles.chartCaption}>
@@ -105,7 +111,11 @@ export function EvalChart({
                 key={`mistake-${point.ply}`}
                 data-mistake-ply={point.ply}
                 className={cx(styles.chartDotGroup, DOT_CLASS[classification])}
+                role="button"
+                tabIndex={0}
+                aria-label={`Jump to ${classification} on ply ${point.ply}`}
                 onClick={() => onSelectPly(point.ply)}
+                onKeyDown={(event) => selectOnKey(event, point.ply)}
               >
                 <circle className={styles.chartDotHalo} cx={x} cy={y} r={6} />
                 <circle className={styles.chartDot} cx={x} cy={y} r={3} />

@@ -1,3 +1,4 @@
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { cx } from '../ui/cx';
 import {
   arrowSvgGeometry,
@@ -65,6 +66,56 @@ export function Board({
     .map((arrow) => ({ arrow, geometry: arrowSvgGeometry(arrow, orientation) }))
     .filter((item) => item.geometry !== null);
   const legal = new Set(legalSquares);
+  // Roving tabindex: one square is in the tab order, arrow keys move between
+  // squares. Keeps keyboard users from tabbing through all 64 squares.
+  const [rovingSquare, setRovingSquare] = useState<string | null>(null);
+  const squareRefs = useRef(new Map<string, HTMLButtonElement>());
+  const hasSquare = (name: string | null): name is string =>
+    name !== null && squares.some((square) => square.square === name);
+  const activeSquare = hasSquare(rovingSquare)
+    ? rovingSquare
+    : hasSquare(selectedSquare)
+      ? selectedSquare
+      : (squares[0]?.square ?? null);
+
+  const handleSquareKeyDown = (event: KeyboardEvent<HTMLButtonElement>, squareName: string) => {
+    const index = squares.findIndex((square) => square.square === squareName);
+    if (index < 0) return;
+    const row = Math.floor(index / 8);
+    const column = index % 8;
+    let nextRow = row;
+    let nextColumn = column;
+    switch (event.key) {
+      case 'ArrowUp':
+        nextRow = row - 1;
+        break;
+      case 'ArrowDown':
+        nextRow = row + 1;
+        break;
+      case 'ArrowLeft':
+        nextColumn = column - 1;
+        break;
+      case 'ArrowRight':
+        nextColumn = column + 1;
+        break;
+      case 'Home':
+        nextRow = 0;
+        nextColumn = 0;
+        break;
+      case 'End':
+        nextRow = 7;
+        nextColumn = 7;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (nextRow < 0 || nextRow > 7 || nextColumn < 0 || nextColumn > 7) return;
+    const target = squares[nextRow * 8 + nextColumn];
+    if (!target) return;
+    setRovingSquare(target.square);
+    squareRefs.current.get(target.square)?.focus();
+  };
 
   return (
     <div
@@ -123,13 +174,20 @@ export function Board({
             return (
               <button
                 key={square.square}
+                ref={(node) => {
+                  if (node) squareRefs.current.set(square.square, node);
+                  else squareRefs.current.delete(square.square);
+                }}
                 type="button"
                 data-square={square.square}
                 data-legal={isLegal ? 'true' : undefined}
                 aria-label={squareAriaLabel(square)}
                 aria-pressed={isSelected}
+                tabIndex={square.square === activeSquare ? 0 : -1}
                 className={cx(squareClass, styles.squareButton)}
                 onClick={() => onSquareClick?.(square.square)}
+                onFocus={() => setRovingSquare(square.square)}
+                onKeyDown={(event) => handleSquareKeyDown(event, square.square)}
               >
                 {contents}
               </button>

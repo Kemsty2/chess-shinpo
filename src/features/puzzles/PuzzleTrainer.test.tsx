@@ -100,4 +100,77 @@ describe('PuzzleTrainer', () => {
 
     expect(screen.getByText('Best move: 5. d4')).toBeInTheDocument();
   });
+
+  it('waits for the review save before allowing the next puzzle', async () => {
+    const user = userEvent.setup();
+    let resolveReview: () => void = () => {};
+    const onReview = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveReview = resolve;
+        }),
+    );
+    const onNext = vi.fn();
+    render(
+      <PuzzleTrainer
+        puzzle={makePuzzle()}
+        index={0}
+        total={2}
+        onReview={onReview}
+        onNext={onNext}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
+    await user.click(screen.getByRole('button', { name: 'd4, empty' }));
+
+    const next = await screen.findByRole('button', { name: 'Next puzzle' });
+    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute('aria-busy', 'true');
+    await user.click(next);
+    expect(onNext).not.toHaveBeenCalled();
+
+    resolveReview();
+    await waitFor(() => expect(next).toBeEnabled());
+    await user.click(next);
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves focus to feedback and then to the next puzzle prompt', async () => {
+    const user = userEvent.setup();
+    const onReview = vi.fn().mockResolvedValue(undefined);
+    const onNext = vi.fn();
+    const { rerender } = render(
+      <PuzzleTrainer
+        puzzle={makePuzzle()}
+        index={0}
+        total={2}
+        onReview={onReview}
+        onNext={onNext}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'White to play' })).not.toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
+    await user.click(screen.getByRole('button', { name: 'd4, empty' }));
+
+    const feedback = await screen.findByRole('heading', { name: 'Correct' });
+    await waitFor(() => expect(feedback).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'd2, white pawn' })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Puzzle board with solution arrows' }),
+    ).toBeInTheDocument();
+
+    rerender(
+      <PuzzleTrainer
+        key="next-puzzle"
+        puzzle={makePuzzle({ id: 'game-1:11' })}
+        index={1}
+        total={2}
+        onReview={onReview}
+        onNext={onNext}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'White to play' })).toHaveFocus();
+  });
 });

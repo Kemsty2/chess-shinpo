@@ -186,6 +186,36 @@ describe('Board component', () => {
     expect(container.querySelectorAll('[data-legal]')).toHaveLength(3);
   });
 
+  it('uses a roving tabindex and arrow keys to move between squares', () => {
+    render(<Board fen={START_FEN} interactive onSquareClick={vi.fn()} />);
+
+    const a8 = screen.getByRole('button', { name: 'a8, black rook' });
+    const b8 = screen.getByRole('button', { name: 'b8, black knight' });
+    const b7 = screen.getByRole('button', { name: 'b7, black pawn' });
+    expect(a8).toHaveAttribute('tabindex', '0');
+    expect(b8).toHaveAttribute('tabindex', '-1');
+
+    a8.focus();
+    fireEvent.keyDown(a8, { key: 'ArrowRight' });
+    expect(b8).toHaveFocus();
+    expect(b8).toHaveAttribute('tabindex', '0');
+    expect(a8).toHaveAttribute('tabindex', '-1');
+
+    fireEvent.keyDown(b8, { key: 'ArrowDown' });
+    expect(b7).toHaveFocus();
+
+    fireEvent.keyDown(b7, { key: 'ArrowUp' });
+    expect(b8).toHaveFocus();
+
+    fireEvent.keyDown(b8, { key: 'ArrowUp' });
+    expect(b8).toHaveFocus();
+
+    fireEvent.keyDown(b8, { key: 'End' });
+    expect(screen.getByRole('button', { name: 'h1, white rook' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'h1, white rook' }), { key: 'Home' });
+    expect(a8).toHaveFocus();
+  });
+
   it('marks capture destinations with a capture ring', () => {
     const { container } = render(
       <Board

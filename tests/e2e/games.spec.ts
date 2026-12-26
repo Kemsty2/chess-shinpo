@@ -112,6 +112,8 @@ test('syncs chess.com games, filters the library and replays a game', async ({ p
   await expect(page.getByRole('img', { name: 'Chess board at 1. e4' })).toBeVisible();
 
   // Export the position shown on the board as FEN and PNG.
+  await page.getByRole('button', { name: /Export/ }).click();
+  await expect(page.getByRole('button', { name: 'Download FEN' })).toBeVisible();
   const fenDownloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download FEN' }).click();
   const fenDownload = await fenDownloadPromise;

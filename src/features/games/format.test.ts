@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatDateTime,
   formatGameDate,
+  formatGameSource,
   formatLastSynced,
   formatOutcomeLabel,
   formatOutcomeLetter,
@@ -17,6 +18,13 @@ describe('format helpers', () => {
     expect(formatTimeClass('rapid')).toBe('Rapid');
     expect(formatTimeClass('daily')).toBe('Daily');
     expect(formatTimeClass('unknown')).toBe('Chess');
+  });
+
+  it('formats game source labels with a chess.com fallback for legacy rows', () => {
+    expect(formatGameSource('chesscom')).toBe('Chess.com');
+    expect(formatGameSource('lichess')).toBe('Lichess');
+    expect(formatGameSource('pgn')).toBe('PGN import');
+    expect(formatGameSource(undefined)).toBe('Chess.com');
   });
 
   it('formats outcome labels and letters', () => {

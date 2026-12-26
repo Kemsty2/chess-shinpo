@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Board, type BoardArrow } from '../../components/chess/Board';
 import { Chip } from '../../components/ui/Chip';
@@ -39,7 +39,13 @@ import {
 } from '../review/review';
 import { useGameAnalysis } from '../review/useGameAnalysis';
 import { DEFAULT_SETTINGS, type AppSettings } from '../settings/model';
-import { formatGameDate, formatOutcomeLabel, formatTimeClass, formatTimeControl } from './format';
+import {
+  formatGameDate,
+  formatGameSource,
+  formatOutcomeLabel,
+  formatTimeClass,
+  formatTimeControl,
+} from './format';
 import { GameNav } from './GameNav';
 import { MoveList } from './MoveList';
 import { formatPlyLabel, getFenAtPly, parsePgn, type ParsedGame } from './pgn';
@@ -149,6 +155,7 @@ function LoadedViewer({
   const [activeTab, setActiveTab] = useState<ReviewTab>('review');
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const moveListRef = useRef<HTMLDivElement>(null);
+  const tabId = useId();
   const {
     state: runState,
     analyze,
@@ -273,6 +280,14 @@ function LoadedViewer({
   const bottomPlayer = orientation === 'white' ? game.white : game.black;
   const topColor = orientation === 'white' ? 'Black' : 'White';
   const bottomColor = orientation === 'white' ? 'White' : 'Black';
+  const metaItems = [
+    game.opening ?? 'Opening unknown',
+    formatTimeClass(game.timeClass),
+    formatTimeControl(game.timeControl),
+    formatGameDate(game.endTime),
+    game.rated ? 'Rated' : 'Casual',
+  ].filter((item) => item.length > 0);
+  const tabPanelId = (tab: ReviewTab) => `${tabId}-${tab}-panel`;
 
   const arrows = useMemo<BoardArrow[]>(() => {
     if (previewMove || !currentRow) return [];
@@ -318,17 +333,13 @@ function LoadedViewer({
           <h1 className={styles.title}>
             {game.white.username} vs. {game.black.username}
           </h1>
-          <p className={styles.meta}>
-            {[
-              game.opening ?? 'Opening unknown',
-              formatTimeClass(game.timeClass),
-              formatTimeControl(game.timeControl),
-              formatGameDate(game.endTime),
-              game.rated ? 'Rated' : 'Casual',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+          <ul className={styles.meta} aria-label="Game metadata">
+            {metaItems.map((item, index) => (
+              <li key={`${item}-${index}`} className={styles.metaItem}>
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
         <div className={styles.headerChips}>
           <Chip tone={status.tone}>{status.label}</Chip>
@@ -364,17 +375,11 @@ function LoadedViewer({
 
           <div className={styles.controls}>
             <div className={styles.controlButtons}>
-              <IconButton
-                label="First move"
-                size="sm"
-                disabled={ply === 0}
-                onClick={() => jumpTo(0)}
-              >
+              <IconButton label="First move" disabled={ply === 0} onClick={() => jumpTo(0)}>
                 <FirstIcon />
               </IconButton>
               <IconButton
                 label="Previous move"
-                size="sm"
                 disabled={ply === 0}
                 onClick={() => jumpTo(ply - 1)}
               >
@@ -383,7 +388,6 @@ function LoadedViewer({
               <IconButton
                 label={isPlaying ? 'Pause moves' : 'Play moves'}
                 variant="coral"
-                size="sm"
                 disabled={lastPly === 0}
                 onClick={togglePlay}
               >
@@ -391,7 +395,6 @@ function LoadedViewer({
               </IconButton>
               <IconButton
                 label="Next move"
-                size="sm"
                 disabled={ply >= lastPly}
                 onClick={() => jumpTo(ply + 1)}
               >
@@ -399,7 +402,6 @@ function LoadedViewer({
               </IconButton>
               <IconButton
                 label="Last move"
-                size="sm"
                 disabled={ply >= lastPly}
                 onClick={() => jumpTo(lastPly)}
               >
@@ -410,16 +412,6 @@ function LoadedViewer({
               {displayedLabel}
             </span>
           </div>
-
-          <PositionExport
-            fen={displayedFen}
-            pgn={game.pgn}
-            orientation={orientation}
-            lastMove={lastMove}
-            arrows={arrows}
-            fileBase={exportFileBase}
-            gameFileBase={exportGameBase}
-          />
 
           {currentRow && currentLineUci.length > 0 && (
             <LineViewer
@@ -439,38 +431,55 @@ function LoadedViewer({
 
         <aside className={styles.sidePanel} aria-label="Game review">
           <div className={styles.tabRow} role="group" aria-label="Review sections">
-            <Pill active={activeTab === 'review'} onClick={() => setActiveTab('review')}>
+            <Pill
+              className={styles.tabPill}
+              active={activeTab === 'review'}
+              aria-controls={tabPanelId('review')}
+              onClick={() => setActiveTab('review')}
+            >
               Review
             </Pill>
-            <Pill active={activeTab === 'moves'} onClick={() => setActiveTab('moves')}>
+            <Pill
+              className={styles.tabPill}
+              active={activeTab === 'moves'}
+              aria-controls={tabPanelId('moves')}
+              onClick={() => setActiveTab('moves')}
+            >
               Moves
             </Pill>
-            <Pill active={activeTab === 'mistakes'} onClick={() => setActiveTab('mistakes')}>
+            <Pill
+              className={styles.tabPill}
+              active={activeTab === 'mistakes'}
+              aria-controls={tabPanelId('mistakes')}
+              onClick={() => setActiveTab('mistakes')}
+            >
               {mistakes.length > 0 ? `Mistakes · ${mistakes.length}` : 'Mistakes'}
             </Pill>
           </div>
 
           {activeTab === 'review' && (
-            <ReviewPanel
-              parsed={parsed}
-              userColor={userSide}
-              analysis={analysis}
-              moveEvals={moveEvals}
-              runState={runState}
-              currentPly={ply}
-              onSelectPly={jumpTo}
-              onAnalyze={handleAnalyze}
-              onCancel={cancel}
-              onOpenMistakes={() => setActiveTab('mistakes')}
-              onOpenMoves={() => setActiveTab('moves')}
-              onPractice={() => navigate('/puzzles')}
-              onAnalyzeAnother={() => navigate('/games')}
-              defaultDepth={settings.analysisDepth}
-            />
+            <div id={tabPanelId('review')} className={styles.tabPanel}>
+              <ReviewPanel
+                parsed={parsed}
+                userColor={userSide}
+                analysis={analysis}
+                moveEvals={moveEvals}
+                runState={runState}
+                currentPly={ply}
+                onSelectPly={jumpTo}
+                onAnalyze={handleAnalyze}
+                onCancel={cancel}
+                onOpenMistakes={() => setActiveTab('mistakes')}
+                onOpenMoves={() => setActiveTab('moves')}
+                onPractice={() => navigate('/puzzles')}
+                onAnalyzeAnother={() => navigate('/games')}
+                defaultDepth={settings.analysisDepth}
+              />
+            </div>
           )}
 
           {activeTab === 'moves' && (
-            <div className={styles.tabPanel}>
+            <div id={tabPanelId('moves')} className={styles.tabPanel}>
               <div className={styles.panelHeader}>
                 <span className={styles.panelTitle}>Moves</span>
                 <span className={styles.panelMeta}>
@@ -490,11 +499,13 @@ function LoadedViewer({
           )}
 
           {activeTab === 'mistakes' && (
-            <div className={styles.tabPanel}>
+            <div id={tabPanelId('mistakes')} className={styles.tabPanel}>
               <div className={styles.panelHeader}>
                 <span className={styles.panelTitle}>Your mistakes</span>
                 <span className={styles.panelMeta}>
-                  {mistakes.length} {mistakes.length === 1 ? 'move' : 'moves'} to review
+                  {mistakes.length === 0
+                    ? 'No mistakes'
+                    : `${mistakes.length} ${mistakes.length === 1 ? 'move' : 'moves'} to review`}
                 </span>
               </div>
               {mistakes.length === 0 ? (
@@ -521,31 +532,39 @@ function LoadedViewer({
             </div>
           )}
 
-          <div className={styles.infoBox}>
+          <dl className={styles.infoBox}>
             <div className={styles.infoRow}>
-              <span>Result</span>
-              <span>{game.result}</span>
+              <dt>Result</dt>
+              <dd>{game.result}</dd>
             </div>
             <div className={styles.infoRow}>
-              <span>You played</span>
-              <span>{game.userColor === 'white' ? 'White' : 'Black'}</span>
-            </div>
-            <div className={styles.infoRow}>
-              <span>Opening</span>
-              <span>{game.opening ?? 'Unknown'}</span>
+              <dt>You played</dt>
+              <dd>{game.userColor === 'white' ? 'White' : 'Black'}</dd>
             </div>
             {game.eco && (
               <div className={styles.infoRow}>
-                <span>ECO</span>
-                <span>{game.eco}</span>
+                <dt>ECO</dt>
+                <dd>{game.eco}</dd>
               </div>
             )}
             <div className={styles.infoRow}>
-              <span>Source</span>
-              <span>Chess.com</span>
+              <dt>Source</dt>
+              <dd>{formatGameSource(game.source)}</dd>
             </div>
-          </div>
+          </dl>
         </aside>
+
+        <div className={styles.exportRow}>
+          <PositionExport
+            fen={displayedFen}
+            pgn={game.pgn}
+            orientation={orientation}
+            lastMove={lastMove}
+            arrows={arrows}
+            fileBase={exportFileBase}
+            gameFileBase={exportGameBase}
+          />
+        </div>
       </div>
     </div>
   );
