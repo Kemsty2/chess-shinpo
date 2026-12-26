@@ -13,6 +13,18 @@
   gap: var(--space-4);
 }
 
+.loadingHeroRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.loadingStatsRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
 /* ---------- Onboarding ---------- */
 .heroCard {
   display: flex;
@@ -84,6 +96,13 @@
   color: var(--text-2);
 }
 
+.sectionSub {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
 .stepsList {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -126,6 +145,18 @@
   font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--text-2);
+}
+
+/* ---------- Dashboard hero row ---------- */
+.heroRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.heroRow > * {
+  min-width: 0;
 }
 
 /* ---------- Last game hero ---------- */
@@ -298,6 +329,13 @@
   align-items: start;
 }
 
+.homeMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 .homeSide {
   display: flex;
   flex-direction: column;
@@ -313,6 +351,10 @@
   gap: var(--space-4);
   padding: var(--space-6);
   border-radius: var(--radius-xl);
+}
+
+.reviewCard > button {
+  margin-top: auto;
 }
 
 .reviewCopy {
@@ -487,11 +529,14 @@
   height: 17px;
 }
 
-/* ---------- Start practice + stats ---------- */
+/* ---------- Start practice ---------- */
 .startCard {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: var(--space-2);
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
 }
 
 .kicker {
@@ -507,41 +552,11 @@
   margin-top: var(--space-2);
 }
 
-.statGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.statCard {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.statLabel {
-  font-family: var(--font-score);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-
-.statValue {
-  font-family: var(--font-score);
-  font-size: 36px;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-
-.statHint {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--text-3);
+@media (max-width: 960px) {
+  .heroRow,
+  .loadingHeroRow {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 900px) {
@@ -549,19 +564,20 @@
     grid-template-columns: 1fr;
   }
 
-  .homeSide {
-    order: -1;
-  }
-
   .stepsList {
     grid-template-columns: 1fr;
+  }
+
+  .loadingStatsRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
   .heroCard,
   .lastGameCard,
-  .reviewCard {
+  .reviewCard,
+  .startCard {
     padding: var(--space-5);
   }
 
@@ -572,9 +588,5 @@
   .lastGameScore {
     align-items: flex-start;
     text-align: left;
-  }
-
-  .statValue {
-    font-size: 30px;
   }
 }

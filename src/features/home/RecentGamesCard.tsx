@@ -33,15 +33,28 @@ function statusLabelFor(item: RecentGame): string {
   return 'Not analyzed';
 }
 
-export function RecentGamesCard({ items }: { items: RecentGame[] }) {
+export function RecentGamesCard({
+  items,
+  analyzedCount,
+  totalCount,
+}: {
+  items: RecentGame[];
+  analyzedCount: number;
+  totalCount: number;
+}) {
   const navigate = useNavigate();
 
   return (
     <Card className={styles.recentCard} aria-labelledby="recent-games-heading">
       <div className={styles.sectionHead}>
-        <h2 id="recent-games-heading" className={styles.sectionTitle}>
-          Recent games
-        </h2>
+        <div>
+          <h2 id="recent-games-heading" className={styles.sectionTitle}>
+            Recent games
+          </h2>
+          <p className={styles.sectionSub}>
+            {analyzedCount} of {totalCount} {totalCount === 1 ? 'game' : 'games'} analyzed
+          </p>
+        </div>
         <Button
           variant="ghost"
           size="sm"
