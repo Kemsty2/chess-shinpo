@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   MATE_CP,
+  accuracyFromMoveAccuracies,
   classificationFromDrop,
   computeMoveMetrics,
+  moveAccuracyFromEvals,
+  moveAccuracyFromLoss,
   scoreToCp,
   winPercentForSide,
 } from './eval';
@@ -37,6 +40,122 @@ describe('winPercentForSide', () => {
     expect(winPercentForSide({ type: 'mate', value: 5 })).toBe(100);
     expect(winPercentForSide({ type: 'mate', value: -1 })).toBe(0);
     expect(winPercentForSide({ type: 'mate', value: 0 })).toBe(0);
+  });
+});
+
+describe('moveAccuracyFromLoss', () => {
+  it('maps win-percentage loss through the APEX accuracy curve', () => {
+    expect(moveAccuracyFromLoss(0)).toBe(100);
+    expect(moveAccuracyFromLoss(-5)).toBe(100);
+    expect(moveAccuracyFromLoss(3.85)).toBeCloseTo(66.48, 1);
+    expect(moveAccuracyFromLoss(7.7)).toBeCloseTo(34.41, 1);
+    expect(moveAccuracyFromLoss(100)).toBeLessThan(1);
+  });
+});
+
+describe('moveAccuracyFromEvals', () => {
+  it('scores a zero-loss move and a half-pawn loss', () => {
+    expect(moveAccuracyFromEvals({ type: 'cp', value: 20 }, { type: 'cp', value: -20 })).toBe(100);
+    expect(moveAccuracyFromEvals({ type: 'cp', value: 0 }, { type: 'cp', value: 50 })).toBeCloseTo(
+      66.48,
+      1,
+    );
+  });
+
+  it('treats delivering checkmate as perfect and allowing mate as near zero', () => {
+    expect(moveAccuracyFromEvals({ type: 'mate', value: 1 }, { type: 'mate', value: 0 })).toBe(100);
+    expect(
+      moveAccuracyFromEvals({ type: 'cp', value: 10 }, { type: 'mate', value: 1 }),
+    ).toBeLessThan(1);
+  });
+});
+
+describe('accuracyFromMoveAccuracies', () => {
+  it('returns null without moves and 100 for all-perfect moves', () => {
+    expect(accuracyFromMoveAccuracies([])).toBeNull();
+    expect(accuracyFromMoveAccuracies([100, 100])).toBe(100);
+  });
+
+  it('pulls the game score down more than a plain average when a move is poor', () => {
+    const accuracies = [100, 100, 100, 100, 1];
+    expect(accuracyFromMoveAccuracies(accuracies)).toBeCloseTo(64.78, 1);
+  });
+
+  it('matches the chess.com-style reference accuracy on a game with small slips', () => {
+    const evaluations: Array<
+      [Parameters<typeof moveAccuracyFromEvals>[0], Parameters<typeof moveAccuracyFromEvals>[1]]
+    > = [
+      [
+        { type: 'cp', value: 29 },
+        { type: 'cp', value: -36 },
+      ],
+      [
+        { type: 'cp', value: 34 },
+        { type: 'cp', value: 0 },
+      ],
+      [
+        { type: 'cp', value: 47 },
+        { type: 'cp', value: -63 },
+      ],
+      [
+        { type: 'cp', value: 238 },
+        { type: 'cp', value: -239 },
+      ],
+      [
+        { type: 'cp', value: 214 },
+        { type: 'cp', value: -157 },
+      ],
+      [
+        { type: 'cp', value: 322 },
+        { type: 'cp', value: -330 },
+      ],
+      [
+        { type: 'cp', value: 333 },
+        { type: 'cp', value: -335 },
+      ],
+      [
+        { type: 'cp', value: 499 },
+        { type: 'cp', value: -448 },
+      ],
+      [
+        { type: 'cp', value: 452 },
+        { type: 'cp', value: -342 },
+      ],
+      [
+        { type: 'cp', value: 342 },
+        { type: 'cp', value: -347 },
+      ],
+      [
+        { type: 'cp', value: 475 },
+        { type: 'cp', value: -501 },
+      ],
+      [
+        { type: 'cp', value: 504 },
+        { type: 'cp', value: -500 },
+      ],
+      [
+        { type: 'cp', value: 577 },
+        { type: 'cp', value: -620 },
+      ],
+      [
+        { type: 'cp', value: 688 },
+        { type: 'cp', value: -559 },
+      ],
+      [
+        { type: 'cp', value: 843 },
+        { type: 'cp', value: -684 },
+      ],
+      [
+        { type: 'cp', value: 2527 },
+        { type: 'mate', value: -9 },
+      ],
+      [
+        { type: 'mate', value: 1 },
+        { type: 'mate', value: 0 },
+      ],
+    ];
+    const accuracies = evaluations.map(([before, after]) => moveAccuracyFromEvals(before, after));
+    expect(accuracyFromMoveAccuracies(accuracies)).toBeCloseTo(87.0, 1);
   });
 });
 

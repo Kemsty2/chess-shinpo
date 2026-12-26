@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { getAnalysis, getMoveEvals } from '../../db/analysisRepositories';
-import { getGame } from '../../db/repositories';
+import { getAdjacentGames, getGame, type AdjacentGames } from '../../db/repositories';
 import { getSettings } from '../../db/settingsRepositories';
 import { ANALYSIS_DEPTH_QUICK } from '../analysis/types';
 import { DEFAULT_SETTINGS, type AppSettings } from '../settings/model';
@@ -16,7 +16,16 @@ interface DetailRecord {
   analysis: Awaited<ReturnType<typeof getAnalysis>>;
   moves: Awaited<ReturnType<typeof getMoveEvals>>;
   settings: AppSettings;
+  neighbors: AdjacentGames | null;
 }
+
+const EMPTY_RECORD: DetailRecord = {
+  game: null,
+  analysis: null,
+  moves: [],
+  settings: DEFAULT_SETTINGS,
+  neighbors: null,
+};
 
 export function GameDetailPage() {
   const { gameId = '' } = useParams();
@@ -25,15 +34,16 @@ export function GameDetailPage() {
   const autoAnalyzeDepth =
     searchParams.get('analyze') === 'quick' ? ANALYSIS_DEPTH_QUICK : undefined;
   const record = useLiveQuery<DetailRecord>(async () => {
-    if (!gameId) return { game: null, analysis: null, moves: [], settings: DEFAULT_SETTINGS };
+    if (!gameId) return EMPTY_RECORD;
     const game = await getGame(gameId);
-    if (!game) return { game: null, analysis: null, moves: [], settings: DEFAULT_SETTINGS };
-    const [analysis, moves, settings] = await Promise.all([
+    if (!game) return EMPTY_RECORD;
+    const [analysis, moves, settings, neighbors] = await Promise.all([
       getAnalysis(gameId),
       getMoveEvals(gameId),
       getSettings(),
+      getAdjacentGames(gameId),
     ]);
-    return { game, analysis, moves, settings };
+    return { game, analysis, moves, settings, neighbors };
   }, [gameId]);
 
   if (record === undefined) {
@@ -75,6 +85,7 @@ export function GameDetailPage() {
       moveEvals={record.moves}
       settings={record.settings}
       autoAnalyzeDepth={autoAnalyzeDepth}
+      neighbors={record.neighbors}
     />
   );
 }

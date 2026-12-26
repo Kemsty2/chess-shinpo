@@ -1,4 +1,5 @@
-import Dexie, { type EntityTable, type Table } from 'dexie';
+import Dexie, { type EntityTable, type Table, type Transaction } from 'dexie';
+import { summarizeMovesForSide } from '../features/analysis/summary';
 import type {
   ClassificationThresholds,
   EngineScore,
@@ -72,7 +73,7 @@ export interface AnalysisEntity {
   status: AnalysisRunStatus;
   totalMoves: number;
   analyzedMoves: number;
-  /** Coarse accuracy for the library user's moves: mean win % retained (0-100), or null. */
+  /** Mean per-move accuracy (0-100) for the library user, or null. */
   accuracy: number | null;
   averageCpLoss: number | null;
   counts: Record<MoveClassification, number>;
@@ -175,6 +176,47 @@ export interface SettingsEntity {
   updatedAt: number;
 }
 
+function countsEqual(
+  left: Record<MoveClassification, number>,
+  right: Record<MoveClassification, number>,
+): boolean {
+  return (
+    left.best === right.best &&
+    left.good === right.good &&
+    left.inaccuracy === right.inaccuracy &&
+    left.mistake === right.mistake &&
+    left.blunder === right.blunder
+  );
+}
+
+async function recomputeStoredSummaries(tx: Transaction): Promise<void> {
+  const analysesTable = tx.table<AnalysisEntity, string>('analyses');
+  const moveTable = tx.table<MoveEvalEntity, [string, number]>('moveEvals');
+  const gameTable = tx.table<GameEntity, string>('games');
+  const analyses = await analysesTable.toArray();
+  for (const analysis of analyses) {
+    if (analysis.accuracy === null) continue;
+    const game = await gameTable.get(analysis.gameId);
+    if (!game) continue;
+    const moves = await moveTable.where('gameId').equals(analysis.gameId).toArray();
+    if (moves.length === 0) continue;
+    const userSide = game.userColor === 'white' ? 'w' : 'b';
+    const summary = summarizeMovesForSide(moves, userSide);
+    if (summary.accuracy === null) continue;
+    const changed =
+      summary.accuracy !== analysis.accuracy ||
+      summary.averageCpLoss !== analysis.averageCpLoss ||
+      !countsEqual(analysis.counts, summary.counts);
+    if (changed) {
+      await analysesTable.update(analysis.gameId, {
+        accuracy: summary.accuracy,
+        averageCpLoss: summary.averageCpLoss,
+        counts: summary.counts,
+      });
+    }
+  }
+}
+
 export class ChessShinpoDB extends Dexie {
   games!: EntityTable<GameEntity, 'id'>;
   profile!: EntityTable<ProfileEntity, 'id'>;
@@ -222,6 +264,41 @@ export class ChessShinpoDB extends Dexie {
       reviewEvents: '++id, puzzleId, gameId, theme, reviewedAt',
       settings: 'id',
     });
+    this.version(5)
+      .stores({
+        games: 'id, username, endTime, timeClass, userOutcome, [username+endTime]',
+        profile: 'id',
+        syncMonths: 'url, username',
+        analyses: 'gameId, status, updatedAt',
+        moveEvals: '[gameId+ply], gameId, classification',
+        evalCache: 'key, fen, createdAt',
+        puzzles: 'id, gameId, theme, dueAt, [theme+dueAt]',
+        reviewEvents: '++id, puzzleId, gameId, theme, reviewedAt',
+        settings: 'id',
+      })
+      .upgrade(async (tx) => {
+        // v5 stores accuracy as the mean of per-move accuracies derived from a
+        // win-percentage drop curve. Recompute old summaries from saved move
+        // rows without re-running the engine.
+        await recomputeStoredSummaries(tx);
+      });
+    this.version(6)
+      .stores({
+        games: 'id, username, endTime, timeClass, userOutcome, [username+endTime]',
+        profile: 'id',
+        syncMonths: 'url, username',
+        analyses: 'gameId, status, updatedAt',
+        moveEvals: '[gameId+ply], gameId, classification',
+        evalCache: 'key, fen, createdAt',
+        puzzles: 'id, gameId, theme, dueAt, [theme+dueAt]',
+        reviewEvents: '++id, puzzleId, gameId, theme, reviewedAt',
+        settings: 'id',
+      })
+      .upgrade(async (tx) => {
+        // v6 recomputes accuracy with the APEX model (closer to chess.com's
+        // CAPS2) and refreshes user-only counts and average centipawn loss.
+        await recomputeStoredSummaries(tx);
+      });
   }
 }
 

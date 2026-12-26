@@ -1,5 +1,11 @@
 import { cx } from '../ui/cx';
-import { arrowSvgGeometry, fenToSquares, orientSquares, type Orientation } from './board-utils';
+import {
+  arrowSvgGeometry,
+  fenToSquares,
+  orientSquares,
+  PIECE_GLYPHS,
+  type Orientation,
+} from './board-utils';
 import styles from './Board.module.css';
 
 export type BoardArrowTone = 'best' | 'mistake';
@@ -22,15 +28,6 @@ export interface BoardProps {
   legalSquares?: string[];
   onSquareClick?: (square: string) => void;
 }
-
-const PIECE_GLYPHS: Record<string, string> = {
-  p: '\u265F',
-  n: '\u265E',
-  b: '\u265D',
-  r: '\u265C',
-  q: '\u265B',
-  k: '\u265A',
-};
 
 const PIECE_NAMES: Record<string, string> = {
   p: 'pawn',

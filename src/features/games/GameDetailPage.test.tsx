@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db, type GameEntity } from '../../db/database';
 import { upsertGames } from '../../db/repositories';
 import { saveSettings } from '../../db/settingsRepositories';
-import { GAME_LOSS, USERNAME, makeRecord } from '../../test/fixtures/chesscom';
+import { GAME_DRAW, GAME_LOSS, GAME_WIN, USERNAME, makeRecord } from '../../test/fixtures/chesscom';
 import { mapChesscomGame } from '../import/gameMapper';
 import { GameDetailPage } from './GameDetailPage';
 
@@ -57,6 +57,34 @@ describe('GameDetailPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'alexmorgan vs. danielk' }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Game navigation' })).not.toBeInTheDocument();
+  });
+
+  it('navigates between games from the game page navigation bar', async () => {
+    const user = userEvent.setup();
+    const loss = gameFrom(GAME_LOSS);
+    const win = gameFrom(GAME_WIN);
+    const draw = gameFrom(GAME_DRAW);
+    await upsertGames([loss, win, draw], db);
+    renderDetail(win.id);
+
+    expect(
+      await screen.findByRole('heading', { name: 'alexmorgan vs. priyas' }),
+    ).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Game navigation' });
+    expect(within(nav).getByText('Game 2 of 3')).toBeInTheDocument();
+    const newer = within(nav).getByRole('button', { name: /Newer game: vs\. marco/ });
+    expect(newer).toBeEnabled();
+    expect(within(nav).getByRole('button', { name: /Older game: vs\. danielk/ })).toBeEnabled();
+
+    await user.click(newer);
+    expect(
+      await screen.findByRole('heading', { name: 'marco vs. alexmorgan' }),
+    ).toBeInTheDocument();
+    const navAfter = screen.getByRole('navigation', { name: 'Game navigation' });
+    expect(within(navAfter).getByText('Game 1 of 3')).toBeInTheDocument();
+    expect(within(navAfter).getByRole('button', { name: 'Newer game' })).toBeDisabled();
+    expect(within(navAfter).getByRole('button', { name: /Older game: vs\. priyas/ })).toBeEnabled();
   });
 
   it('shows a not-found state and returns to games', async () => {

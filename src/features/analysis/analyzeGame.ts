@@ -21,6 +21,7 @@ import { isAbortError, throwIfAborted } from '../../lib/abort';
 import { parsePgn, type ParsedGame, type ParsedMove } from '../games/pgn';
 import { computeMoveMetrics } from './eval';
 import { getTerminalEvaluation, normalizeFen, uciToSan } from './fen';
+import { emptyMoveCounts, summarizeMovesForSide } from './summary';
 import { detectMistakeTags } from './tags';
 import {
   DEFAULT_ANALYSIS_DEPTH,
@@ -57,35 +58,9 @@ export interface GameAnalysisResult {
   moves: MoveEvalEntity[];
 }
 
-function emptyCounts(): Record<MoveClassification, number> {
-  return { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
-}
-
-function summarizeMoves(
-  moves: MoveEvalEntity[],
-  userSide: 'w' | 'b',
-): {
-  counts: Record<MoveClassification, number>;
-  accuracy: number | null;
-  averageCpLoss: number | null;
-} {
-  const counts = emptyCounts();
-  const userMoves = moves.filter((move) => move.color === userSide);
-  if (userMoves.length === 0) {
-    return { counts, accuracy: null, averageCpLoss: null };
-  }
-  let totalDrop = 0;
-  let totalCpLoss = 0;
-  for (const move of userMoves) {
-    counts[move.classification] += 1;
-    totalDrop += move.winPercentDrop;
-    totalCpLoss += move.cpLoss;
-  }
-  return {
-    counts,
-    accuracy: Math.min(100, Math.max(0, 100 - totalDrop / userMoves.length)),
-    averageCpLoss: Math.round(totalCpLoss / userMoves.length),
-  };
+function summarizeMoves(moves: MoveEvalEntity[], userSide: 'w' | 'b') {
+  const { counts, accuracy, averageCpLoss } = summarizeMovesForSide(moves, userSide);
+  return { counts, accuracy, averageCpLoss };
 }
 
 function thresholdsEqual(
@@ -238,7 +213,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       analyzedMoves: 0,
       accuracy: null,
       averageCpLoss: null,
-      counts: emptyCounts(),
+      counts: emptyMoveCounts(),
       error: error instanceof Error ? error.message : 'Could not read PGN.',
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
@@ -286,7 +261,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     analyzedMoves: 0,
     accuracy: null,
     averageCpLoss: null,
-    counts: emptyCounts(),
+    counts: emptyMoveCounts(),
     error: null,
     createdAt: resumingSameRun && existing ? existing.createdAt : timestamp,
     updatedAt: timestamp,

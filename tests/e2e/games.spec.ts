@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
@@ -109,6 +110,39 @@ test('syncs chess.com games, filters the library and replays a game', async ({ p
 
   await page.getByRole('button', { name: 'Next move' }).click();
   await expect(page.getByRole('img', { name: 'Chess board at 1. e4' })).toBeVisible();
+
+  // Export the position shown on the board as FEN and PNG.
+  const fenDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download FEN' }).click();
+  const fenDownload = await fenDownloadPromise;
+  expect(fenDownload.suggestedFilename()).toBe('testuser-vs-rival-move-1.fen');
+  const fenPath = await fenDownload.path();
+  expect(fenPath).not.toBeNull();
+  const fenText = await readFile(fenPath ?? '', 'utf8');
+  expect(fenText.trim()).toMatch(/^rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq /);
+
+  const pngDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PNG' }).click();
+  const pngDownload = await pngDownloadPromise;
+  expect(pngDownload.suggestedFilename()).toBe('testuser-vs-rival-move-1.png');
+  const pngPath = await pngDownload.path();
+  expect(pngPath).not.toBeNull();
+  const pngBytes = await readFile(pngPath ?? '');
+  expect([...pngBytes.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  expect(pngBytes.length).toBeGreaterThan(1000);
+  await expect(page.getByText('PNG downloaded.')).toBeVisible();
+
+  const pgnDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PGN' }).click();
+  const pgnDownload = await pgnDownloadPromise;
+  expect(pgnDownload.suggestedFilename()).toBe('testuser-vs-rival.pgn');
+  const pgnPath = await pgnDownload.path();
+  expect(pgnPath).not.toBeNull();
+  const pgnText = await readFile(pgnPath ?? '', 'utf8');
+  expect(pgnText).toContain('[White "testuser"]');
+  expect(pgnText).toContain('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0');
+  await expect(page.getByText('PGN downloaded.')).toBeVisible();
+
   await page.getByRole('button', { name: 'Moves', exact: true }).click();
   await expect(page.getByRole('button', { name: 'e4' })).toHaveAttribute('aria-current', 'step');
 

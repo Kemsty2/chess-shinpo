@@ -6,7 +6,7 @@ import { USERNAME, makeRecord } from '../../test/fixtures/chesscom';
 import { FakeEngine } from '../../test/fixtures/analysis';
 import { mapChesscomGame } from '../import/gameMapper';
 import { parsePgn } from '../games/pgn';
-import { winPercentForSide } from './eval';
+import { accuracyFromMoveAccuracies, moveAccuracyFromEvals, winPercentForSide } from './eval';
 import { normalizeFen } from './fen';
 import type { EngineEvaluation } from './types';
 import { analyzeGame, type AnalysisProgress } from './analyzeGame';
@@ -220,9 +220,13 @@ describe('analyzeGame', () => {
       mistake: 0,
       blunder: 1,
     });
+    const whiteAccuracies = [
+      moveAccuracyFromEvals({ type: 'cp', value: 10 }, { type: 'cp', value: -10 }),
+      moveAccuracyFromEvals({ type: 'cp', value: 10 }, { type: 'mate', value: 1 }),
+    ];
     expect(result.analysis.accuracy).toBeCloseTo(
-      100 - winPercentForSide({ type: 'cp', value: 10 }) / 2,
-      2,
+      accuracyFromMoveAccuracies(whiteAccuracies) ?? Number.NaN,
+      5,
     );
   });
 

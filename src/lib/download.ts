@@ -1,12 +1,7 @@
-export function downloadTextFile(
-  filename: string,
-  contents: string,
-  type: string = 'application/json',
-): void {
+export function downloadBlob(filename: string, blob: Blob): void {
   if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
     throw new Error('Downloads are not supported in this browser.');
   }
-  const blob = new Blob([contents], { type });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -19,4 +14,12 @@ export function downloadTextFile(
     anchor.remove();
     URL.revokeObjectURL(url);
   }
+}
+
+export function downloadTextFile(
+  filename: string,
+  contents: string,
+  type: string = 'application/json',
+): void {
+  downloadBlob(filename, new Blob([contents], { type }));
 }

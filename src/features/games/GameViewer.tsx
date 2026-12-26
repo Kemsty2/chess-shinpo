@@ -21,6 +21,7 @@ import type {
   GamePlayer,
   MoveEvalEntity,
 } from '../../db/database';
+import type { AdjacentGames } from '../../db/repositories';
 import { isCompleteAnalysis } from '../analysis/status';
 import { parseUciMove } from '../analysis/uci';
 import type { EngineClient } from '../analysis/types';
@@ -39,8 +40,11 @@ import {
 import { useGameAnalysis } from '../review/useGameAnalysis';
 import { DEFAULT_SETTINGS, type AppSettings } from '../settings/model';
 import { formatGameDate, formatOutcomeLabel, formatTimeClass, formatTimeControl } from './format';
+import { GameNav } from './GameNav';
 import { MoveList } from './MoveList';
 import { formatPlyLabel, getFenAtPly, parsePgn, type ParsedGame } from './pgn';
+import { PositionExport } from './PositionExport';
+import { gameFileBase, positionFileBase } from './boardExport';
 import styles from './GameViewer.module.css';
 
 const AUTOPLAY_INTERVAL_MS = 700;
@@ -124,6 +128,7 @@ function LoadedViewer({
   runAnalysis,
   settings,
   autoAnalyzeDepth,
+  neighbors,
 }: {
   game: GameEntity;
   parsed: ParsedGame;
@@ -133,6 +138,7 @@ function LoadedViewer({
   runAnalysis?: RunAnalysis;
   settings: AppSettings;
   autoAnalyzeDepth?: number;
+  neighbors?: AdjacentGames | null;
 }) {
   const navigate = useNavigate();
   const moves = parsed.moves;
@@ -256,6 +262,13 @@ function LoadedViewer({
       ? { from: currentMove.from, to: currentMove.to }
       : null;
   const orientation = game.userColor === 'black' ? 'black' : 'white';
+  const exportGameBase = gameFileBase(game.white.username, game.black.username);
+  const exportFileBase = positionFileBase({
+    whiteUsername: game.white.username,
+    blackUsername: game.black.username,
+    ply,
+    previewIndex,
+  });
   const topPlayer = orientation === 'white' ? game.black : game.white;
   const bottomPlayer = orientation === 'white' ? game.white : game.black;
   const topColor = orientation === 'white' ? 'Black' : 'White';
@@ -325,6 +338,13 @@ function LoadedViewer({
         </div>
       </header>
 
+      {neighbors && (
+        <GameNav
+          neighbors={neighbors}
+          onNavigate={(targetId) => navigate(`/games/${encodeURIComponent(targetId)}`)}
+        />
+      )}
+
       <div className={styles.layout}>
         <section className={styles.boardColumn} aria-label="Board and move controls">
           <PlayerStrip player={topPlayer} colorLabel={topColor} />
@@ -390,6 +410,16 @@ function LoadedViewer({
               {displayedLabel}
             </span>
           </div>
+
+          <PositionExport
+            fen={displayedFen}
+            pgn={game.pgn}
+            orientation={orientation}
+            lastMove={lastMove}
+            arrows={arrows}
+            fileBase={exportFileBase}
+            gameFileBase={exportGameBase}
+          />
 
           {currentRow && currentLineUci.length > 0 && (
             <LineViewer
@@ -529,6 +559,7 @@ export interface GameViewerProps {
   runAnalysis?: RunAnalysis;
   settings?: AppSettings;
   autoAnalyzeDepth?: number;
+  neighbors?: AdjacentGames | null;
 }
 
 export function GameViewer({
@@ -539,6 +570,7 @@ export function GameViewer({
   runAnalysis,
   settings = DEFAULT_SETTINGS,
   autoAnalyzeDepth,
+  neighbors = null,
 }: GameViewerProps) {
   const navigate = useNavigate();
   const parsedResult = useMemo(() => {
@@ -573,6 +605,7 @@ export function GameViewer({
       runAnalysis={runAnalysis}
       settings={settings}
       autoAnalyzeDepth={autoAnalyzeDepth}
+      neighbors={neighbors}
     />
   );
 }

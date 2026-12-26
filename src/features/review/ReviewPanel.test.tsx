@@ -262,6 +262,8 @@ describe('ReviewPanel', () => {
         san: 'Nf3',
         classification: 'mistake',
         winPercentDrop: 24,
+        evalBefore: { type: 'cp', value: 100 },
+        evalAfter: { type: 'cp', value: -40 },
         bestMoveSan: 'd4',
       }),
       move({
@@ -280,6 +282,8 @@ describe('ReviewPanel', () => {
         san: 'Bb5',
         classification: 'inaccuracy',
         winPercentDrop: 11,
+        evalBefore: { type: 'cp', value: 40 },
+        evalAfter: { type: 'cp', value: 20 },
         bestMoveSan: 'a3',
       }),
     ];
@@ -292,7 +296,7 @@ describe('ReviewPanel', () => {
     });
 
     const summary = screen.getByLabelText('Your analysis summary');
-    expect(within(summary).getByText('88.3%')).toBeInTheDocument();
+    expect(within(summary).getByText('71.6%')).toBeInTheDocument();
     expect(within(summary).getByText('Your accuracy')).toBeInTheDocument();
     expect(within(summary).getByText('Your mistakes')).toBeInTheDocument();
     expect(within(summary).getByText('2')).toBeInTheDocument();

@@ -159,11 +159,35 @@ describe('move classification helpers', () => {
 
   it('summarizes counts, accuracy and cp loss for only one side', () => {
     const moves = [
-      move({ ply: 1, color: 'w', classification: 'best', winPercentDrop: 0, cpLoss: 0 }),
+      move({
+        ply: 1,
+        color: 'w',
+        classification: 'best',
+        winPercentDrop: 0,
+        cpLoss: 0,
+        evalBefore: { type: 'cp', value: 20 },
+        evalAfter: { type: 'cp', value: -20 },
+      }),
       move({ ply: 2, color: 'b', classification: 'blunder', winPercentDrop: 50, cpLoss: 500 }),
-      move({ ply: 3, color: 'w', classification: 'mistake', winPercentDrop: 24, cpLoss: 220 }),
+      move({
+        ply: 3,
+        color: 'w',
+        classification: 'mistake',
+        winPercentDrop: 24,
+        cpLoss: 220,
+        evalBefore: { type: 'cp', value: 100 },
+        evalAfter: { type: 'cp', value: -40 },
+      }),
       move({ ply: 4, color: 'b', classification: 'best', winPercentDrop: 0, cpLoss: 0 }),
-      move({ ply: 5, color: 'w', classification: 'inaccuracy', winPercentDrop: 12, cpLoss: 110 }),
+      move({
+        ply: 5,
+        color: 'w',
+        classification: 'inaccuracy',
+        winPercentDrop: 12,
+        cpLoss: 110,
+        evalBefore: { type: 'cp', value: 40 },
+        evalAfter: { type: 'cp', value: 20 },
+      }),
     ];
 
     const white = summarizeMovesForSide(moves, 'w');
@@ -172,7 +196,7 @@ describe('move classification helpers', () => {
       counts: { best: 1, good: 0, inaccuracy: 1, mistake: 1, blunder: 0 },
       averageCpLoss: 110,
     });
-    expect(white.accuracy).toBeCloseTo(88, 5);
+    expect(white.accuracy).toBeCloseTo(71.5564, 3);
     expect(summarizeMovesForSide([], 'w')).toEqual({
       moves: 0,
       counts: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },

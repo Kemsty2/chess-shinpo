@@ -1,10 +1,11 @@
 import { Chess } from 'chess.js';
 import type { MoveEvalEntity } from '../../db/database';
 import { scoreToCp, winPercentForSide } from '../analysis/eval';
+import type { SideToMove } from '../analysis/summary';
 import type { EngineScore, MistakeTag, MoveClassification } from '../analysis/types';
 import { parseUciMove } from '../analysis/uci';
 
-export type SideToMove = 'w' | 'b';
+export type { SideToMove };
 
 export interface PositionEval {
   score: EngineScore;
@@ -119,44 +120,11 @@ export function getMistakeMoves(moves: MoveEvalEntity[], color?: SideToMove): Mo
     .sort((a, b) => a.ply - b.ply);
 }
 
-export interface SideAnalysisSummary {
-  moves: number;
-  counts: Record<MoveClassification, number>;
-  accuracy: number | null;
-  averageCpLoss: number | null;
-}
-
-export function emptyMoveCounts(): Record<MoveClassification, number> {
-  return { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
-}
-
-/**
- * Summarizes only one side's moves (normally the library user's): counts,
- * accuracy from mean win-percentage drop, and average centipawn loss.
- */
-export function summarizeMovesForSide(
-  moves: MoveEvalEntity[],
-  color: SideToMove,
-): SideAnalysisSummary {
-  const sideMoves = moves.filter((move) => move.color === color);
-  const counts = emptyMoveCounts();
-  if (sideMoves.length === 0) {
-    return { moves: 0, counts, accuracy: null, averageCpLoss: null };
-  }
-  let totalDrop = 0;
-  let totalCpLoss = 0;
-  for (const move of sideMoves) {
-    counts[move.classification] += 1;
-    totalDrop += move.winPercentDrop;
-    totalCpLoss += move.cpLoss;
-  }
-  return {
-    moves: sideMoves.length,
-    counts,
-    accuracy: Math.min(100, Math.max(0, 100 - totalDrop / sideMoves.length)),
-    averageCpLoss: Math.round(totalCpLoss / sideMoves.length),
-  };
-}
+export {
+  emptyMoveCounts,
+  summarizeMovesForSide,
+  type SideAnalysisSummary,
+} from '../analysis/summary';
 
 export function formatMoveLabel(move: {
   color: SideToMove;

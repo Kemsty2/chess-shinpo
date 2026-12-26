@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { downloadTextFile } from '../../lib/download';
 import type { AnalysisEntity, GameEntity, MoveEvalEntity } from '../../db/database';
 import { USERNAME, GAME_DRAW, GAME_LOSS, makeRecord } from '../../test/fixtures/chesscom';
 import type { AnalyzeGameOptions } from '../analysis/analyzeGame';
@@ -9,6 +10,13 @@ import type { EngineClient } from '../analysis/types';
 import { mapChesscomGame } from '../import/gameMapper';
 import { parsePgn } from './pgn';
 import { GameViewer, type GameViewerProps } from './GameViewer';
+
+vi.mock('../../lib/download', () => ({
+  downloadBlob: vi.fn(),
+  downloadTextFile: vi.fn(),
+}));
+
+const downloadTextFileMock = vi.mocked(downloadTextFile);
 
 function gameFrom(record: Parameters<typeof mapChesscomGame>[0]): GameEntity {
   const mapped = mapChesscomGame(record, USERNAME, 1000);
@@ -168,6 +176,57 @@ describe('GameViewer', () => {
     expect(screen.getByRole('img', { name: 'Chess board at 11. O-O' })).toBeInTheDocument();
   });
 
+  it('exports the displayed position as FEN for the current ply', async () => {
+    downloadTextFileMock.mockReset();
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    const game = gameFrom(GAME_LOSS);
+    const parsed = parsePgn(game.pgn);
+    const firstMoveFen = parsed.moves[0]?.fenAfter;
+    const pgnFile = game.pgn.endsWith('\n') ? game.pgn : `${game.pgn}\n`;
+    try {
+      renderViewer(game);
+
+      expect(screen.getByRole('group', { name: 'Export game' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Download PNG' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Download FEN' }));
+      expect(downloadTextFileMock).toHaveBeenLastCalledWith(
+        'alexmorgan-vs-danielk-start.fen',
+        `${parsed.startFen}\n`,
+        'text/plain;charset=utf-8',
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy PGN' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(game.pgn));
+      expect(await screen.findByText('PGN copied to clipboard.')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Download PGN' }));
+      expect(downloadTextFileMock).toHaveBeenLastCalledWith(
+        'alexmorgan-vs-danielk.pgn',
+        pgnFile,
+        'text/plain;charset=utf-8',
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy FEN' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(firstMoveFen));
+      expect(await screen.findByText('FEN copied to clipboard.')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Download FEN' }));
+      expect(downloadTextFileMock).toHaveBeenLastCalledWith(
+        'alexmorgan-vs-danielk-move-1.fen',
+        `${firstMoveFen}\n`,
+        'text/plain;charset=utf-8',
+      );
+    } finally {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+  });
+
   it('orients the board for a black player and shows win metadata', () => {
     const game = gameFrom(GAME_DRAW);
     const { container } = renderViewer(game);
@@ -291,7 +350,7 @@ describe('GameViewer', () => {
     const { container } = renderViewer(game, '/games/test', { analysis, moveEvals });
 
     expect(screen.getByText('Analyzed · depth 12')).toBeInTheDocument();
-    expect(screen.getByText('96.2%')).toBeInTheDocument();
+    expect(screen.getByText('82.9%')).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Evaluation chart across 22 plies' }),
     ).toBeInTheDocument();

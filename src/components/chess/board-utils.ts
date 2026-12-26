@@ -1,5 +1,14 @@
 export type Orientation = 'white' | 'black';
 
+export const PIECE_GLYPHS: Record<string, string> = {
+  p: '\u265F',
+  n: '\u265E',
+  b: '\u265D',
+  r: '\u265C',
+  q: '\u265B',
+  k: '\u265A',
+};
+
 export interface BoardPiece {
   color: 'w' | 'b';
   type: string;
