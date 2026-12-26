@@ -1,11 +1,12 @@
 import type {
   AnalysisEntity,
   GameEntity,
+  MoveEvalEntity,
   ProfileEntity,
   PuzzleEntity,
   PuzzleReviewEvent,
 } from '../../db/database';
-import { listAnalyses } from '../../db/analysisRepositories';
+import { getMoveEvalsForGames, listAnalyses } from '../../db/analysisRepositories';
 import { listPuzzles, listReviewEvents } from '../../db/puzzleRepositories';
 import { getProfile, listGamesForUser } from '../../db/repositories';
 import type { MoveClassification } from '../analysis/types';
@@ -25,6 +26,7 @@ export interface HomeSnapshot {
   profile: ProfileEntity | null;
   games: GameEntity[];
   analyses: AnalysisEntity[];
+  moves: MoveEvalEntity[];
   puzzles: PuzzleEntity[];
   events: PuzzleReviewEvent[];
   now: number;
@@ -48,12 +50,21 @@ export interface LastGameInsight {
 
 export interface HomePracticeStats {
   dueCount: number;
+  themes: ThemeSummary[];
   weakest: ThemeSummary | null;
   streakDays: number;
   puzzlesSolved: number;
   puzzleAttempts: number;
+  solveRate: number | null;
+  averageAccuracy: number | null;
+  blunderRate: number | null;
   analyzedGames: number;
   totalGames: number;
+}
+
+export interface DailyPuzzle {
+  puzzle: PuzzleEntity;
+  due: boolean;
 }
 
 export async function loadHomeSnapshot(now: number = Date.now()): Promise<HomeSnapshot> {
@@ -64,7 +75,11 @@ export async function loadHomeSnapshot(now: number = Date.now()): Promise<HomeSn
     listPuzzles(),
     listReviewEvents(),
   ]);
-  return { profile, games, analyses, puzzles, events, now };
+  const doneGameIds = analyses
+    .filter((analysis) => analysis.status === 'done')
+    .map((analysis) => analysis.gameId);
+  const moves = await getMoveEvalsForGames(doneGameIds);
+  return { profile, games, analyses, moves, puzzles, events, now };
 }
 
 export function buildRecentGames(
@@ -119,7 +134,9 @@ export function buildLastGameInsight(
 }
 
 export function buildHomePracticeStats(
-  input: Pick<HomeSnapshot, 'analyses' | 'games' | 'puzzles' | 'events' | 'now'>,
+  input: Pick<HomeSnapshot, 'analyses' | 'games' | 'puzzles' | 'events' | 'now'> & {
+    moves?: MoveEvalEntity[];
+  },
 ): HomePracticeStats {
   const { analyses, games, puzzles, events, now } = input;
   const progress = computeProgressStats({
@@ -127,7 +144,7 @@ export function buildHomePracticeStats(
     games,
     puzzles,
     events,
-    moves: [],
+    moves: input.moves ?? [],
     now,
   });
   const summaries = summarizeThemes(puzzles, now);
@@ -138,13 +155,31 @@ export function buildHomePracticeStats(
 
   return {
     dueCount: getDuePuzzles(puzzles, now).length,
+    themes: summaries,
     weakest: weakestTheme(summaries),
     streakDays: progress.streakDays,
     puzzlesSolved: progress.puzzlesSolved,
     puzzleAttempts: progress.puzzleAttempts,
+    solveRate: progress.solveRate,
+    averageAccuracy: progress.averageAccuracy,
+    blunderRate: progress.blunderRate,
     analyzedGames,
     totalGames: games.length,
   };
+}
+
+/** Picks the most instructive due puzzle, or the highest-drop puzzle as a preview. */
+export function pickDailyPuzzle(puzzles: PuzzleEntity[], now: number): DailyPuzzle | null {
+  const due = getDuePuzzles(puzzles, now);
+  const pool = due.length > 0 ? due : puzzles;
+  const [puzzle] = [...pool].sort(
+    (a, b) =>
+      b.winPercentDrop - a.winPercentDrop ||
+      a.dueAt - b.dueAt ||
+      a.ply - b.ply ||
+      a.id.localeCompare(b.id),
+  );
+  return puzzle ? { puzzle, due: due.length > 0 } : null;
 }
 
 export function formatAccuracy(accuracy: number | null): string {

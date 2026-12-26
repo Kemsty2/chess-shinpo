@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_DRAW, GAME_LOSS, GAME_WIN } from '../../test/fixtures/chesscom';
-import { makeAnalysis, makeGame, makePuzzle, makePuzzleEvent } from '../../test/fixtures/puzzles';
+import {
+  makeAnalysis,
+  makeGame,
+  makeMove,
+  makePuzzle,
+  makePuzzleEvent,
+} from '../../test/fixtures/puzzles';
 import {
   buildHomePracticeStats,
   buildLastGameInsight,
@@ -8,6 +14,7 @@ import {
   formatAccuracy,
   formatAccuracyDelta,
   formatMistakeSummary,
+  pickDailyPuzzle,
 } from './homeData';
 
 const NOW = Date.UTC(2026, 11, 25, 12, 0, 0);
@@ -188,20 +195,31 @@ describe('buildHomePracticeStats', () => {
       makeAnalysis({ gameId: oldest.id, status: 'failed', completedAt: null }),
     ];
 
+    const moves = [
+      makeMove({ gameId: older.id, color: 'w', classification: 'blunder' }),
+      makeMove({ gameId: older.id, ply: 3, color: 'w', classification: 'best' }),
+      makeMove({ gameId: latest.id, ply: 2, color: 'b', classification: 'best' }),
+    ];
+
     const stats = buildHomePracticeStats({
       analyses,
       games: [older, latest, oldest],
       puzzles,
       events,
+      moves,
       now: NOW,
     });
 
     expect(stats.dueCount).toBe(1);
     expect(stats.weakest?.theme).toBe('missed_capture');
     expect(stats.weakest?.averageDrop).toBe(40);
+    expect(stats.themes.map((theme) => theme.theme)).toEqual(['missed_capture', 'positional']);
     expect(stats.streakDays).toBe(1);
     expect(stats.puzzlesSolved).toBe(1);
     expect(stats.puzzleAttempts).toBe(2);
+    expect(stats.solveRate).toBe(50);
+    expect(stats.averageAccuracy).toBeCloseTo(81.25);
+    expect(stats.blunderRate).toBeCloseTo(100 / 3);
     expect(stats.analyzedGames).toBe(2);
     expect(stats.totalGames).toBe(3);
   });
@@ -217,12 +235,40 @@ describe('buildHomePracticeStats', () => {
       }),
     ).toEqual({
       dueCount: 0,
+      themes: [],
       weakest: null,
       streakDays: 0,
       puzzlesSolved: 0,
       puzzleAttempts: 0,
+      solveRate: null,
+      averageAccuracy: null,
+      blunderRate: null,
       analyzedGames: 0,
       totalGames: 0,
     });
+  });
+});
+
+describe('pickDailyPuzzle', () => {
+  it('prefers the highest-drop due puzzle', () => {
+    const dueLow = makePuzzle({ id: 'low', winPercentDrop: 20, dueAt: NOW - 5000 });
+    const dueHigh = makePuzzle({ id: 'high', winPercentDrop: 55, dueAt: NOW - 1000 });
+    const future = makePuzzle({ id: 'future', winPercentDrop: 90, dueAt: NOW + 100_000 });
+
+    expect(pickDailyPuzzle([dueLow, dueHigh, future], NOW)).toEqual({
+      puzzle: dueHigh,
+      due: true,
+    });
+  });
+
+  it('falls back to the highest-drop puzzle when none are due', () => {
+    const a = makePuzzle({ id: 'a', winPercentDrop: 30, dueAt: NOW + 1000 });
+    const b = makePuzzle({ id: 'b', winPercentDrop: 60, dueAt: NOW + 5000 });
+
+    expect(pickDailyPuzzle([a, b], NOW)).toEqual({ puzzle: b, due: false });
+  });
+
+  it('returns null for an empty library', () => {
+    expect(pickDailyPuzzle([], NOW)).toBeNull();
   });
 });

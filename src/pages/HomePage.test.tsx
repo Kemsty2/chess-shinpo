@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db/database';
 import { saveUsername } from '../db/repositories';
 import { GAME_DRAW, GAME_LOSS, GAME_WIN } from '../test/fixtures/chesscom';
-import { makeAnalysis, makeGame, makePuzzle, makePuzzleEvent } from '../test/fixtures/puzzles';
+import {
+  makeAnalysis,
+  makeGame,
+  makeMove,
+  makePuzzle,
+  makePuzzleEvent,
+} from '../test/fixtures/puzzles';
 import { HomePage } from './HomePage';
 
 async function clearDb() {
@@ -31,6 +37,9 @@ function renderHome() {
         <Route path="/games" element={<div>Games marker</div>} />
         <Route path="/games/:gameId" element={<div>Game detail marker</div>} />
         <Route path="/puzzles" element={<div>Puzzles marker</div>} />
+        <Route path="/lessons" element={<div>Lessons marker</div>} />
+        <Route path="/lessons/:theme" element={<div>Lesson detail marker</div>} />
+        <Route path="/progress" element={<div>Progress marker</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -53,6 +62,11 @@ describe('HomePage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'How it works' })).toBeInTheDocument();
     expect(screen.getByText(/Connect your public chess.com username/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Everything you need to improve' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Own-game puzzles')).toBeInTheDocument();
+    expect(screen.getByText('Theme lessons')).toBeInTheDocument();
     expect(screen.queryByText('Build progress')).not.toBeInTheDocument();
     expect(screen.queryByText('of 7 phases')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Import & replay' })).not.toBeInTheDocument();
@@ -141,11 +155,36 @@ describe('HomePage', () => {
     expect(within(recentList).getByText('vs. priyas')).toBeInTheDocument();
     expect(within(recentList).getByText('78.0%')).toBeInTheDocument();
     expect(within(recentList).getByText('Not analyzed')).toBeInTheDocument();
+    expect(screen.getByText('2 of 3 games analyzed')).toBeInTheDocument();
 
     const stats = screen.getByRole('group', { name: 'Study stats' });
+    expect(within(stats).getByText('Accuracy')).toBeInTheDocument();
+    expect(within(stats).getByText('Average of last 2 games')).toBeInTheDocument();
+    expect(within(stats).getByText('Blunder rate')).toBeInTheDocument();
+    expect(within(stats).getByText('Puzzles solved')).toBeInTheDocument();
     expect(within(stats).getByText('Streak')).toBeInTheDocument();
-    expect(within(stats).getByText('Analyzed')).toBeInTheDocument();
-    expect(within(stats).getByText('of 3 games analyzed')).toBeInTheDocument();
+
+    expect(screen.getByRole('img', { name: 'Accuracy trend across 2 games' })).toBeInTheDocument();
+    const quick = screen.getByRole('navigation', { name: 'Quick actions' });
+    expect(within(quick).getByRole('link', { name: /Game review/ })).toHaveAttribute(
+      'href',
+      '/games/game-draw-3',
+    );
+    expect(within(quick).getByRole('link', { name: /Puzzles/ })).toHaveAttribute(
+      'href',
+      '/puzzles',
+    );
+    expect(within(quick).getByRole('link', { name: /Lessons/ })).toHaveAttribute(
+      'href',
+      '/lessons',
+    );
+    expect(within(quick).getByRole('link', { name: /Progress/ })).toHaveAttribute(
+      'href',
+      '/progress',
+    );
+    expect(screen.getByRole('list', { name: 'Latest activity' })).toHaveTextContent(
+      'Analyzed marco vs. alexmorgan',
+    );
 
     expect(screen.getByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Review last game' }));
@@ -203,5 +242,106 @@ describe('HomePage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Welcome back, @alexmorgan' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Go to games' })).toBeInTheDocument();
+  });
+
+  it('shows the daily puzzle, theme mastery and activity widgets on the dashboard', async () => {
+    const user = userEvent.setup();
+    await saveUsername('alexmorgan');
+    const game = makeGame(GAME_DRAW, 1000);
+    const duePuzzle = makePuzzle({
+      id: 'due',
+      gameId: game.id,
+      theme: 'missed_capture',
+      themes: ['missed_capture'],
+      winPercentDrop: 40,
+      dueAt: Date.now() - 1000,
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    });
+    await db.games.put(game);
+    await db.analyses.put(makeAnalysis({ gameId: game.id, accuracy: 84.5 }));
+    await db.puzzles.bulkPut([
+      duePuzzle,
+      makePuzzle({
+        id: 'later',
+        gameId: game.id,
+        theme: 'positional',
+        themes: ['positional'],
+        winPercentDrop: 10,
+        dueAt: Date.now() + 100_000,
+      }),
+    ]);
+    await db.reviewEvents.add(
+      makePuzzleEvent({ id: 2, puzzleId: 'due', result: 'solved', reviewedAt: Date.now() }),
+    );
+    renderHome();
+
+    expect(await screen.findByRole('heading', { name: '1 puzzle due' })).toBeInTheDocument();
+
+    const daily = screen.getByRole('region', { name: 'Daily puzzle' });
+    expect(
+      within(daily).getByRole('img', { name: 'Puzzle position, White to move' }),
+    ).toBeInTheDocument();
+    expect(within(daily).getByText('Missed capture · from move 5')).toBeInTheDocument();
+
+    const themes = screen.getByRole('region', { name: 'Weakest themes' });
+    expect(
+      within(themes).getByRole('progressbar', { name: 'Missed capture mastery' }),
+    ).toBeInTheDocument();
+    expect(within(themes).getByText('Positional play')).toBeInTheDocument();
+    expect(within(themes).getByRole('button', { name: 'Open lesson' })).toBeInTheDocument();
+
+    const activity = screen.getByRole('list', { name: 'Latest activity' });
+    expect(within(activity).getByText('Solved puzzle')).toBeInTheDocument();
+    expect(within(activity).getByText('Analyzed marco vs. alexmorgan')).toBeInTheDocument();
+
+    const quick = screen.getByRole('navigation', { name: 'Quick actions' });
+    expect(within(quick).getByRole('link', { name: /Lessons/ })).toHaveTextContent(
+      'Missed capture',
+    );
+
+    await user.click(within(themes).getByRole('button', { name: 'Open lesson' }));
+    expect(await screen.findByText('Lesson detail marker')).toBeInTheDocument();
+  });
+
+  it('navigates to puzzles from the daily puzzle card', async () => {
+    const user = userEvent.setup();
+    await saveUsername('alexmorgan');
+    const game = makeGame(GAME_DRAW, 1000);
+    await db.games.put(game);
+    await db.analyses.put(makeAnalysis({ gameId: game.id, accuracy: 84.5 }));
+    await db.puzzles.put(
+      makePuzzle({
+        id: 'due',
+        gameId: game.id,
+        dueAt: Date.now() - 1000,
+        winPercentDrop: 40,
+      }),
+    );
+    renderHome();
+
+    const daily = await screen.findByRole('region', { name: 'Daily puzzle' });
+    await user.click(within(daily).getByRole('button', { name: 'Solve puzzle' }));
+    expect(screen.getByText('Puzzles marker')).toBeInTheDocument();
+  });
+
+  it('shows blunder rate from analyzed user moves and opens progress from shortcuts', async () => {
+    const user = userEvent.setup();
+    await saveUsername('alexmorgan');
+    const game = makeGame(GAME_WIN, 1000);
+    await db.games.put(game);
+    await db.analyses.put(makeAnalysis({ gameId: game.id, accuracy: 80 }));
+    await db.moveEvals.bulkPut([
+      makeMove({ gameId: game.id, ply: 1, color: 'w', classification: 'blunder' }),
+      makeMove({ gameId: game.id, ply: 3, color: 'w', classification: 'best' }),
+    ]);
+    renderHome();
+
+    const stats = await screen.findByRole('group', { name: 'Study stats' });
+    expect(within(stats).getByText('50%')).toBeInTheDocument();
+    expect(within(stats).getByText('Average of last 1 game')).toBeInTheDocument();
+
+    const quick = screen.getByRole('navigation', { name: 'Quick actions' });
+    await user.click(within(quick).getByRole('link', { name: /Progress/ }));
+    expect(screen.getByText('Progress marker')).toBeInTheDocument();
   });
 });
