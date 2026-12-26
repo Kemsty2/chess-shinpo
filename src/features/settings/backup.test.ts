@@ -269,7 +269,12 @@ describe('parseBackup validation', () => {
 
   it('rejects malformed sync month, analysis and move evaluation rows', () => {
     const base = validBackup();
-    const month = { url: 'u', username: 'u', fetchedAt: 1, gameCount: 2 };
+    const month = {
+      url: 'https://api.chess.com/pub/player/alexmorgan/games/2026/12',
+      username: 'u',
+      fetchedAt: 1,
+      gameCount: 2,
+    };
     expect(() =>
       parseBackup(
         JSON.stringify({
@@ -434,6 +439,158 @@ describe('parseBackup validation', () => {
         }),
       ),
     ).toThrow('settings can contain at most one row.');
+  });
+
+  it('accepts Lichess links, source tags and legacy rows without a source', () => {
+    const base = validBackup();
+    const parsed = parseBackup(
+      JSON.stringify({
+        ...base,
+        data: {
+          ...base.data,
+          profile: [
+            {
+              id: 'local',
+              chesscomUsername: '',
+              lichessUsername: 'thibault',
+              lastSyncedAt: null,
+              lichessLastSyncedAt: 123,
+              updatedAt: 1,
+            },
+          ],
+          games: [
+            { ...makeGame(), source: 'lichess' },
+            { ...makeGame(), source: 'pgn' },
+            { ...makeGame(), source: undefined },
+          ],
+        },
+      }),
+    );
+
+    expect(parsed.data.profile[0]).toEqual({
+      id: 'local',
+      chesscomUsername: '',
+      lichessUsername: 'thibault',
+      lastSyncedAt: null,
+      lichessLastSyncedAt: 123,
+      updatedAt: 1,
+    });
+    expect(parsed.data.games.map((game) => game.source)).toEqual(['lichess', 'pgn', undefined]);
+
+    const normalized = parseBackup(
+      JSON.stringify({
+        ...base,
+        data: {
+          ...base.data,
+          profile: [
+            {
+              id: 'local',
+              chesscomUsername: ' AlexMorgan ',
+              lichessUsername: ' Thibault ',
+              lastSyncedAt: null,
+              lichessLastSyncedAt: 456,
+              updatedAt: 1,
+            },
+          ],
+        },
+      }),
+    );
+    expect(normalized.data.profile[0]).toMatchObject({
+      chesscomUsername: 'alexmorgan',
+      lichessUsername: 'thibault',
+      lichessLastSyncedAt: 456,
+    });
+    const lichessTimestampWithoutAccount = parseBackup(
+      JSON.stringify({
+        ...base,
+        data: {
+          ...base.data,
+          profile: [
+            {
+              id: 'local',
+              chesscomUsername: 'alexmorgan',
+              lastSyncedAt: null,
+              lichessLastSyncedAt: 456,
+              updatedAt: 1,
+            },
+          ],
+        },
+      }),
+    );
+    expect(lichessTimestampWithoutAccount.data.profile[0]?.lichessLastSyncedAt).toBeUndefined();
+    const emptyLichess = parseBackup(
+      JSON.stringify({
+        ...base,
+        data: {
+          ...base.data,
+          profile: [
+            {
+              id: 'local',
+              chesscomUsername: 'alexmorgan',
+              lichessUsername: '   ',
+              lastSyncedAt: null,
+              updatedAt: 1,
+            },
+          ],
+        },
+      }),
+    );
+    expect(emptyLichess.data.profile[0]?.lichessUsername).toBeUndefined();
+
+    for (const [patch, message] of [
+      [{ lichessUsername: 'bad name!' }, /profile\[0\].*Lichess username/],
+      [{ lichessLastSyncedAt: 'later' }, /profile\[0\].*last synced/],
+    ] as const) {
+      expect(() =>
+        parseBackup(
+          JSON.stringify({
+            ...base,
+            data: {
+              ...base.data,
+              profile: [
+                {
+                  id: 'local',
+                  chesscomUsername: 'alexmorgan',
+                  lichessUsername: 'thibault',
+                  lastSyncedAt: null,
+                  updatedAt: 1,
+                  ...patch,
+                },
+              ],
+            },
+          }),
+        ),
+      ).toThrow(message);
+    }
+    expect(() =>
+      parseBackup(
+        JSON.stringify({
+          ...base,
+          data: { ...base.data, games: [{ ...makeGame(), source: 'puzzle' }] },
+        }),
+      ),
+    ).toThrow(/games\[0\].*source/);
+    for (const badUrl of ['javascript:alert(1)', 'https://evil.example/game', 'data:text/html,x']) {
+      expect(() =>
+        parseBackup(
+          JSON.stringify({
+            ...base,
+            data: { ...base.data, games: [{ ...makeGame(), url: badUrl }] },
+          }),
+        ),
+      ).toThrow(/games\[0\].*url/);
+      expect(() =>
+        parseBackup(
+          JSON.stringify({
+            ...base,
+            data: {
+              ...base.data,
+              syncMonths: [{ url: badUrl, username: 'alexmorgan', fetchedAt: 1, gameCount: 1 }],
+            },
+          }),
+        ),
+      ).toThrow(/syncMonths\[0\].*url/);
+    }
   });
 
   it('strips unknown fields and preserves valid rows', () => {

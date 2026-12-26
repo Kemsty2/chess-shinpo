@@ -141,6 +141,7 @@ export function mapChesscomGame(
 
   return {
     id,
+    source: 'chesscom',
     url: typeof record.url === 'string' ? record.url : '',
     username,
     userColor,

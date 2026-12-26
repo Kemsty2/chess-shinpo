@@ -1,6 +1,6 @@
 import { db as defaultDb, type ChessShinpoDB } from '../../db/database';
 import {
-  getGameCount,
+  getLibraryGameCount,
   getSyncedMonthUrls,
   isValidChesscomUsername,
   normalizeUsername,
@@ -84,7 +84,7 @@ export async function syncChesscomGames(options: SyncOptions): Promise<SyncResul
   if (archives.length === 0) {
     const timestamp = now();
     await setLastSyncedAt(username, timestamp, db);
-    const totalGames = await getGameCount(username, db);
+    const totalGames = await getLibraryGameCount(db);
     onProgress?.({
       stage: 'done',
       completedMonths: 0,
@@ -149,7 +149,7 @@ export async function syncChesscomGames(options: SyncOptions): Promise<SyncResul
 
   const timestamp = now();
   await setLastSyncedAt(username, timestamp, db);
-  const totalGames = await getGameCount(username, db);
+  const totalGames = await getLibraryGameCount(db);
 
   onProgress?.({
     stage: 'done',

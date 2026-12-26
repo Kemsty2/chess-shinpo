@@ -10,7 +10,11 @@ import {
   type SettingsEntity,
   type SyncMonthEntity,
 } from '../../db/database';
-import { isValidChesscomUsername } from '../../db/repositories';
+import {
+  isValidChesscomUsername,
+  isValidLichessUsername,
+  normalizeUsername,
+} from '../../db/repositories';
 import type {
   ClassificationThresholds,
   EngineScore,
@@ -82,6 +86,8 @@ const USER_COLORS = ['white', 'black'] as const;
 const GAME_RESULTS = ['1-0', '0-1', '1/2-1/2'] as const;
 const GAME_OUTCOMES = ['win', 'loss', 'draw'] as const;
 const TIME_CLASSES = ['bullet', 'blitz', 'rapid', 'daily', 'unknown'] as const;
+const GAME_SOURCES = ['chesscom', 'lichess', 'pgn'] as const;
+const ALLOWED_GAME_HOSTS = ['chess.com', 'lichess.org'];
 const SIDES = ['w', 'b'] as const;
 const REVIEW_RESULTS = ['solved', 'failed'] as const;
 
@@ -179,28 +185,65 @@ function parseGamePlayer(value: unknown, ctx: string, label: string): GameEntity
   return { username, rating, result };
 }
 
+function isAllowedUrl(value: string): boolean {
+  if (value === '') return true;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '') {
+      return false;
+    }
+    const hostname = parsed.hostname.toLowerCase();
+    return ALLOWED_GAME_HOSTS.some(
+      (domain) => hostname === domain || hostname.endsWith(`.${domain}`),
+    );
+  } catch {
+    return false;
+  }
+}
+
 function parseProfile(value: unknown, index: number): ProfileEntity {
   const ctx = `profile[${index}]`;
   const record = expectRecord(value, ctx, 'profile row');
   if (record.id !== 'local') fail(`${ctx} must have id 'local'.`);
-  const chesscomUsername = expectString(record.chesscomUsername, ctx, 'username');
-  if (!isValidChesscomUsername(chesscomUsername)) {
+  const rawChesscom = expectString(record.chesscomUsername, ctx, 'username');
+  const chesscomUsername = rawChesscom === '' ? '' : normalizeUsername(rawChesscom);
+  if (chesscomUsername !== '' && !isValidChesscomUsername(chesscomUsername)) {
     fail(`${ctx} does not have a valid chess.com username.`);
   }
-  return {
+  const profile: ProfileEntity = {
     id: 'local',
     chesscomUsername,
     lastSyncedAt: expectNumberOrNull(record.lastSyncedAt, ctx, 'last synced time'),
     updatedAt: expectNumber(record.updatedAt, ctx, 'updated time'),
   };
+  if (record.lichessUsername !== undefined) {
+    const rawLichess = expectString(record.lichessUsername, ctx, 'Lichess username');
+    const lichessUsername = rawLichess === '' ? '' : normalizeUsername(rawLichess);
+    if (lichessUsername !== '' && !isValidLichessUsername(lichessUsername)) {
+      fail(`${ctx} does not have a valid Lichess username.`);
+    }
+    if (lichessUsername !== '') {
+      profile.lichessUsername = lichessUsername;
+    }
+  }
+  if (record.lichessLastSyncedAt !== undefined && profile.lichessUsername !== undefined) {
+    profile.lichessLastSyncedAt = expectNumberOrNull(
+      record.lichessLastSyncedAt,
+      ctx,
+      'Lichess last synced time',
+    );
+  }
+  return profile;
 }
 
 function parseGame(value: unknown, index: number): GameEntity {
   const ctx = `games[${index}]`;
   const record = expectRecord(value, ctx, 'game row');
-  return {
+  const url = expectString(record.url, ctx, 'url');
+  if (!isAllowedUrl(url)) fail(`${ctx} has an invalid url.`);
+  const game: GameEntity = {
     id: expectNonEmptyString(record.id, ctx, 'id'),
-    url: expectString(record.url, ctx, 'url'),
+    url,
     username: expectNonEmptyString(record.username, ctx, 'username'),
     userColor: expectEnum(record.userColor, USER_COLORS, ctx, 'color'),
     white: parseGamePlayer(record.white, ctx, 'white player'),
@@ -222,13 +265,19 @@ function parseGame(value: unknown, index: number): GameEntity {
       'analysis status',
     ),
   };
+  if (record.source !== undefined) {
+    game.source = expectEnum(record.source, GAME_SOURCES, ctx, 'source');
+  }
+  return game;
 }
 
 function parseSyncMonth(value: unknown, index: number): SyncMonthEntity {
   const ctx = `syncMonths[${index}]`;
   const record = expectRecord(value, ctx, 'sync month row');
+  const url = expectNonEmptyString(record.url, ctx, 'url');
+  if (!isAllowedUrl(url)) fail(`${ctx} has an invalid url.`);
   return {
-    url: expectNonEmptyString(record.url, ctx, 'url'),
+    url,
     username: expectNonEmptyString(record.username, ctx, 'username'),
     fetchedAt: expectNumber(record.fetchedAt, ctx, 'fetched time'),
     gameCount: expectInteger(record.gameCount, 0, ctx, 'game count'),
