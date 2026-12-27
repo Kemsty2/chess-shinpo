@@ -107,6 +107,6 @@ describe('recordVersionSeen', () => {
 
   it('exposes the version injected at build time', () => {
     expect(APP_VERSION).toBe(__APP_VERSION__);
-    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+    expect(APP_VERSION).toMatch(/^[0-9a-f]{7,40}$/i);
   });
 });
