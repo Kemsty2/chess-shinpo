@@ -65,6 +65,7 @@ functions/api/llm/[[path]].ts        Cloudflare Pages Function adapter for LLM p
 vercel.json            Vercel build/output, SPA fallback, cache and security headers
 .vercelignore          Files excluded from Vercel CLI uploads
 .github/workflows/ci.yml   GitHub Actions CI on main (format, verify, build, Playwright E2E)
+                           plus gated Vercel production deploy on main
 src/
   app/                 AppShell, theme provider/toggle, routing shell styles
   components/
