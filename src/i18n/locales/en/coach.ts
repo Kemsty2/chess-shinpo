@@ -52,6 +52,24 @@ export default {
     network_error: 'Network error while contacting the generator.',
     no_valid_puzzles: 'The AI did not return any legal puzzles for this request. Try again.',
   },
+  game: {
+    title: 'AI puzzles from this game',
+    description:
+      'Generate 1 or 2 fresh puzzles tailored to the mistakes Stockfish found in this game.',
+    countLabel: 'Number of AI puzzles',
+    countOption: { one: '{count} puzzle', other: '{count} puzzles' },
+    generate: 'Generate AI puzzles',
+    generating: 'Generating AI puzzles…',
+    privacyNote:
+      'Only statistics from this game’s analysis are sent to the generator — never your moves or positions.',
+    success: {
+      one: 'Generated 1 AI puzzle from this game.',
+      other: 'Generated {count} AI puzzles from this game.',
+    },
+    lessonsTitle: 'AI puzzles for this game',
+    openLesson: 'Open AI lesson',
+    practice: 'Practice',
+  },
   lesson: {
     overline: 'AI coach lesson',
     kicker: 'AI lesson',

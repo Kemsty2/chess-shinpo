@@ -2,11 +2,11 @@ import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Chip } from '../../components/ui/Chip';
-import { useI18n, type TranslationKey } from '../../i18n';
+import { useI18n } from '../../i18n';
 import { formatAccuracy } from '../review/review';
 import { formatDateTime } from '../games/format';
 import { generateCoachBatch, MAX_GENERATION_COUNT } from './generate';
-import { CoachError, type CoachErrorCode } from './types';
+import { coachErrorKey } from './errorMessages';
 import { THEME_LABELS, PUZZLE_THEMES, type PuzzleTheme } from '../puzzles/types';
 import { useCoachLibrary } from './useCoachLibrary';
 import styles from './Coach.module.css';
@@ -14,18 +14,6 @@ import styles from './Coach.module.css';
 type FocusValue = 'auto' | PuzzleTheme;
 
 const COUNT_OPTIONS = [3, 5, 8] as const;
-
-const ERROR_KEYS: Record<CoachErrorCode, TranslationKey> = {
-  llm_not_configured: 'coach.errors.llm_not_configured',
-  llm_rate_limited: 'coach.errors.llm_rate_limited',
-  llm_timeout: 'coach.errors.llm_timeout',
-  llm_upstream_error: 'coach.errors.llm_upstream_error',
-  llm_invalid_response: 'coach.errors.llm_invalid_response',
-  invalid_request: 'coach.errors.invalid_request',
-  request_failed: 'coach.errors.request_failed',
-  network_error: 'coach.errors.network_error',
-  no_valid_puzzles: 'coach.errors.no_valid_puzzles',
-};
 
 export function CoachPanel() {
   const { t, locale } = useI18n();
@@ -62,9 +50,7 @@ export function CoachPanel() {
       setNotice(t('coach.panel.success', { count: report.puzzles.length }));
       setSkipped(report.skipped.length);
     } catch (caught) {
-      const key: TranslationKey =
-        caught instanceof CoachError ? ERROR_KEYS[caught.code] : 'coach.errors.request_failed';
-      setGenerateError(t(key));
+      setGenerateError(t(coachErrorKey(caught)));
     } finally {
       setGenerating(false);
     }

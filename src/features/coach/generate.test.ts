@@ -246,6 +246,15 @@ describe('buildCoachLesson', () => {
       createdAt: 9000,
     });
     expect(lesson.id.startsWith('coach:')).toBe(true);
+    expect(lesson.gameId).toBeUndefined();
+
+    const gameLesson = buildCoachLesson(
+      responsePayload.lesson,
+      ['generated:1'],
+      { moveCount: 1, analyzedGames: 1, locale: 'en', gameId: 'game-42' },
+      9000,
+    );
+    expect(gameLesson.gameId).toBe('game-42');
   });
 });
 
@@ -279,6 +288,22 @@ describe('generateCoachBatch', () => {
     expect(sent.locale).toBe('en');
     expect(sent.themes).toEqual(['missed_mate']);
     expect(sent.moveCounts).toEqual([1]);
+  });
+
+  it('links a saved lesson to a source game without sending the game id to the LLM', async () => {
+    let capturedBody = '';
+    const fetchImpl = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      capturedBody = String(init?.body);
+      return jsonResponse(responsePayload);
+    }) as unknown as typeof fetch;
+    const result = await generateCoachBatch({ ...options(), gameId: 'game-42' }, db, {
+      fetchImpl,
+      now: 8000,
+    });
+
+    expect(result.lesson.gameId).toBe('game-42');
+    expect(await db.coachLessons.get(result.lesson.id)).toMatchObject({ gameId: 'game-42' });
+    expect(JSON.parse(capturedBody)).not.toHaveProperty('gameId');
   });
 
   it('rejects invalid counts and batches without legal puzzles', async () => {

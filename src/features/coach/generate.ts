@@ -54,6 +54,8 @@ export interface GenerateCoachOptions {
   profile: WeaknessProfile;
   /** Optional fixed solver move counts for tests; omitted picks random 1-5 lengths. */
   moveCounts?: number[];
+  /** Optional source game when generating from one game analysis; stored locally only. */
+  gameId?: string;
 }
 
 export interface CoachBatchResult {
@@ -325,7 +327,7 @@ export function buildGeneratedPuzzles(
 export function buildCoachLesson(
   lesson: GeneratedLessonDraft,
   puzzleIds: string[],
-  options: { moveCount: number; analyzedGames: number; locale: string },
+  options: { moveCount: number; analyzedGames: number; locale: string; gameId?: string },
   now: number,
 ): CoachLessonEntity {
   const id = `${COACH_LESSON_PREFIX}${hashString(`${lesson.title}|${lesson.theme}|${now}|${puzzleIds.length}`)}`;
@@ -340,6 +342,7 @@ export function buildCoachLesson(
     moveCount: options.moveCount,
     locale: options.locale,
     analyzedGames: options.analyzedGames,
+    ...(options.gameId ? { gameId: options.gameId } : {}),
     createdAt: now,
   };
 }
@@ -392,6 +395,7 @@ export async function generateCoachBatch(
       moveCount: maxMoveCount,
       analyzedGames: options.profile.analyzedGames,
       locale: options.locale,
+      ...(options.gameId ? { gameId: options.gameId } : {}),
     },
     now,
   );

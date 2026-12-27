@@ -576,7 +576,7 @@ function parseCoachLesson(value: unknown, index: number): CoachLessonEntity {
   const puzzleIds = expectStringArray(record.puzzleIds, ctx, 'puzzleIds');
   const moveCount = expectInteger(record.moveCount, 1, ctx, 'moveCount');
   if (moveCount > 5) failInvalid(ctx, 'moveCount');
-  return {
+  const lesson: CoachLessonEntity = {
     id: expectNonEmptyString(record.id, ctx, 'id'),
     title: expectNonEmptyString(record.title, ctx, 'title'),
     summary: expectString(record.summary, ctx, 'summary'),
@@ -589,6 +589,10 @@ function parseCoachLesson(value: unknown, index: number): CoachLessonEntity {
     analyzedGames: expectInteger(record.analyzedGames, 0, ctx, 'analyzedGames'),
     createdAt: expectNumber(record.createdAt, ctx, 'created at'),
   };
+  if (record.gameId !== undefined) {
+    lesson.gameId = expectNonEmptyString(record.gameId, ctx, 'game id');
+  }
+  return lesson;
 }
 
 function parseReviewEvent(value: unknown, index: number): PuzzleReviewEvent {

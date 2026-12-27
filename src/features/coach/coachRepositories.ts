@@ -12,6 +12,17 @@ export async function listCoachLessons(
   return [...lessons].sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
 }
 
+/** Lessons generated from one analyzed game, newest first. */
+export async function listGameCoachLessons(
+  gameId: string,
+  db: ChessShinpoDB = defaultDb,
+): Promise<CoachLessonEntity[]> {
+  const lessons = await db.coachLessons.toArray();
+  return lessons
+    .filter((lesson) => lesson.gameId === gameId)
+    .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+}
+
 export async function getCoachLesson(
   id: string,
   db: ChessShinpoDB = defaultDb,

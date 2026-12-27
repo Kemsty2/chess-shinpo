@@ -727,7 +727,7 @@ describe('applyBackup and clearAllData', () => {
 
 describe('generated coach data', () => {
   it('round-trips generated puzzles and coach lessons and accepts legacy backups', async () => {
-    const lesson = makeCoachLesson({ id: 'coach:lesson-1' });
+    const lesson = makeCoachLesson({ id: 'coach:lesson-1', gameId: 'game-1' });
     const puzzle = makeGeneratedPuzzle({ id: 'generated:mate1', lessonId: lesson.id });
     await db.coachLessons.put(lesson);
     await db.puzzles.put(puzzle);
@@ -744,6 +744,7 @@ describe('generated coach data', () => {
       difficulty: 'easy',
     });
     expect(parsed.data.coachLessons).toEqual([lesson]);
+    expect(parsed.data.coachLessons?.[0]?.gameId).toBe('game-1');
     expect(summarizeBackup(parsed)).toMatchObject({ puzzles: 1, coachLessons: 1 });
 
     const legacy = validBackup();

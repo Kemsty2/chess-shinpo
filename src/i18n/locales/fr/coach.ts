@@ -54,6 +54,24 @@ export default {
     network_error: 'Erreur réseau pendant l’appel au générateur.',
     no_valid_puzzles: 'L’IA n’a renvoyé aucun puzzle légal pour cette demande. Réessayez.',
   },
+  game: {
+    title: 'Puzzles IA issus de cette partie',
+    description:
+      'Générez 1 ou 2 nouveaux puzzles ciblés sur les erreurs repérées par Stockfish dans cette partie.',
+    countLabel: 'Nombre de puzzles IA',
+    countOption: { one: '{count} puzzle', other: '{count} puzzles' },
+    generate: 'Générer les puzzles IA',
+    generating: 'Génération des puzzles IA…',
+    privacyNote:
+      'Seules les statistiques de l’analyse de cette partie sont envoyées au générateur — jamais vos coups ni vos positions.',
+    success: {
+      one: '1 puzzle IA généré à partir de cette partie.',
+      other: '{count} puzzles IA générés à partir de cette partie.',
+    },
+    lessonsTitle: 'Puzzles IA de cette partie',
+    openLesson: 'Ouvrir la leçon IA',
+    practice: 'S’entraîner',
+  },
   lesson: {
     overline: 'Leçon du coach IA',
     kicker: 'Leçon IA',

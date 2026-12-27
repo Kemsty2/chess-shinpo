@@ -61,7 +61,8 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
     chess.js (legal FEN, legal solution line, random 1-5 move length, checkmate for mate
     themes), rejects duplicates, and stores the puzzles and a generated lesson in your local
     library. Multi-move puzzles auto-play the opponent's replies and can be drilled from the AI
-    lesson, the puzzle queue, or by theme.
+    lesson, the puzzle queue, or by theme. Completed game reviews also offer 1-2 AI puzzles
+    tailored to that specific game's weaknesses, linked back to the game’s AI lesson.
   - Progress dashboard with average accuracy (last 10), blunder rate, puzzle solve stats,
     activity streak, accuracy trend chart, blunder rate by phase, theme mastery, and recent
     activity.

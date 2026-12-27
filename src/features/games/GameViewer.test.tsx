@@ -442,6 +442,19 @@ describe('GameViewer', () => {
     expect(screen.getByRole('button', { name: 'e4' })).toHaveAccessibleDescription('Best');
   });
 
+  it('offers AI puzzle generation only once the game analysis is complete', () => {
+    const game = gameFrom(GAME_LOSS);
+    const { analysis, moveEvals } = analyzedGame(game);
+    const analyzed = renderViewer(game, '/games/test', { analysis, moveEvals });
+    expect(screen.getByRole('heading', { name: 'AI puzzles from this game' })).toBeInTheDocument();
+    analyzed.unmount();
+
+    renderViewer(game, '/games/test');
+    expect(
+      screen.queryByRole('heading', { name: 'AI puzzles from this game' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('filters mistakes, marks, arrows and stats to the user moves only', async () => {
     const user = userEvent.setup();
     const game = gameFrom(GAME_LOSS);

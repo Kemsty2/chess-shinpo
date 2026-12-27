@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, ErrorState } from '../../components/ui/Feedback';
 import { ArrowRightIcon, CheckIcon, PlayIcon } from '../../components/ui/icons';
@@ -39,6 +39,8 @@ export interface ReviewPanelProps {
   onPractice: () => void;
   onAnalyzeAnother: () => void;
   defaultDepth?: number;
+  /** Optional AI puzzle generation card rendered once analysis completes. */
+  aiPuzzles?: ReactNode;
 }
 
 const BREAKDOWN_KEYS: Record<MoveClassification, TranslationKey> = {
@@ -74,6 +76,7 @@ export function ReviewPanel({
   onPractice,
   onAnalyzeAnother,
   defaultDepth,
+  aiPuzzles,
 }: ReviewPanelProps) {
   const { t } = useI18n();
   const [selectedDepth, setSelectedDepth] = useState(
@@ -289,6 +292,8 @@ export function ReviewPanel({
           <div className={styles.cardList}>{mistakeCards}</div>
         </div>
       )}
+
+      {complete && aiPuzzles}
 
       {complete && practiceCandidates.length > 0 && (
         <div className={styles.nextStepCard}>

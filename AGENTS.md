@@ -238,7 +238,10 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   `puzzles` (`origin: 'generated'`, `gameId: 'generated'`, `bestLine` is the full solution line,
   optional `title`/`explanation`/`difficulty`/`lessonId`) and a `coachLessons` row (DB v8). AI
   lesson route is `/lessons/ai/:lessonId`; its “Practice these puzzles” link uses
-  `/puzzles/play?lesson=<id>`. `PuzzleTrainer` supports multi-move generated puzzles by
+  `/puzzles/play?lesson=<id>`. Completed game reviews render `GameAiPuzzles`, which builds a
+  profile scoped to that one game (`buildGameWeaknessProfile`) and generates 1-2 puzzles via the
+  same endpoint; the stored lesson carries an optional `gameId` so it is listed in the review
+  (the game id is stored locally only and never sent to the LLM). `PuzzleTrainer` supports multi-move generated puzzles by
   accepting solver moves on even plies and auto-playing opponent replies from `bestLine`; game
   puzzles remain single-move. Generated puzzles participate in the same SRS queue/theme filters;
   existing theme lesson cards/examples on `LessonsPage`/`LessonDetailPage` filter out

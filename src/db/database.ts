@@ -199,6 +199,8 @@ export interface CoachLessonEntity {
   moveCount: number;
   locale: string;
   analyzedGames: number;
+  /** Source game when the lesson was generated from one game analysis. */
+  gameId?: string;
   createdAt: number;
 }
 

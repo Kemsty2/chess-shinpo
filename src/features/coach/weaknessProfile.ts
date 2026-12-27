@@ -162,6 +162,19 @@ export function buildWeaknessProfile(input: WeaknessProfileInput): WeaknessProfi
   };
 }
 
+/** Builds a weakness profile scoped to one analyzed game. */
+export function buildGameWeaknessProfile(
+  game: GameEntity,
+  analysis: AnalysisEntity,
+  moveEvals: MoveEvalEntity[],
+): WeaknessProfile {
+  return buildWeaknessProfile({
+    games: [game],
+    analyses: [analysis],
+    moveEvals: moveEvals.filter((move) => move.gameId === game.id),
+  });
+}
+
 /** Strips UI-only fields before sending the profile to the generation endpoint. */
 export function toGenerationProfile(profile: WeaknessProfile): Omit<WeaknessProfile, 'weakThemes'> {
   return {

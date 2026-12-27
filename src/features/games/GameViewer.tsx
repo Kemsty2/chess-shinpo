@@ -29,6 +29,7 @@ import type {
 import type { AdjacentGames } from '../../db/repositories';
 import { useI18n, type TranslationKey, type TranslationParams } from '../../i18n';
 import { buildAnalysisHref } from '../analysis/live/liveParams';
+import { GameAiPuzzles } from '../coach/GameAiPuzzles';
 import { isCompleteAnalysis } from '../analysis/status';
 import { parseUciMove } from '../analysis/uci';
 import type { EngineClient } from '../analysis/types';
@@ -529,6 +530,11 @@ function LoadedViewer({
                 onPractice={() => navigate('/puzzles/play')}
                 onAnalyzeAnother={() => navigate('/games')}
                 defaultDepth={settings.analysisDepth}
+                aiPuzzles={
+                  analysis ? (
+                    <GameAiPuzzles game={game} analysis={analysis} moveEvals={moveEvals} />
+                  ) : null
+                }
               />
             </div>
           )}

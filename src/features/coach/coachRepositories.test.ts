@@ -5,6 +5,7 @@ import {
   deleteCoachLesson,
   getCoachLesson,
   listCoachLessons,
+  listGameCoachLessons,
   listLessonPuzzles,
 } from './coachRepositories';
 
@@ -39,6 +40,20 @@ describe('coachRepositories', () => {
     expect((await listLessonPuzzles('new', db)).map((puzzle) => puzzle.id)).toEqual([
       'generated:a',
       'generated:b',
+    ]);
+  });
+
+  it('lists only the lessons generated from one game, newest first', async () => {
+    await db.coachLessons.bulkPut([
+      makeCoachLesson({ id: 'game-old', gameId: 'game-1', createdAt: 1000 }),
+      makeCoachLesson({ id: 'game-new', gameId: 'game-1', createdAt: 3000 }),
+      makeCoachLesson({ id: 'other-game', gameId: 'game-2', createdAt: 4000 }),
+      makeCoachLesson({ id: 'library', createdAt: 5000 }),
+    ]);
+
+    expect((await listGameCoachLessons('game-1', db)).map((lesson) => lesson.id)).toEqual([
+      'game-new',
+      'game-old',
     ]);
   });
 

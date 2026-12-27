@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { makeAnalysis, makeGame, makeMove } from '../../test/fixtures/puzzles';
-import { buildWeaknessProfile, toGenerationProfile } from './weaknessProfile';
+import {
+  buildGameWeaknessProfile,
+  buildWeaknessProfile,
+  toGenerationProfile,
+} from './weaknessProfile';
 
 describe('buildWeaknessProfile', () => {
   it('aggregates analyzed games, themes, phases, openings and accuracy', () => {
@@ -86,6 +90,58 @@ describe('buildWeaknessProfile', () => {
     ]);
     expect(profile.openings[0]).toMatchObject({ games: 2 });
     expect(profile.openings).toHaveLength(1);
+  });
+
+  it('builds a single-game profile from only that game and its move evaluations', () => {
+    const game = makeGame({
+      uuid: 'game-a',
+      pgn: '[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 *',
+    });
+    const otherGame = makeGame({
+      uuid: 'game-b',
+      url: 'https://www.chess.com/game/live/2002',
+    });
+    const profile = buildGameWeaknessProfile(
+      game,
+      makeAnalysis({ gameId: game.id, accuracy: 81, completedAt: 1000 }),
+      [
+        makeMove({
+          gameId: game.id,
+          ply: 1,
+          moveNumber: 1,
+          color: 'w',
+          classification: 'blunder',
+          tags: ['missed_capture'],
+          winPercentDrop: 44,
+        }),
+        makeMove({
+          gameId: game.id,
+          ply: 2,
+          moveNumber: 1,
+          color: 'b',
+          classification: 'blunder',
+          tags: ['missed_mate'],
+          winPercentDrop: 99,
+        }),
+        makeMove({
+          gameId: otherGame.id,
+          ply: 1,
+          moveNumber: 1,
+          color: 'w',
+          classification: 'blunder',
+          tags: ['allowed_mate'],
+          winPercentDrop: 99,
+        }),
+      ],
+    );
+
+    expect(profile.analyzedGames).toBe(1);
+    expect(profile.totalGames).toBe(1);
+    expect(profile.averageAccuracy).toBe(81);
+    expect(profile.weakThemes).toEqual(['missed_capture']);
+    expect(profile.openings).toEqual([
+      { name: game.opening?.trim() || game.eco?.trim(), games: 1, accuracy: 81 },
+    ]);
   });
 
   it('handles an empty library and strips UI fields for the payload', () => {
