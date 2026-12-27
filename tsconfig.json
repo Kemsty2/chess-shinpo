@@ -19,5 +19,13 @@
     "noUncheckedIndexedAccess": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["src", "server", "functions", "vite.config.ts", "playwright.config.ts", "tests"]
+  "include": [
+    "src",
+    "server",
+    "functions",
+    "api",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "tests"
+  ]
 }

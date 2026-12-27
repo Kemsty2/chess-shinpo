@@ -53,9 +53,13 @@ Notes:
 docs/design/           DESIGN.md, design-tokens.json, tokens.css, design-preview.html
 public/                favicon.svg, icons/ (192, 512, maskable 512, apple-touch 180),
                        engine/ (Stockfish 19 lite single-threaded WASM + GPLv3 notice)
-server/                chesscom-proxy.ts, lichess-proxy.ts + tests (allowlisted fetch proxies)
+server/                chesscom-proxy.ts, lichess-proxy.ts, vercel-api.ts + tests
+                       (allowlisted fetch proxies and Vercel dispatcher)
+api/[...path].ts       Vercel Function (Web fetch handler) for /api/chesscom/* and /api/lichess/*
 functions/api/chesscom/[[path]].ts   Cloudflare Pages Function adapter for chess.com proxy
 functions/api/lichess/[[path]].ts    Cloudflare Pages Function adapter for Lichess proxy
+vercel.json            Vercel build/output, SPA fallback, cache and security headers
+.vercelignore          Files excluded from Vercel CLI uploads
 src/
   app/                 AppShell, theme provider/toggle, routing shell styles
   components/
@@ -107,7 +111,9 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
     `/api/chesscom/player/{username}/games/archives` and `.../games/YYYY/MM` only, GET only,
     with a server-side `User-Agent` and 10s timeout.
   - Local dev/preview: Vite plugin middleware in `vite.config.ts`.
-  - Production adapter: `functions/api/chesscom/[[path]].ts` (Cloudflare Pages Function).
+  - Production adapters: `functions/api/chesscom/[[path]].ts` (Cloudflare Pages Function) and
+    `api/[...path].ts` + `server/vercel-api.ts` (Vercel Function); both delegate to the shared
+    handler so the allowlist stays identical.
   - Never widen the proxy into an open proxy. Validate upstream archive URLs
     (`assertChesscomArchiveUrl`) and proxy paths (`assertProxyArchiveUrl`).
 - **Lichess API also goes through our proxy.** The client calls same-origin `/api/lichess/...`.
@@ -116,8 +122,9 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
     requires `since`; `max` defaults to and is capped at 1000; upstream responses capped at
     10 MB), fixed upstream NDJSON options (`pgnInJson=true`, `opening=true`, `finished=true`,
     clocks/evals off), server-side `User-Agent`, 15s timeout, `no-store`.
-  - Local dev/preview: Vite plugin middleware in `vite.config.ts`; production adapter:
-    `functions/api/lichess/[[path]].ts`. Never widen it into an open proxy.
+  - Local dev/preview: Vite plugin middleware in `vite.config.ts`; production adapters:
+    `functions/api/lichess/[[path]].ts` (Cloudflare) and `api/[...path].ts` (Vercel). Never widen
+    it into an open proxy.
 - **Local-first storage:** profile, games, and synced-month records live in IndexedDB via Dexie
   (`src/db/database.ts`, `src/db/repositories.ts`). No server-side user data. `GameEntity.source`
   (`chesscom | lichess | pgn`, optional for legacy rows) tags each game; `ProfileEntity` can hold

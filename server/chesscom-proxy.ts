@@ -2,8 +2,9 @@
  * Minimal, allowlisted proxy for chess.com's public API.
  *
  * chess.com returns 403 to browser User-Agents on its public API, so the PWA calls
- * this same-origin endpoint and the server (Vite dev/preview middleware or the
- * Cloudflare Pages Function adapter) fetches chess.com with a proper User-Agent.
+ * this same-origin endpoint and the server (Vite dev/preview middleware, the
+ * Vercel Function adapter, or the Cloudflare Pages Function adapter) fetches
+ * chess.com with a proper User-Agent.
  *
  * Only archives and monthly game archive URLs are proxied; this is not an open proxy.
  */

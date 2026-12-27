@@ -79,7 +79,7 @@ Light ("Clubhouse") is default. Dark ("Night Club") uses the same token names.
 | Great      | `#1D5D8F` / `#DCEBF5` / `#9CC2DC` | `#7DB8E8` / `#172F42` / `#355D7D` | `!`         |
 | Tricky     | `#69458C` / `#ECE0F5` / `#C5A9DC` | `#C3A3E8` / `#2C2039` / `#5D4777` | `!?`        |
 | Best       | `#2F5D49` / `#DCE8DF` / `#9BC7AE` | `#7CC2A4` / `#1F3A2E` / `#3A705D` | `★` / arrow |
-| Excellent  | `#2E7D32` / `#DCF0DD` / `#9CCB9E` | `#74D083` / `#16351D` / `#347440` | `+`         |
+| Excellent  | `#276B2B` / `#DCF0DD` / `#9CCB9E` | `#74D083` / `#16351D` / `#347440` | `+`         |
 | Good       | `#5F6F3A` / `#EBF0DC` / `#C3CF9C` | `#B9CC7A` / `#2A3318` / `#5A6A32` | `✓`         |
 | Book       | `#7A5230` / `#F0E5D8` / `#D3B99D` | `#D8B48C` / `#3A2B1D` / `#70573C` | `B`         |
 | Inaccuracy | `#7F5200` / `#F6E7C5` / `#E5C67F` | `#E3B45C` / `#3A2F18` / `#6B5524` | `?`         |

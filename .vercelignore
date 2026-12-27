@@ -1,0 +1,10 @@
+coverage
+dist
+dev-dist
+playwright-report
+test-results
+functions
+tests
+docs
+assets
+.opencode

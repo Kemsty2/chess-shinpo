@@ -91,6 +91,31 @@ npm run verify     # typecheck + lint + tests with coverage
 npm run e2e        # Playwright smoke tests (uses installed Chrome)
 ```
 
+## Deploy to Vercel
+
+The repository is ready for Vercel (zero environment variables required). Vercel detects Vite,
+builds with `npm run build`, serves `dist/`, and runs `api/[...path].ts` as a serverless function
+for the same-origin `/api/chesscom/*` and `/api/lichess/*` proxies. `vercel.json` configures SPA
+deep-link fallback, immutable hashed assets, no-cache service-worker files and baseline security
+headers.
+
+**Git integration (recommended):**
+
+1. Push the repository to GitHub.
+2. In Vercel, choose **Add New → Project** and import the repository.
+3. Keep the detected Vite settings (Build Command `npm run build`, Output Directory `dist`) and
+   deploy. No environment variables are needed.
+
+**Vercel CLI:**
+
+```bash
+npx vercel          # preview deployment
+npx vercel --prod   # production deployment
+```
+
+After deploying, verify `/api/chesscom/player/<username>/games/archives` and
+`/api/lichess/games/user/<username>?max=1` return JSON from the production domain.
+
 ## Architecture notes
 
 **Local-first:** profile, games, analyses, puzzles, review history and sync state live in your
@@ -102,9 +127,13 @@ handler forwards to chess.com with a server User-Agent:
 
 - `server/chesscom-proxy.ts` — shared allowlisted handler (archives + monthly games only, GET,
   10s timeout, 404/429 pass-through).
-- `vite.config.ts` — mounts it in dev and preview servers.
-- `functions/api/chesscom/[[path]].ts` — Cloudflare Pages Function adapter for production.
-  Deploying to another host requires an equivalent serverless function for `/api/chesscom/*`.
+- `server/lichess-proxy.ts` — shared allowlisted Lichess handler (`games/user/{username}` only,
+  numeric `since`/`until`/`max`, GET, 15s timeout, 10 MB cap, no-store).
+- `vite.config.ts` — mounts both handlers in dev and preview servers.
+- `api/[...path].ts` + `server/vercel-api.ts` — Vercel Function adapter for production.
+- `functions/api/chesscom/[[path]].ts` and `functions/api/lichess/[[path]].ts` — Cloudflare Pages
+  Function adapters for production. Deploying to another host requires an equivalent serverless
+  function for `/api/chesscom/*` and `/api/lichess/*`.
 
 **Engine & license:** `public/engine/` contains the unmodified Stockfish.js `19.0.2`
 “lite single-threaded” WASM build (`stockfish-19-lite-single.js` + `.wasm`). It needs no
