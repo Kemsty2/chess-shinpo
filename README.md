@@ -152,13 +152,17 @@ same-origin serverless functions for `/api/chesscom/*`, `/api/lichess/*` and `/a
 (set the optional `LLM_*` variables to enable AI coach generation). `vercel.json` handles SPA
 deep links, asset caching, service-worker no-cache headers and baseline security headers.
 
+Production deployments are triggered by CI: a push to `main` runs formatting, verification,
+production build and Playwright tests first, then deploys to Vercel from the CI workflow.
+Add a `VERCEL_TOKEN` repository secret (a Vercel access token) so the deploy job can run.
+`VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` secrets are optional and default to the linked
+project in `.vercel/project.json`.
+
 ```bash
 npx vercel          # preview deployment
-npx vercel --prod   # production deployment
 ```
 
-Cloudflare Pages adapters live under `functions/api/`. CI runs formatting, verification,
-production build and Playwright tests on `main` pushes and pull requests.
+Cloudflare Pages adapters live under `functions/api/`.
 
 ## Project docs
 
