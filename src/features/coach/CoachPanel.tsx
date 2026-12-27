@@ -9,6 +9,7 @@ import { generateCoachBatch, MAX_GENERATION_COUNT } from './generate';
 import { coachErrorKey } from './errorMessages';
 import { THEME_LABELS, PUZZLE_THEMES, type PuzzleTheme } from '../puzzles/types';
 import { useCoachLibrary } from './useCoachLibrary';
+import { localizedLessonContent } from './content';
 import styles from './Coach.module.css';
 
 type FocusValue = 'auto' | PuzzleTheme;
@@ -216,27 +217,30 @@ export function CoachPanel() {
             <p className={styles.emptyText}>{t('coach.panel.historyEmpty')}</p>
           ) : (
             <ul className={styles.lessonList}>
-              {lessons.map((lesson) => (
-                <li key={lesson.id}>
-                  <Link
-                    to={`/lessons/ai/${encodeURIComponent(lesson.id)}`}
-                    className={styles.lessonCard}
-                  >
-                    <div className={styles.lessonHead}>
-                      <Chip tone="coral">{THEME_LABELS[lesson.theme]}</Chip>
-                      <span className={styles.lessonDate}>
-                        {t('coach.panel.createdAt', { date: formatDateTime(lesson.createdAt) })}
+              {lessons.map((lesson) => {
+                const content = localizedLessonContent(lesson, locale);
+                return (
+                  <li key={lesson.id}>
+                    <Link
+                      to={`/lessons/ai/${encodeURIComponent(lesson.id)}`}
+                      className={styles.lessonCard}
+                    >
+                      <div className={styles.lessonHead}>
+                        <Chip tone="coral">{THEME_LABELS[lesson.theme]}</Chip>
+                        <span className={styles.lessonDate}>
+                          {t('coach.panel.createdAt', { date: formatDateTime(lesson.createdAt) })}
+                        </span>
+                      </div>
+                      <h4 className={styles.lessonTitle}>{content.title}</h4>
+                      <p className={styles.lessonSummary}>{content.summary}</p>
+                      <span className={styles.lessonMeta}>
+                        {t('coach.panel.puzzleCount', { count: lesson.puzzleIds.length })} ·{' '}
+                        {t('coach.panel.openLesson')} →
                       </span>
-                    </div>
-                    <h4 className={styles.lessonTitle}>{lesson.title}</h4>
-                    <p className={styles.lessonSummary}>{lesson.summary}</p>
-                    <span className={styles.lessonMeta}>
-                      {t('coach.panel.puzzleCount', { count: lesson.puzzleIds.length })} ·{' '}
-                      {t('coach.panel.openLesson')} →
-                    </span>
-                  </Link>
-                </li>
-              ))}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

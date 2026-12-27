@@ -68,6 +68,8 @@ describe('buildGenerationRequest', () => {
       profile,
     });
     expect(request.count).toBe(2);
+    expect(request.locale).toBe('fr');
+    expect(request.locales).toEqual(['en', 'fr']);
     expect(request.moveCounts).toEqual([2, 5]);
     expect(request.themes).toEqual(['missed_mate']);
     expect('weakThemes' in request.profile).toBe(false);
@@ -119,6 +121,71 @@ describe('parseGenerationResponse', () => {
         puzzles: [{ ...responsePayload.puzzles[0], difficulty: 'nightmare' }],
       }).puzzles[0]?.difficulty,
     ).toBe('medium');
+  });
+
+  it('parses localized translations and can fall back to them for primary text', () => {
+    const lessonFr = {
+      title: 'Terminer l’attaque',
+      summary: 'Vous manquez les mats forcés.',
+      concept: 'Vérifiez d’abord tous les échecs.',
+      tips: ['Passez en revue les échecs.', 'Vérifiez les cases de fuite.'],
+    };
+    const puzzleFr = {
+      title: 'Mat du couloir',
+      explanation: 'Ra8 est mat.',
+    };
+    const parsed = parseGenerationResponse({
+      lesson: {
+        theme: 'missed_mate',
+        title: responsePayload.lesson.title,
+        summary: responsePayload.lesson.summary,
+        concept: responsePayload.lesson.concept,
+        tips: responsePayload.lesson.tips,
+        translations: {
+          en: {
+            title: responsePayload.lesson.title,
+            summary: responsePayload.lesson.summary,
+            concept: responsePayload.lesson.concept,
+            tips: responsePayload.lesson.tips,
+          },
+          fr: lessonFr,
+          de: { title: 'ignored' },
+        },
+      },
+      puzzles: [
+        {
+          ...responsePayload.puzzles[0],
+          translations: {
+            en: {
+              title: responsePayload.puzzles[0]?.title,
+              explanation: responsePayload.puzzles[0]?.explanation,
+            },
+            fr: puzzleFr,
+          },
+        },
+      ],
+    });
+    expect(parsed.lesson.translations?.fr).toEqual(lessonFr);
+    expect(parsed.lesson.translations && 'de' in parsed.lesson.translations).toBe(false);
+    expect(parsed.puzzles[0]?.translations?.fr).toEqual(puzzleFr);
+
+    const translationOnly = parseGenerationResponse({
+      lesson: { theme: 'missed_mate', translations: { fr: lessonFr } },
+      puzzles: [
+        {
+          theme: 'missed_mate',
+          fen: MATE_IN_ONE_FEN,
+          moveCount: 1,
+          solution: ['a1a8'],
+          translations: { fr: puzzleFr },
+        },
+      ],
+    });
+    expect(translationOnly.lesson.title).toBe('Terminer l’attaque');
+    expect(translationOnly.lesson.tips).toEqual(lessonFr.tips);
+    expect(translationOnly.puzzles[0]?.title).toBe('Mat du couloir');
+    expect(translationOnly.puzzles[0]?.explanation).toBe('Ra8 est mat.');
+    expect(translationOnly.puzzles[0]?.difficulty).toBe('medium');
   });
 });
 
@@ -187,6 +254,29 @@ describe('buildGeneratedPuzzles', () => {
       'coach:l1',
       5000,
     );
+    const withTranslations = buildGeneratedPuzzles(
+      parseGenerationResponse({
+        ...responsePayload,
+        puzzles: [
+          {
+            ...responsePayload.puzzles[0],
+            translations: {
+              en: { title: 'Back rank mate', explanation: 'Ra8 is checkmate.' },
+              fr: { title: 'Mat du couloir', explanation: 'Ra8 est mat.' },
+            },
+          },
+        ],
+      }),
+      { themes: ['missed_mate'] },
+      new Set<string>(),
+      'coach:l1',
+      5000,
+    );
+    expect(withTranslations.puzzles[0]?.translations?.fr).toEqual({
+      title: 'Mat du couloir',
+      explanation: 'Ra8 est mat.',
+    });
+
     expect(built.puzzles).toHaveLength(2);
     const [mate, positional] = built.puzzles;
     expect(mate).toMatchObject({
@@ -248,6 +338,30 @@ describe('buildCoachLesson', () => {
     expect(lesson.id.startsWith('coach:')).toBe(true);
     expect(lesson.gameId).toBeUndefined();
 
+    const translated = buildCoachLesson(
+      {
+        ...responsePayload.lesson,
+        translations: {
+          en: {
+            title: responsePayload.lesson.title,
+            summary: responsePayload.lesson.summary,
+            concept: responsePayload.lesson.concept,
+            tips: responsePayload.lesson.tips,
+          },
+          fr: {
+            title: 'Terminer l’attaque',
+            summary: 'Vous manquez les mats forcés.',
+            concept: 'Vérifiez d’abord tous les échecs.',
+            tips: ['Passez en revue les échecs.', 'Vérifiez les cases de fuite.'],
+          },
+        },
+      },
+      ['generated:1'],
+      { moveCount: 1, analyzedGames: 3, locale: 'en' },
+      9000,
+    );
+    expect(translated.translations?.fr?.title).toBe('Terminer l’attaque');
+
     const gameLesson = buildCoachLesson(
       responsePayload.lesson,
       ['generated:1'],
@@ -255,6 +369,7 @@ describe('buildCoachLesson', () => {
       9000,
     );
     expect(gameLesson.gameId).toBe('game-42');
+    expect(gameLesson.translations).toBeUndefined();
   });
 });
 
@@ -282,10 +397,12 @@ describe('generateCoachBatch', () => {
     expect(await db.coachLessons.count()).toBe(1);
     const sent = JSON.parse(capturedBody) as {
       locale: string;
+      locales: string[];
       themes: string[];
       moveCounts: number[];
     };
     expect(sent.locale).toBe('en');
+    expect(sent.locales).toEqual(['en', 'fr']);
     expect(sent.themes).toEqual(['missed_mate']);
     expect(sent.moveCounts).toEqual([1]);
   });

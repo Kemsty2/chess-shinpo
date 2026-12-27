@@ -8,6 +8,7 @@ import { IconButton } from '../../components/ui/IconButton';
 import { ChevronLeftIcon, PuzzleIcon } from '../../components/ui/icons';
 import { useI18n } from '../../i18n';
 import { getCoachLesson } from '../coach/coachRepositories';
+import { localizedLessonContent } from '../coach/content';
 import { useNextStep } from '../games/useNextStep';
 import { PuzzleSession } from './PuzzleSession';
 import { getDuePuzzles } from './summary';
@@ -16,7 +17,7 @@ import { usePuzzleLibrary } from './usePuzzleLibrary';
 import styles from './Puzzles.module.css';
 
 export function PuzzlePlayPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { puzzles, games, now, loading, error, retry } = usePuzzleLibrary();
@@ -47,7 +48,9 @@ export function PuzzlePlayPage() {
   const { step: nextStep, error: nextStepError } = useNextStep(needsNextStep);
 
   const pageTitle = lessonParam
-    ? (lesson?.title ?? t('puzzles.playPage.titleLesson'))
+    ? lesson
+      ? localizedLessonContent(lesson, locale).title
+      : t('puzzles.playPage.titleLesson')
     : activeTheme === 'all'
       ? t('puzzles.playPage.titleSolve')
       : THEME_LABELS[activeTheme];

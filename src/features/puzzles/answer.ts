@@ -1,7 +1,8 @@
 import { Chess, type Square } from 'chess.js';
 import type { GameEntity, PuzzleEntity } from '../../db/database';
-import { t } from '../../i18n';
+import { getLocale, t } from '../../i18n';
 import type { PromotionPiece } from '../analysis/uci';
+import { localizedPuzzleContent } from '../coach/content';
 import { parsePgn } from '../games/pgn';
 import { buildBestLine, formatMoveLabel, type LineMove } from '../review/review';
 
@@ -128,8 +129,9 @@ export function puzzleSolutionMoves(
 }
 
 export function explainPuzzle(puzzle: PuzzleEntity): string {
-  if (puzzle.origin === 'generated' && puzzle.explanation && puzzle.explanation.trim() !== '') {
-    return puzzle.explanation;
+  const explanation = localizedPuzzleContent(puzzle, getLocale()).explanation;
+  if (puzzle.origin === 'generated' && explanation && explanation.trim() !== '') {
+    return explanation;
   }
   const best = formatMoveLabel({
     color: puzzle.sideToMove,

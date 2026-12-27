@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resetI18n } from '../../i18n';
 import { makeGame, makeMove, makePuzzle, START_FEN } from '../../test/fixtures/puzzles';
 import { THEME_LESSONS } from './lessonContent';
 import {
@@ -452,6 +453,22 @@ describe('puzzle answers', () => {
     expect(explainPuzzle(puzzle({ theme: 'positional', tags: [] }))).toContain(
       'A stronger move was available',
     );
+  });
+
+  it('uses the active locale explanation for generated puzzles when available', () => {
+    const generated = puzzle({
+      origin: 'generated',
+      gameId: 'generated',
+      title: 'Back rank mate',
+      explanation: 'Ra8 is checkmate.',
+      translations: {
+        en: { title: 'Back rank mate', explanation: 'Ra8 is checkmate.' },
+        fr: { title: 'Mat du couloir', explanation: 'Ra8 est mat.' },
+      },
+    });
+    expect(explainPuzzle(generated)).toBe('Ra8 is checkmate.');
+    resetI18n('fr');
+    expect(explainPuzzle(generated)).toBe('Ra8 est mat.');
   });
 });
 

@@ -151,11 +151,24 @@ describe('parseGenerationRequest', () => {
       moveCounts: [1, 3, 5],
     });
     expect(perPuzzle?.moveCounts).toEqual([1, 3, 5]);
+    expect(parsed?.locales).toEqual(['en']);
+
+    const multilingual = parseGenerationRequest({
+      ...validBody,
+      locale: 'fr',
+      locales: ['en', 'fr'],
+    });
+    expect(multilingual?.locales).toEqual(['en', 'fr']);
+    expect(
+      parseGenerationRequest({ ...validBody, locale: 'fr', locales: ['en'] })?.locales,
+    ).toEqual(['fr', 'en']);
   });
 
   it.each([
     null,
     { ...validBody, locale: 'de' },
+    { ...validBody, locales: [] },
+    { ...validBody, locales: ['en', 'de'] },
     { ...validBody, count: 0 },
     { ...validBody, count: 11 },
     { ...validBody, moveCount: 0 },
@@ -176,16 +189,19 @@ describe('prompt and model output helpers', () => {
     const request = parseGenerationRequest({
       ...validBody,
       locale: 'fr',
+      locales: ['en', 'fr'],
       count: 2,
       moveCount: undefined,
       moveCounts: [2, 5],
     });
     if (!request) throw new Error('expected valid request');
     const prompt = buildUserPrompt(request);
-    expect(prompt).toContain('French');
+    expect(prompt).toContain('French (fr)');
+    expect(prompt).toContain('English (en)');
     expect(prompt).toContain('moveCount 2 (3-ply solution)');
     expect(prompt).toContain('moveCount 5 (9-ply solution)');
     expect(prompt).toContain('missed_mate');
+    expect(prompt).toContain('trouver le mat forcé');
   });
 
   it('parses plain, fenced and wrapped JSON', () => {
@@ -289,6 +305,76 @@ describe('prompt and model output helpers', () => {
 
     expect(normalizeModelResponse({ puzzles: [] }, request)).toBeNull();
     expect(normalizeModelResponse(null, request)).toBeNull();
+  });
+
+  it('normalizes localized translations for every requested locale', () => {
+    const request = parseGenerationRequest({
+      ...validBody,
+      locale: 'fr',
+      locales: ['en', 'fr'],
+    });
+    if (!request) throw new Error('expected valid request');
+    const localized = {
+      lesson: {
+        theme: 'missed_mate',
+        translations: {
+          en: {
+            title: 'Finish the attack',
+            summary: 'You miss forced mates.',
+            concept: 'Check every check first.',
+            tips: ['Scan checks.', 'Verify escapes.'],
+          },
+          fr: {
+            title: 'Terminer l’attaque',
+            summary: 'Vous manquez les mats forcés.',
+            concept: 'Vérifiez d’abord tous les échecs.',
+            tips: ['Passez en revue les échecs.', 'Vérifiez les cases de fuite.'],
+          },
+        },
+      },
+      puzzles: [
+        {
+          theme: 'missed_mate',
+          fen: FEN,
+          moveCount: 1,
+          solution: ['a1a8'],
+          difficulty: 'easy',
+          translations: {
+            en: { title: 'Back rank mate', explanation: 'The back rank is weak.' },
+            fr: { title: 'Mat du couloir', explanation: 'La rangée du fond est faible.' },
+          },
+        },
+      ],
+    };
+    const normalized = normalizeModelResponse(localized, request);
+    expect(normalized?.lesson).toMatchObject({
+      title: 'Terminer l’attaque',
+      theme: 'missed_mate',
+    });
+    expect(normalized?.lesson.translations.en?.title).toBe('Finish the attack');
+    expect(normalized?.lesson.translations.fr?.tips).toHaveLength(2);
+    expect(normalized?.puzzles[0]).toMatchObject({
+      title: 'Mat du couloir',
+      explanation: 'La rangée du fond est faible.',
+    });
+    expect(normalized?.puzzles[0]?.translations.en).toEqual({
+      title: 'Back rank mate',
+      explanation: 'The back rank is weak.',
+    });
+
+    const frFallback = normalizeModelResponse(
+      { puzzles: [{ ...localized.puzzles[0], translations: undefined }], lesson: {} },
+      request,
+    );
+    expect(frFallback).toBeNull();
+
+    const fallbackLesson = normalizeModelResponse(
+      { puzzles: [{ ...modelPayload.puzzles[0], translations: undefined }], lesson: {} },
+      { ...request, locale: 'fr', locales: ['en', 'fr'] },
+    );
+    expect(fallbackLesson?.lesson.title).toBe('Plan d’entraînement');
+    expect(fallbackLesson?.lesson.summary).toContain('trouver le mat forcé');
+    expect(fallbackLesson?.lesson.translations.en?.summary).toContain('find the forced mate');
   });
 });
 

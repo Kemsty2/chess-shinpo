@@ -222,6 +222,10 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   arrows before an answer.
 - **AI coach generation:** `features/coach/weaknessProfile.ts` builds an aggregate profile from
   done analyses + user move evals + game openings; raw PGNs/positions are never sent.
+  Generated text is localized in every supported UI locale: the client sends `locales` (en + fr)
+  and the proxy requests a `translations` entry per locale; `coachLessons`/generated `puzzles`
+  store those maps and the UI renders the active locale's text (legacy single-language rows fall
+  back to their primary fields).
   `CoachPanel` posts the aggregate profile to `/api/llm/generate-puzzles`
   (`server/llm-proxy.ts`, OpenAI-compatible chat completions configured by server env
   `LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL` plus optional

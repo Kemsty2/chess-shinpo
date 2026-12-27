@@ -27,6 +27,7 @@ import {
   type MistakeTag,
   type MoveClassification,
 } from '../analysis/types';
+import type { LocalizedLessonMap, LocalizedPuzzleMap } from '../coach/content';
 import { isPuzzleTheme, PUZZLE_THEMES, type PuzzleTheme } from '../puzzles/types';
 import { validateAnalysisDepth, validateThresholds } from './model';
 import { DATA_PROTECTION_DISMISSED_KEY } from './storage';
@@ -101,6 +102,7 @@ const SIDES = ['w', 'b'] as const;
 const REVIEW_RESULTS = ['solved', 'failed'] as const;
 const PUZZLE_ORIGINS = ['game', 'generated'] as const;
 const PUZZLE_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+const BACKUP_LOCALES = ['en', 'fr'] as const;
 
 function fail(message: string): never {
   throw new BackupError(message);
@@ -199,6 +201,7 @@ const LABEL_KEYS: Record<string, TranslationKey> = {
   summary: 'settings.backup.labels.summary',
   concept: 'settings.backup.labels.concept',
   tips: 'settings.backup.labels.tips',
+  translations: 'settings.backup.labels.translations',
   'settings row': 'settings.backup.labels.settingsRow',
 };
 
@@ -565,7 +568,45 @@ function parsePuzzle(value: unknown, index: number): PuzzleEntity {
   if (record.lessonId !== undefined) {
     puzzle.lessonId = expectString(record.lessonId, ctx, 'lessonId');
   }
+  if (record.translations !== undefined) {
+    const translations = parsePuzzleTranslations(record.translations, `${ctx}.translations`);
+    if (Object.keys(translations).length > 0) puzzle.translations = translations;
+  }
   return puzzle;
+}
+
+function parsePuzzleTranslations(value: unknown, ctx: string): LocalizedPuzzleMap {
+  const record = expectRecord(value, ctx, 'translations');
+  const translations: LocalizedPuzzleMap = {};
+  for (const locale of BACKUP_LOCALES) {
+    const raw = record[locale];
+    if (raw === undefined) continue;
+    const entryCtx = `${ctx}.${locale}`;
+    const entry = expectRecord(raw, entryCtx, 'translations');
+    translations[locale] = {
+      title: expectNonEmptyString(entry.title, entryCtx, 'title'),
+      explanation: expectNonEmptyString(entry.explanation, entryCtx, 'explanation'),
+    };
+  }
+  return translations;
+}
+
+function parseLessonTranslations(value: unknown, ctx: string): LocalizedLessonMap {
+  const record = expectRecord(value, ctx, 'translations');
+  const translations: LocalizedLessonMap = {};
+  for (const locale of BACKUP_LOCALES) {
+    const raw = record[locale];
+    if (raw === undefined) continue;
+    const entryCtx = `${ctx}.${locale}`;
+    const entry = expectRecord(raw, entryCtx, 'translations');
+    translations[locale] = {
+      title: expectNonEmptyString(entry.title, entryCtx, 'title'),
+      summary: expectString(entry.summary, entryCtx, 'summary'),
+      concept: expectString(entry.concept, entryCtx, 'concept'),
+      tips: expectStringArray(entry.tips, entryCtx, 'tips'),
+    };
+  }
+  return translations;
 }
 
 function parseCoachLesson(value: unknown, index: number): CoachLessonEntity {
@@ -591,6 +632,10 @@ function parseCoachLesson(value: unknown, index: number): CoachLessonEntity {
   };
   if (record.gameId !== undefined) {
     lesson.gameId = expectNonEmptyString(record.gameId, ctx, 'game id');
+  }
+  if (record.translations !== undefined) {
+    const translations = parseLessonTranslations(record.translations, `${ctx}.translations`);
+    if (Object.keys(translations).length > 0) lesson.translations = translations;
   }
   return lesson;
 }

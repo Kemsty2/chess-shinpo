@@ -231,6 +231,7 @@
       summary: 'résumé',
       concept: 'notion',
       tips: 'conseils',
+      translations: 'traductions',
       settingsRow: 'ligne de paramètres',
     },
   },

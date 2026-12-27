@@ -18,6 +18,7 @@ import type {
   SkippedPuzzle,
   WeaknessProfile,
 } from './types';
+import { AI_CONTENT_LOCALES, type LocalizedLessonMap, type LocalizedPuzzleMap } from './content';
 import { CoachError } from './types';
 import { validateGeneratedPuzzle } from './validate';
 import { toGenerationProfile } from './weaknessProfile';
@@ -113,6 +114,7 @@ export function buildGenerationRequest(options: GenerateCoachOptions): CoachGene
   const count = Math.min(MAX_GENERATION_COUNT, Math.max(1, Math.floor(options.count)));
   return {
     locale: options.locale,
+    locales: [...AI_CONTENT_LOCALES],
     count,
     moveCounts: resolveMoveCounts(options),
     themes: themes.length > 0 ? [...new Set(themes)] : ['positional'],
@@ -131,6 +133,62 @@ function readString(value: unknown, maxLength: number): string | null {
   return trimmed;
 }
 
+function parsePuzzleTranslations(value: unknown): LocalizedPuzzleMap | undefined {
+  if (!isRecord(value)) return undefined;
+  const translations: LocalizedPuzzleMap = {};
+  for (const locale of AI_CONTENT_LOCALES) {
+    const entry = value[locale];
+    if (!isRecord(entry)) continue;
+    const title = readString(entry.title, 120);
+    const explanation = readString(entry.explanation, 600);
+    if (!title || !explanation) continue;
+    translations[locale] = { title, explanation };
+  }
+  return Object.keys(translations).length > 0 ? translations : undefined;
+}
+
+function parseLessonTranslations(value: unknown): LocalizedLessonMap | undefined {
+  if (!isRecord(value)) return undefined;
+  const translations: LocalizedLessonMap = {};
+  for (const locale of AI_CONTENT_LOCALES) {
+    const entry = value[locale];
+    if (!isRecord(entry)) continue;
+    const title = readString(entry.title, 120);
+    const summary = readString(entry.summary, 600);
+    const concept = readString(entry.concept, 1200);
+    const tipsRaw = Array.isArray(entry.tips) ? entry.tips : [];
+    const tips = tipsRaw
+      .map((tip) => readString(tip, 400))
+      .filter((tip): tip is string => tip !== null)
+      .slice(0, 4);
+    if (!title || !summary || !concept || tips.length === 0) continue;
+    translations[locale] = { title, summary, concept, tips };
+  }
+  return Object.keys(translations).length > 0 ? translations : undefined;
+}
+
+function firstPuzzleTranslation(
+  translations: LocalizedPuzzleMap | undefined,
+): { title: string; explanation: string } | undefined {
+  if (!translations) return undefined;
+  for (const locale of AI_CONTENT_LOCALES) {
+    const entry = translations[locale];
+    if (entry) return entry;
+  }
+  return undefined;
+}
+
+function firstLessonTranslation(
+  translations: LocalizedLessonMap | undefined,
+): { title: string; summary: string; concept: string; tips: string[] } | undefined {
+  if (!translations) return undefined;
+  for (const locale of AI_CONTENT_LOCALES) {
+    const entry = translations[locale];
+    if (entry) return entry;
+  }
+  return undefined;
+}
+
 function parsePuzzleDraft(value: unknown): GeneratedPuzzleDraft | null {
   if (!isRecord(value)) return null;
   const theme =
@@ -138,8 +196,11 @@ function parsePuzzleDraft(value: unknown): GeneratedPuzzleDraft | null {
       ? (value.theme as PuzzleTheme)
       : null;
   const fen = readString(value.fen, 160);
-  const title = readString(value.title, 120);
-  const explanation = readString(value.explanation, 600);
+  const translations = parsePuzzleTranslations(value.translations);
+  const fallbackTranslation = firstPuzzleTranslation(translations);
+  const title = readString(value.title, 120) ?? fallbackTranslation?.title ?? null;
+  const explanation =
+    readString(value.explanation, 600) ?? fallbackTranslation?.explanation ?? null;
   const moveCount = value.moveCount;
   const solution = value.solution;
   const difficulty =
@@ -169,26 +230,37 @@ function parsePuzzleDraft(value: unknown): GeneratedPuzzleDraft | null {
     solution: solution.map((move) => move.trim()),
     title,
     explanation,
+    ...(translations ? { translations } : {}),
     difficulty,
   };
 }
 
 function parseLessonDraft(value: unknown, fallbackTheme: PuzzleTheme): GeneratedLessonDraft | null {
   if (!isRecord(value)) return null;
-  const title = readString(value.title, 120);
-  const summary = readString(value.summary, 600);
-  const concept = readString(value.concept, 1200);
+  const translations = parseLessonTranslations(value.translations);
+  const fallbackTranslation = firstLessonTranslation(translations);
+  const title = readString(value.title, 120) ?? fallbackTranslation?.title ?? null;
+  const summary = readString(value.summary, 600) ?? fallbackTranslation?.summary ?? null;
+  const concept = readString(value.concept, 1200) ?? fallbackTranslation?.concept ?? null;
   const tipsRaw = Array.isArray(value.tips) ? value.tips : [];
-  const tips = tipsRaw
+  const parsedTips = tipsRaw
     .map((tip) => readString(tip, 400))
     .filter((tip): tip is string => tip !== null)
     .slice(0, 4);
+  const tips = parsedTips.length > 0 ? parsedTips : (fallbackTranslation?.tips ?? []);
   const theme =
     typeof value.theme === 'string' && THEME_SET.has(value.theme as PuzzleTheme)
       ? (value.theme as PuzzleTheme)
       : fallbackTheme;
   if (!title || !summary || !concept || tips.length === 0) return null;
-  return { title, summary, concept, tips, theme };
+  return {
+    title,
+    summary,
+    concept,
+    tips,
+    theme,
+    ...(translations ? { translations } : {}),
+  };
 }
 
 /** Strictly parses the generation endpoint response on the client. */
@@ -297,6 +369,7 @@ export function buildGeneratedPuzzles(
       bestLine: value.uciLine,
       ...(title !== '' ? { title } : {}),
       ...(explanation !== '' ? { explanation } : {}),
+      ...(draft.translations ? { translations: draft.translations } : {}),
       difficulty: draft.difficulty,
       lessonId,
       playedMove: '',
@@ -341,6 +414,7 @@ export function buildCoachLesson(
     puzzleIds: [...puzzleIds],
     moveCount: options.moveCount,
     locale: options.locale,
+    ...(lesson.translations ? { translations: lesson.translations } : {}),
     analyzedGames: options.analyzedGames,
     ...(options.gameId ? { gameId: options.gameId } : {}),
     createdAt: now,

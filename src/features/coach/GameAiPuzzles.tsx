@@ -17,6 +17,7 @@ import { listGameCoachLessons } from './coachRepositories';
 import { coachErrorKey } from './errorMessages';
 import { generateCoachBatch } from './generate';
 import { buildGameWeaknessProfile } from './weaknessProfile';
+import { localizedLessonContent } from './content';
 import styles from './Coach.module.css';
 
 const COUNT_OPTIONS = [1, 2] as const;
@@ -118,33 +119,36 @@ export function GameAiPuzzles({ game, analysis, moveEvals }: GameAiPuzzlesProps)
         <div className={styles.gameHistory}>
           <h3 className={styles.gameHistoryTitle}>{t('coach.game.lessonsTitle')}</h3>
           <ul className={styles.gameLessonList}>
-            {lessons.map((lesson) => (
-              <li key={lesson.id} className={styles.gameLessonItem}>
-                <Link
-                  to={`/lessons/ai/${encodeURIComponent(lesson.id)}`}
-                  className={styles.lessonCard}
-                >
-                  <div className={styles.lessonHead}>
-                    <span className={styles.lessonTitle}>{lesson.title}</span>
-                    <span className={styles.lessonDate}>
-                      {t('coach.panel.createdAt', { date: formatDateTime(lesson.createdAt) })}
+            {lessons.map((lesson) => {
+              const content = localizedLessonContent(lesson, locale);
+              return (
+                <li key={lesson.id} className={styles.gameLessonItem}>
+                  <Link
+                    to={`/lessons/ai/${encodeURIComponent(lesson.id)}`}
+                    className={styles.lessonCard}
+                  >
+                    <div className={styles.lessonHead}>
+                      <span className={styles.lessonTitle}>{content.title}</span>
+                      <span className={styles.lessonDate}>
+                        {t('coach.panel.createdAt', { date: formatDateTime(lesson.createdAt) })}
+                      </span>
+                    </div>
+                    <span className={styles.lessonMeta}>
+                      {t('coach.panel.puzzleCount', { count: lesson.puzzleIds.length })} ·{' '}
+                      {t('coach.game.openLesson')} →
                     </span>
-                  </div>
-                  <span className={styles.lessonMeta}>
-                    {t('coach.panel.puzzleCount', { count: lesson.puzzleIds.length })} ·{' '}
-                    {t('coach.game.openLesson')} →
-                  </span>
-                </Link>
-                <LinkButton
-                  to={`/puzzles/play?lesson=${encodeURIComponent(lesson.id)}`}
-                  variant="secondary"
-                  size="sm"
-                  className={styles.gamePracticeLink}
-                >
-                  {t('coach.game.practice')}
-                </LinkButton>
-              </li>
-            ))}
+                  </Link>
+                  <LinkButton
+                    to={`/puzzles/play?lesson=${encodeURIComponent(lesson.id)}`}
+                    variant="secondary"
+                    size="sm"
+                    className={styles.gamePracticeLink}
+                  >
+                    {t('coach.game.practice')}
+                  </LinkButton>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

@@ -11,6 +11,7 @@ import {
   type MoveClassification,
 } from '../features/analysis/types';
 import { parsePgn } from '../features/games/pgn';
+import type { LocalizedLessonMap, LocalizedPuzzleMap } from '../features/coach/content';
 import type { PuzzleTheme } from '../features/puzzles/types';
 
 export type GameSource = 'chesscom' | 'lichess' | 'pgn';
@@ -150,10 +151,12 @@ export interface PuzzleEntity {
   bestMoveSan: string;
   /** Game puzzles store the engine PV; generated puzzles store the full solution line. */
   bestLine: string[];
-  /** Generated puzzle title, in the catalogue locale at generation time. */
+  /** Generated puzzle title, in the primary generation locale. */
   title?: string;
-  /** Generated puzzle explanation, in the catalogue locale at generation time. */
+  /** Generated puzzle explanation, in the primary generation locale. */
   explanation?: string;
+  /** Generated puzzle text keyed by UI locale so switching language keeps content localized. */
+  translations?: LocalizedPuzzleMap;
   /** Generated puzzle difficulty hint. */
   difficulty?: PuzzleDifficulty;
   /** Generated lesson this puzzle belongs to. */
@@ -198,6 +201,8 @@ export interface CoachLessonEntity {
   puzzleIds: string[];
   moveCount: number;
   locale: string;
+  /** Localized lesson text keyed by UI locale so switching language keeps content localized. */
+  translations?: LocalizedLessonMap;
   analyzedGames: number;
   /** Source game when the lesson was generated from one game analysis. */
   gameId?: string;

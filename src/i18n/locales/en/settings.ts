@@ -228,6 +228,7 @@
       summary: 'summary',
       concept: 'concept',
       tips: 'tips',
+      translations: 'translations',
       settingsRow: 'settings row',
     },
   },

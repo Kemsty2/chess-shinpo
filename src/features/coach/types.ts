@@ -2,6 +2,7 @@ import type { Locale } from '../../i18n';
 import type { PuzzleDifficulty } from '../../db/database';
 import type { PuzzleTheme } from '../puzzles/types';
 import type { GamePhase } from '../progress/stats';
+import type { LocalizedLessonMap, LocalizedPuzzleMap } from './content';
 
 export interface ThemeWeakness {
   theme: PuzzleTheme;
@@ -40,6 +41,8 @@ export type PuzzleMoveCount = 1 | 2 | 3 | 4 | 5;
 
 export interface CoachGenerationRequest {
   locale: Locale;
+  /** UI locales to request localized content for (en + fr). */
+  locales: Locale[];
   count: number;
   /** Required solver move count (1-5) for each puzzle, in order. */
   moveCounts: PuzzleMoveCount[];
@@ -55,6 +58,7 @@ export interface GeneratedPuzzleDraft {
   solution: string[];
   title: string;
   explanation: string;
+  translations?: LocalizedPuzzleMap;
   difficulty: PuzzleDifficulty;
 }
 
@@ -64,6 +68,7 @@ export interface GeneratedLessonDraft {
   concept: string;
   tips: string[];
   theme: PuzzleTheme;
+  translations?: LocalizedLessonMap;
 }
 
 export interface CoachGenerationResponse {

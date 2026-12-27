@@ -10,6 +10,7 @@ import { useI18n } from '../../i18n';
 import { puzzleBestLineSan } from '../puzzles/answer';
 import { THEME_LABELS } from '../puzzles/types';
 import { getCoachLesson, listLessonPuzzles } from './coachRepositories';
+import { localizedLessonContent, localizedPuzzleContent } from './content';
 import type { CoachLessonEntity, PuzzleEntity } from '../../db/database';
 import styles from './Coach.module.css';
 
@@ -19,7 +20,7 @@ interface LessonData {
 }
 
 export function GeneratedLessonPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { lessonId } = useParams();
   const data = useLiveQuery<LessonData | undefined>(async () => {
@@ -66,6 +67,7 @@ export function GeneratedLessonPage() {
   }
 
   const { lesson, puzzles } = data;
+  const content = localizedLessonContent(lesson, locale);
   const themeLabel = THEME_LABELS[lesson.theme];
   const moveLengths = puzzles.map((puzzle) => Math.max(1, Math.ceil(puzzle.bestLine.length / 2)));
   const minMoves = moveLengths.length > 0 ? Math.min(...moveLengths) : lesson.moveCount;
@@ -84,8 +86,8 @@ export function GeneratedLessonPage() {
 
       <Card variant="ink" className={styles.heroCard}>
         <span className={styles.overlineOnInk}>{t('coach.lesson.overline')}</span>
-        <h1 className={styles.heroTitle}>{lesson.title}</h1>
-        <p className={styles.heroSummary}>{lesson.summary}</p>
+        <h1 className={styles.heroTitle}>{content.title}</h1>
+        <p className={styles.heroSummary}>{content.summary}</p>
         <div className={styles.heroMeta}>
           <span>{themeLabel}</span>
           <span>·</span>
@@ -109,9 +111,9 @@ export function GeneratedLessonPage() {
         <h2 id="ai-lesson-concept" className={styles.sectionTitle}>
           {t('coach.lesson.conceptTitle')}
         </h2>
-        <p className={styles.conceptText}>{lesson.concept}</p>
+        <p className={styles.conceptText}>{content.concept}</p>
         <ul className={styles.tipList}>
-          {lesson.tips.map((tip, index) => (
+          {content.tips.map((tip, index) => (
             <li key={`${index}-${tip}`}>{tip}</li>
           ))}
         </ul>
@@ -130,6 +132,7 @@ export function GeneratedLessonPage() {
           <ul className={styles.exampleList} aria-label={t('coach.lesson.examplesListLabel')}>
             {puzzles.map((puzzle, index) => {
               const solution = puzzleBestLineSan(puzzle).join(' ');
+              const puzzleContent = localizedPuzzleContent(puzzle, locale);
               return (
                 <li key={puzzle.id}>
                   <article className={styles.exampleCard}>
@@ -140,9 +143,11 @@ export function GeneratedLessonPage() {
                       className={styles.exampleBoard}
                     />
                     <div className={styles.exampleBody}>
-                      {puzzle.title && <h3 className={styles.exampleTitle}>{puzzle.title}</h3>}
-                      {puzzle.explanation && (
-                        <p className={styles.exampleText}>{puzzle.explanation}</p>
+                      {puzzleContent.title && (
+                        <h3 className={styles.exampleTitle}>{puzzleContent.title}</h3>
+                      )}
+                      {puzzleContent.explanation && (
+                        <p className={styles.exampleText}>{puzzleContent.explanation}</p>
                       )}
                       {solution !== '' && (
                         <p className={styles.exampleSolution}>
