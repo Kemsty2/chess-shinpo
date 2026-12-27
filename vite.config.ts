@@ -1,10 +1,10 @@
 /// <reference types="vitest/config" />
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Buffer } from 'node:buffer';
-import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readAppVersion } from './server/app-version.ts';
 import { CHESSCOM_PROXY_PREFIX, handleChesscomProxyRequest } from './server/chesscom-proxy.ts';
 import { LICHESS_PROXY_PREFIX, handleLichessProxyRequest } from './server/lichess-proxy.ts';
 import { LLM_PROXY_PREFIX, handleLlmProxyRequest } from './server/llm-proxy.ts';
@@ -16,25 +16,6 @@ type ProxyMiddleware = (
 ) => void;
 
 const MAX_MIDDLEWARE_BODY_BYTES = 1024 * 1024;
-
-function readAppVersion(): string {
-  try {
-    const raw = readFileSync(new URL('./package.json', import.meta.url), 'utf8');
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      'version' in parsed &&
-      typeof parsed.version === 'string' &&
-      parsed.version.trim().length > 0
-    ) {
-      return parsed.version.trim();
-    }
-  } catch {
-    // Fall back to a neutral version if package.json cannot be read.
-  }
-  return '0.0.0';
-}
 
 const APP_VERSION = readAppVersion();
 
