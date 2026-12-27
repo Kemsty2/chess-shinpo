@@ -99,6 +99,21 @@
   user-select: none;
 }
 
+.pieceMoving {
+  animation: pieceSlide var(--dur-base) var(--ease-standard);
+  will-change: transform;
+}
+
+@keyframes pieceSlide {
+  from {
+    transform: translate(calc(var(--move-x, 0) * 12.5cqw), calc(var(--move-y, 0) * 12.5cqw - 2%));
+  }
+
+  to {
+    transform: translateY(-2%);
+  }
+}
+
 .classificationIcon {
   position: absolute;
   top: 4%;

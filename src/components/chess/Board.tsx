@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -12,6 +13,7 @@ import { cx } from '../ui/cx';
 import {
   arrowSvgGeometry,
   fenToSquares,
+  moveAnimationOffset,
   orientSquares,
   PIECE_GLYPHS,
   type Orientation,
@@ -131,6 +133,34 @@ export function Board({
     },
     [],
   );
+
+  // Derive the slide animation from the previous position during render so
+  // the arriving piece gets its animation on the very first committed frame.
+  const [position, setPosition] = useState<{
+    fen: string;
+    animation: {
+      key: string;
+      square: string;
+      columnDelta: number;
+      rowDelta: number;
+    } | null;
+  }>({ fen, animation: null });
+  if (position.fen !== fen) {
+    const offset = lastMove ? moveAnimationOffset(position.fen, fen, lastMove, orientation) : null;
+    setPosition({
+      fen,
+      animation:
+        lastMove && offset
+          ? {
+              key: `${position.fen}:${fen}:${lastMove.to}`,
+              square: lastMove.to,
+              ...offset,
+            }
+          : null,
+    });
+  }
+  const moveAnimation = position.fen === fen ? position.animation : null;
+  const movingToSquare = moveAnimation?.square ?? null;
   const hasSquare = (name: string | null): name is string =>
     name !== null && squares.some((square) => square.square === name);
   const activeSquare = hasSquare(rovingSquare)
@@ -278,11 +308,21 @@ export function Board({
             <>
               {square.piece && (
                 <span
+                  key={movingToSquare === square.square ? moveAnimation?.key : undefined}
                   aria-hidden="true"
                   className={cx(
                     styles.piece,
                     square.piece.color === 'w' ? styles.white : styles.black,
+                    movingToSquare === square.square && styles.pieceMoving,
                   )}
+                  style={
+                    movingToSquare === square.square && moveAnimation
+                      ? ({
+                          '--move-x': moveAnimation.columnDelta,
+                          '--move-y': moveAnimation.rowDelta,
+                        } as CSSProperties)
+                      : undefined
+                  }
                 >
                   {PIECE_GLYPHS[square.piece.type] ?? ''}
                 </span>

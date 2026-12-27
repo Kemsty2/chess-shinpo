@@ -1,12 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Board } from './Board';
-import { arrowSvgGeometry, fenToSquares, orientSquares, squareCenter } from './board-utils';
+import {
+  arrowSvgGeometry,
+  fenToSquares,
+  moveAnimationOffset,
+  orientSquares,
+  squareCenter,
+} from './board-utils';
 import styles from './Board.module.css';
 
 const LAST_MOVE_CLASS = styles.lastMove ?? 'lastMove';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const AFTER_E4_FEN = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
 function square(container: HTMLElement, name: string): HTMLElement {
   const element = container.querySelector<HTMLElement>(`[data-square="${name}"]`);
@@ -70,7 +77,41 @@ describe('orientSquares', () => {
   });
 });
 
+describe('moveAnimationOffset', () => {
+  it('computes offsets for both board orientations', () => {
+    expect(moveAnimationOffset(START_FEN, AFTER_E4_FEN, { from: 'e2', to: 'e4' })).toEqual({
+      columnDelta: 0,
+      rowDelta: 2,
+    });
+    expect(moveAnimationOffset(START_FEN, AFTER_E4_FEN, { from: 'e2', to: 'e4' }, 'black')).toEqual(
+      { columnDelta: 0, rowDelta: -2 },
+    );
+  });
+
+  it('returns null when a move cannot be animated', () => {
+    expect(moveAnimationOffset(START_FEN, START_FEN, { from: 'e2', to: 'e4' })).toBeNull();
+    expect(moveAnimationOffset(AFTER_E4_FEN, START_FEN, { from: 'e2', to: 'e4' })).toBeNull();
+    expect(moveAnimationOffset(START_FEN, AFTER_E4_FEN, { from: 'd2', to: 'd4' })).toBeNull();
+    expect(moveAnimationOffset(START_FEN, AFTER_E4_FEN, { from: 'e4', to: 'e4' })).toBeNull();
+  });
+});
+
 describe('Board component', () => {
+  it('slides the arriving piece from its previous square', () => {
+    const pieceSelector = `.${styles.piece ?? 'piece'}`;
+    const { container, rerender } = render(<Board fen={START_FEN} />);
+    expect(container.querySelector(`[data-square="e2"] ${pieceSelector}`)).not.toHaveClass(
+      styles.pieceMoving ?? 'pieceMoving',
+    );
+
+    rerender(<Board fen={AFTER_E4_FEN} lastMove={{ from: 'e2', to: 'e4' }} />);
+    const movedPiece = container.querySelector<HTMLElement>(`[data-square="e4"] ${pieceSelector}`);
+    expect(movedPiece).toHaveClass(styles.pieceMoving ?? 'pieceMoving');
+    expect(movedPiece?.style.getPropertyValue('--move-x')).toBe('0');
+    expect(movedPiece?.style.getPropertyValue('--move-y')).toBe('2');
+    expect(container.querySelector(`[data-square="e2"] ${pieceSelector}`)).toBeNull();
+  });
+
   it('renders pieces, coordinates, aria label and last-move highlight', () => {
     const { container } = render(
       <Board fen={START_FEN} ariaLabel="Starting position" lastMove={{ from: 'e2', to: 'e4' }} />,
