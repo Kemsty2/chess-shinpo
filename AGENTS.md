@@ -1,6 +1,6 @@
-# Shinpo — Agent Guide
+# Chess Shinpo — Agent Guide
 
-Shinpo is a phone-first PWA that imports your chess.com and Lichess games (or PGN exports
+Chess Shinpo is a phone-first PWA that imports your chess.com and Lichess games (or PGN exports
 from En Croissant and other apps), analyzes your mistakes locally with Stockfish, and turns them
 into lessons and puzzles.
 

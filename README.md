@@ -1,4 +1,4 @@
-# Shinpo
+# Chess Shinpo
 
 Turn your chess.com mistakes into lessons and puzzles.
 

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('shell loads and navigates between pages', async ({ page }) => {
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { name: 'Welcome to Shinpo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Turn your last game into your next lesson.' }),
   ).toBeVisible();
@@ -70,7 +70,7 @@ test('installed shell loads offline', async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
 
-  await expect(page.getByRole('heading', { name: 'Welcome to Shinpo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
 
   await context.setOffline(false);

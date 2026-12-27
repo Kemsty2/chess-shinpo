@@ -59,7 +59,7 @@ test('new user connects from Home, analyzes in one click and lands in practice',
   });
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Welcome to Shinpo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Import your games' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Lichess' })).toBeVisible();
 
