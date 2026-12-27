@@ -3,6 +3,7 @@ import { Chip } from '../../components/ui/Chip';
 import { cx } from '../../components/ui/cx';
 import { SeverityBadge } from '../../components/ui/SeverityBadge';
 import type { MoveEvalEntity } from '../../db/database';
+import { useI18n } from '../../i18n';
 import {
   TAG_LABELS,
   classificationMark,
@@ -19,6 +20,7 @@ export interface MistakeCardProps {
 }
 
 export function MistakeCard({ move, selected = false, onShowOnBoard }: MistakeCardProps) {
+  const { t } = useI18n();
   if (!isSevereClassification(move.classification)) return null;
 
   return (
@@ -42,9 +44,11 @@ export function MistakeCard({ move, selected = false, onShowOnBoard }: MistakeCa
         </div>
       )}
       <div className={styles.cardFooter}>
-        <span className={styles.drop}>Lost {Math.round(move.winPercentDrop)}% win chance</span>
+        <span className={styles.drop}>
+          {t('review.card.lostWinChance', { drop: Math.round(move.winPercentDrop) })}
+        </span>
         <Button variant="secondary" size="sm" onClick={() => onShowOnBoard(move)}>
-          Show on board
+          {t('review.card.showOnBoard')}
         </Button>
       </div>
     </article>

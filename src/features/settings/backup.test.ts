@@ -59,7 +59,7 @@ async function seed(db: ChessShinpoDB) {
   await db.settings.put({
     id: 'local',
     analysisDepth: 12,
-    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+    thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
     updatedAt: 7000,
   });
   return game;
@@ -294,7 +294,10 @@ describe('parseBackup validation', () => {
 
     const analysis = makeAnalysis();
     for (const [patch, message] of [
-      [{ thresholds: { inaccuracy: 20, mistake: 10, blunder: 30 } }, /analyses\[0\].*thresholds/],
+      [
+        { thresholds: { excellent: 2, inaccuracy: 20, mistake: 10, miss: 20, blunder: 30 } },
+        /analyses\[0\].*thresholds/,
+      ],
       [{ status: 'paused' }, /analyses\[0\].*status/],
       [{ counts: { best: 1 } }, /analyses\[0\].*counts/],
       [{ analyzedMoves: -1 }, /analyses\[0\].*analyzed moves/],
@@ -315,7 +318,7 @@ describe('parseBackup validation', () => {
     for (const [patch, message] of [
       [{ evalBefore: { type: 'pawn', value: 1 } }, /moveEvals\[0\].*evalBefore/],
       [{ evalAfter: { type: 'cp', value: 'big' } }, /moveEvals\[0\].*evalAfter/],
-      [{ classification: 'great' }, /moveEvals\[0\].*classification/],
+      [{ classification: 'invented' }, /moveEvals\[0\].*classification/],
       [{ tags: ['missed_capture', 'invented'] }, /moveEvals\[0\].*tags/],
       [{ bestLine: 'e2e4 e7e5' }, /moveEvals\[0\].*best line/],
       [{ color: 'x' }, /moveEvals\[0\].*color/],
@@ -407,7 +410,7 @@ describe('parseBackup validation', () => {
               {
                 id: 'local',
                 analysisDepth: 0,
-                thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+                thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
                 updatedAt: 1,
               },
             ],
@@ -425,13 +428,13 @@ describe('parseBackup validation', () => {
               {
                 id: 'local',
                 analysisDepth: 12,
-                thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+                thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
                 updatedAt: 1,
               },
               {
                 id: 'local',
                 analysisDepth: 12,
-                thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+                thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
                 updatedAt: 2,
               },
             ],
@@ -439,6 +442,58 @@ describe('parseBackup validation', () => {
         }),
       ),
     ).toThrow('settings can contain at most one row.');
+  });
+
+  it('accepts legacy three-threshold and five-count rows', () => {
+    const base = validBackup();
+    const legacyThresholds = { inaccuracy: 5, mistake: 15, blunder: 40 };
+    const parsed = parseBackup(
+      JSON.stringify({
+        ...base,
+        data: {
+          ...base.data,
+          analyses: [
+            {
+              ...makeAnalysis(),
+              thresholds: legacyThresholds,
+              counts: { best: 2, good: 1, inaccuracy: 0, mistake: 0, blunder: 0 },
+            },
+          ],
+          moveEvals: [{ ...makeMove(), classification: 'good' }],
+          settings: [
+            {
+              id: 'local',
+              analysisDepth: 12,
+              thresholds: legacyThresholds,
+              updatedAt: 1,
+            },
+          ],
+        },
+      }),
+    );
+
+    const expectedThresholds = {
+      excellent: 2,
+      inaccuracy: 5,
+      mistake: 15,
+      miss: 28,
+      blunder: 40,
+    };
+    expect(parsed.data.analyses[0]?.thresholds).toEqual(expectedThresholds);
+    expect(parsed.data.analyses[0]?.counts).toEqual({
+      brilliant: 0,
+      great: 0,
+      tricky: 0,
+      best: 2,
+      excellent: 0,
+      good: 1,
+      book: 0,
+      inaccuracy: 0,
+      mistake: 0,
+      miss: 0,
+      blunder: 0,
+    });
+    expect(parsed.data.settings[0]?.thresholds).toEqual(expectedThresholds);
   });
 
   it('accepts Lichess links, source tags and legacy rows without a source', () => {

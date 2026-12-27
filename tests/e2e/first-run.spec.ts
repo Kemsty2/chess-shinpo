@@ -74,6 +74,6 @@ test('new user connects from Home, analyzes in one click and lands in practice',
   await expect(page.getByText('Analyzed · depth 12')).toBeVisible({ timeout: 100_000 });
 
   await page.getByRole('button', { name: 'Practice these mistakes' }).click();
-  await expect(page).toHaveURL(/\/puzzles$/);
+  await expect(page).toHaveURL(/\/puzzles\/play$/);
   await expect(page.getByRole('heading', { name: /to play$/ })).toBeVisible({ timeout: 15_000 });
 });

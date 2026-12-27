@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameEntity } from '../../db/database';
 import { GAME_DRAW, GAME_LOSS, GAME_WIN, USERNAME } from '../../test/fixtures/chesscom';
+import { makeAnalysis } from '../../test/fixtures/puzzles';
 import { mapChesscomGame } from '../import/gameMapper';
 import {
   filterGames,
@@ -82,6 +83,24 @@ describe('filterGames', () => {
     expect(filterGames(GAMES, { ...BASE, search: 'alexmorgan' })).toEqual(GAMES);
     expect(filterGames(GAMES, { ...BASE, search: 'rapid' })).toEqual([WIN]);
     expect(filterGames(GAMES, { ...BASE, search: 'no-such-game' })).toEqual([]);
+  });
+
+  it('filters by completed analysis status', () => {
+    const analyses = new Map([
+      [WIN.id, makeAnalysis({ gameId: WIN.id })],
+      [LOSS.id, makeAnalysis({ gameId: LOSS.id, status: 'failed' })],
+      [DRAW.id, makeAnalysis({ gameId: DRAW.id, status: 'done', analyzedMoves: 4 })],
+    ]);
+
+    expect(filterGames(GAMES, { ...BASE, analysis: 'analyzed' }, analyses)).toEqual([WIN]);
+    expect(filterGames(GAMES, { ...BASE, analysis: 'unanalyzed' }, analyses)).toEqual([DRAW, LOSS]);
+    expect(filterGames(GAMES, { ...BASE, analysis: 'all' }, analyses)).toEqual(GAMES);
+    expect(
+      filterGames(GAMES, { ...BASE, timeClass: 'rapid', analysis: 'analyzed' }, analyses),
+    ).toEqual([WIN]);
+    expect(
+      filterGames(GAMES, { ...BASE, timeClass: 'rapid', analysis: 'unanalyzed' }, analyses),
+    ).toEqual([]);
   });
 
   it('filters by inclusive local date boundaries', () => {

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { AnalysisEntity, MoveEvalEntity } from '../../db/database';
@@ -13,13 +13,25 @@ function analysis(overrides: Partial<AnalysisEntity> = {}): AnalysisEntity {
   return {
     gameId: 'game-1',
     depth: 12,
-    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+    thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
     status: 'done',
     totalMoves: 4,
     analyzedMoves: 4,
     accuracy: 88.5,
     averageCpLoss: 34,
-    counts: { best: 1, good: 1, inaccuracy: 1, mistake: 0, blunder: 1 },
+    counts: {
+      brilliant: 0,
+      great: 0,
+      tricky: 0,
+      best: 1,
+      excellent: 0,
+      good: 1,
+      book: 0,
+      inaccuracy: 1,
+      mistake: 0,
+      miss: 0,
+      blunder: 1,
+    },
     error: null,
     createdAt: 1000,
     updatedAt: 2000,
@@ -150,8 +162,8 @@ describe('ReviewPanel', () => {
       '25',
     );
     expect(screen.getByText('Analyzing move 1 of 4 at depth 12.')).toBeInTheDocument();
-    expect(screen.getByText('Mistakes so far')).toBeInTheDocument();
-    expect(screen.getByText('1... e5??')).toBeInTheDocument();
+    expect(screen.queryByText('Your mistakes so far')).not.toBeInTheDocument();
+    expect(screen.queryByText('1... e5??')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancel analysis' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -244,8 +256,7 @@ describe('ReviewPanel', () => {
     expect(props.onAnalyze).toHaveBeenCalledWith(12);
   });
 
-  it('shows stats, chart and the top mistakes sorted by win chance lost', async () => {
-    const user = userEvent.setup();
+  it('shows user-only stats, chart and top mistakes sorted by win chance lost', () => {
     const moves = [
       move({ ply: 1, classification: 'best' }),
       move({
@@ -263,6 +274,8 @@ describe('ReviewPanel', () => {
         san: 'Nf3',
         classification: 'mistake',
         winPercentDrop: 24,
+        evalBefore: { type: 'cp', value: 100 },
+        evalAfter: { type: 'cp', value: -40 },
         bestMoveSan: 'd4',
       }),
       move({
@@ -281,6 +294,8 @@ describe('ReviewPanel', () => {
         san: 'Bb5',
         classification: 'inaccuracy',
         winPercentDrop: 11,
+        evalBefore: { type: 'cp', value: 40 },
+        evalAfter: { type: 'cp', value: 20 },
         bestMoveSan: 'a3',
       }),
     ];
@@ -292,20 +307,52 @@ describe('ReviewPanel', () => {
       currentPly: 2,
     });
 
-    expect(screen.getByText('88.5%')).toBeInTheDocument();
-    expect(screen.getByText('Mistakes')).toBeInTheDocument();
-    expect(screen.getByText('Blunders')).toBeInTheDocument();
-    expect(screen.getByText(/Depth 12 · 1 best · 1 good · 1 inaccuracies/)).toBeInTheDocument();
+    const summary = screen.getByLabelText('Your analysis summary');
+    expect(within(summary).getByText('71.6%')).toBeInTheDocument();
+    expect(within(summary).getByText('Your accuracy')).toBeInTheDocument();
+    expect(within(summary).getByText('Your mistakes')).toBeInTheDocument();
+    expect(within(summary).getByText('2')).toBeInTheDocument();
+    expect(within(summary).getByText('Your blunders')).toBeInTheDocument();
+    expect(within(summary).getByText('0')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Your moves at depth 12 · 0 brilliants · 0 greats · 0 tricky moves · 1 best · 0 excellent · 0 good · 0 book moves · 1 inaccuracy · 1 mistake · 0 misses · 0 blunders/,
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Evaluation chart across 5 plies' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Key mistakes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your key mistakes' })).toBeInTheDocument();
     expect(screen.getByText('2. Nf3?!')).toBeInTheDocument();
-    expect(screen.getByText('2... Nc6??')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'All 4' })).toBeInTheDocument();
-    expect(screen.queryByText('3. Bb5?')).not.toBeInTheDocument();
+    expect(screen.getByText('3. Bb5?')).toBeInTheDocument();
+    expect(screen.queryByText('2... Nc6??')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /All / })).not.toBeInTheDocument();
+    expect(props.onOpenMistakes).not.toHaveBeenCalled();
+  });
 
-    await user.click(screen.getByRole('button', { name: 'All 4' }));
+  it('shows an All button when the user has more than three mistakes', async () => {
+    const user = userEvent.setup();
+    const parsed = parsePgn(
+      '[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 *',
+    );
+    const moves = [1, 3, 5, 7, 9, 11].map((ply) =>
+      move({
+        ply,
+        moveNumber: Math.ceil(ply / 2),
+        color: 'w',
+        classification: 'mistake',
+        winPercentDrop: 20 + ply,
+      }),
+    );
+    const { props } = renderPanel({
+      parsed,
+      analysis: analysis({ totalMoves: 12, analyzedMoves: 12 }),
+      moveEvals: moves,
+    });
+
+    expect(screen.getByRole('heading', { name: 'Your key mistakes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All 6' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'All 6' }));
     expect(props.onOpenMistakes).toHaveBeenCalledTimes(1);
   });
 
@@ -314,7 +361,19 @@ describe('ReviewPanel', () => {
     const { props } = renderPanel({
       analysis: analysis({
         accuracy: 96.2,
-        counts: { best: 3, good: 1, inaccuracy: 0, mistake: 0, blunder: 0 },
+        counts: {
+          brilliant: 0,
+          great: 0,
+          tricky: 0,
+          best: 3,
+          excellent: 0,
+          good: 1,
+          book: 0,
+          inaccuracy: 0,
+          mistake: 0,
+          miss: 0,
+          blunder: 0,
+        },
       }),
       moveEvals: [move({ ply: 1, classification: 'best' })],
     });

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { cx } from '../../components/ui/cx';
+import { useI18n } from '../../i18n';
 import type { EngineScore } from '../analysis/types';
 import { formatEval, toWhiteWinPercent, type SideToMove } from './review';
 import styles from './Review.module.css';
@@ -11,6 +12,7 @@ export interface EvalBarProps {
 }
 
 export function EvalBar({ score, sideToMove = 'w', className }: EvalBarProps) {
+  const { t } = useI18n();
   const whitePercent = score ? toWhiteWinPercent(score, sideToMove) : 50;
   const label = formatEval(score, sideToMove);
   const style = { '--eval-pct': `${whitePercent}%` } as CSSProperties;
@@ -21,8 +23,11 @@ export function EvalBar({ score, sideToMove = 'w', className }: EvalBarProps) {
       role="img"
       aria-label={
         score
-          ? `Evaluation ${label}, ${Math.round(whitePercent)}% for White`
-          : 'Evaluation unavailable'
+          ? t('review.evalBar.label', {
+              label,
+              percent: Math.round(whitePercent),
+            })
+          : t('review.evalBar.unavailable')
       }
     >
       <div className={styles.evalBar} aria-hidden="true">

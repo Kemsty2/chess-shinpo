@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectReadableBoardSquares } from './boardSize';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -48,11 +49,42 @@ test('imports a PGN export from En Croissant', async ({ page }) => {
   await expect(page.getByText('Imported 1 game. Library: 1 game.')).toBeVisible();
   const gameLink = page.getByRole('link', { name: /vs\. rival/ });
   await expect(gameLink).toBeVisible();
+  await expect(gameLink).toContainText('Dec 20, 2026');
   await expect(gameLink).toContainText("King's Pawn Game · Blitz · 5+2");
   await expect(page.getByText('Showing 1 of 1 game')).toBeVisible();
   await gameLink.click();
   await expect(page).toHaveURL(/\/games\/pgn%3A[0-9a-f]{16}$/);
   await expect(page.getByRole('heading', { name: 'testuser vs. rival' })).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('[data-square]').first().waitFor();
+  await expectReadableBoardSquares(page);
+  const hasHorizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(hasHorizontalOverflow).toBe(false);
+});
+
+test('keeps the PGN username input compact across viewports', async ({ page }) => {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/games');
+    await page.getByRole('tab', { name: 'PGN file' }).click();
+    const input = page.getByLabel('Your username (optional)');
+    await expect(input).toBeVisible();
+    const box = await input.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeLessThanOrEqual(48);
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  }
 });
 
 test('syncs public games from Lichess', async ({ page }) => {

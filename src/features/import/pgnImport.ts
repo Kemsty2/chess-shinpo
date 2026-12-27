@@ -10,6 +10,7 @@ import {
   type UserColor,
 } from '../../db/database';
 import { getLibraryGameCount, normalizeUsername, upsertGames } from '../../db/repositories';
+import { t } from '../../i18n';
 import { throwIfAborted } from '../../lib/abort';
 import type { MappedGames } from './gameMapper';
 
@@ -82,7 +83,7 @@ export function splitPgnGames(raw: string, maxGames: number = Infinity): string[
     const chunk = current.join('\n').trim();
     if (chunk !== '') {
       if (games.length >= maxGames) {
-        throw new PgnImportError(`That PGN file has too many games (max ${maxGames}).`);
+        throw new PgnImportError(t('import.validation.pgnTooManyGames', { max: maxGames }));
       }
       games.push(chunk);
     }
@@ -154,27 +155,42 @@ function parseEndTime(headers: Record<string, string>): number {
   const day = Number(match[3]);
   if (month < 1 || month > 12 || day < 1 || day > 31) return 0;
 
+  let hours = 0;
+  let minutes = 0;
   let seconds = 0;
+  let hasTime = false;
   const timeMatch = TIME_PATTERN.exec(header(headers, 'UTCTime').trim());
   if (timeMatch) {
-    const hours = Number(timeMatch[1]);
-    const minutes = Number(timeMatch[2]);
-    const secs = Number(timeMatch[3]);
-    if (hours <= 23 && minutes <= 59 && secs <= 59) {
-      seconds = hours * 3600 + minutes * 60 + secs;
+    hours = Number(timeMatch[1]);
+    minutes = Number(timeMatch[2]);
+    seconds = Number(timeMatch[3]);
+    if (hours <= 23 && minutes <= 59 && seconds <= 59) {
+      hasTime = true;
     }
   }
-  const ms = Date.UTC(year, month - 1, day, 0, 0, seconds);
-  if (!Number.isFinite(ms)) return 0;
-  const date = new Date(ms);
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
+
+  if (hasTime) {
+    const ms = Date.UTC(year, month - 1, day, hours, minutes, seconds);
+    if (!Number.isFinite(ms)) return 0;
+    const date = new Date(ms);
+    if (
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    ) {
+      return 0;
+    }
+    return Math.floor(ms / 1000);
+  }
+
+  // Date-only headers carry no timezone; anchor them at local noon so local
+  // formatting shows the same calendar day in negative and positive offsets.
+  const date = new Date(year, month - 1, day, 12, 0, 0);
+  if (!Number.isFinite(date.getTime())) return 0;
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
     return 0;
   }
-  return Math.floor(ms / 1000);
+  return Math.floor(date.getTime() / 1000);
 }
 
 function timeClassFromEvent(event: string): TimeClass {
@@ -274,10 +290,10 @@ function mapGame(
 /** Parses and maps PGN text without writing to the database. */
 export function mapPgnGames(raw: string, options: PgnMapOptions = {}): MappedGames {
   if (raw.replace(/^\uFEFF/, '').trim() === '') {
-    throw new PgnImportError('That PGN file is empty.');
+    throw new PgnImportError(t('import.validation.pgnEmpty'));
   }
   if (new TextEncoder().encode(raw).byteLength > MAX_PGN_BYTES) {
-    throw new PgnImportError('That PGN file is too large (max 5 MB).');
+    throw new PgnImportError(t('import.validation.pgnTooLarge'));
   }
   const chunks = splitPgnGames(raw, MAX_PGN_GAMES);
 
@@ -335,7 +351,7 @@ function readFileText(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new PgnImportError('Could not read that file.'));
+    reader.onerror = () => reject(new PgnImportError(t('import.validation.pgnReadFailed')));
     reader.readAsText(file);
   });
 }
@@ -345,7 +361,7 @@ export async function importPgnFile(
   options: PgnImportOptions = {},
 ): Promise<PgnImportResult> {
   if (file.size > MAX_PGN_BYTES) {
-    throw new PgnImportError('That PGN file is too large (max 5 MB).');
+    throw new PgnImportError(t('import.validation.pgnTooLarge'));
   }
   throwIfAborted(options.signal);
   const text = await readFileText(file);

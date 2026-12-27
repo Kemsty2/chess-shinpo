@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import type { AccuracyTrendPoint } from './stats';
 import styles from './ProgressPage.module.css';
 
@@ -25,6 +26,7 @@ function formatAccuracy(accuracy: number): string {
 }
 
 export function TrendChart({ points }: TrendChartProps) {
+  const { t, locale } = useI18n();
   const coordinates = points.map((point, index) => ({
     point,
     x: xFor(index, points.length),
@@ -39,16 +41,18 @@ export function TrendChart({ points }: TrendChartProps) {
   return (
     <figure className={styles.chartFigure}>
       <figcaption className={styles.sectionHead}>
-        <h2 className={styles.sectionTitle}>Accuracy trend</h2>
+        <h2 className={styles.sectionTitle}>{t('progress.trend.title')}</h2>
         {latest && (
-          <span className={styles.chartMeta}>Latest {formatAccuracy(latest.accuracy)}</span>
+          <span className={styles.chartMeta}>
+            {t('progress.trend.latest', { accuracy: formatAccuracy(latest.accuracy) })}
+          </span>
         )}
       </figcaption>
       <svg
         className={styles.chartSvg}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`Accuracy trend across ${points.length} games`}
+        aria-label={t('progress.trend.chartLabel', { count: points.length })}
       >
         <line className={styles.chartGuide} x1={PAD_X} y1={PAD_Y} x2={WIDTH - PAD_X} y2={PAD_Y} />
         <line
@@ -73,19 +77,23 @@ export function TrendChart({ points }: TrendChartProps) {
           <circle key={point.gameId} className={styles.chartPoint} cx={x} cy={y} r={3.5} />
         ))}
       </svg>
-      <table className="sr-only" aria-label="Accuracy by game">
+      <table className="sr-only" aria-label={t('progress.trend.tableLabel')}>
         <thead>
           <tr>
-            <th scope="col">Game</th>
-            <th scope="col">Opponent</th>
-            <th scope="col">Accuracy</th>
+            <th scope="col">{t('progress.trend.columns.game')}</th>
+            <th scope="col">{t('progress.trend.columns.opponent')}</th>
+            <th scope="col">{t('progress.trend.columns.accuracy')}</th>
           </tr>
         </thead>
         <tbody>
           {points.map((point) => (
             <tr key={point.gameId}>
-              <td>{new Date(point.completedAt).toLocaleDateString()}</td>
-              <td>{point.opponent ?? 'Unknown'}</td>
+              <td>
+                {new Date(point.completedAt).toLocaleDateString(
+                  locale === 'fr' ? 'fr-FR' : undefined,
+                )}
+              </td>
+              <td>{point.opponent ?? t('progress.trend.unknownOpponent')}</td>
               <td>{formatAccuracy(point.accuracy)}</td>
             </tr>
           ))}

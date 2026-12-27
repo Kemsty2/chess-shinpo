@@ -9,6 +9,7 @@ import type {
 import { getMoveEvalsForGames, listAnalyses } from '../../db/analysisRepositories';
 import { listPuzzles, listReviewEvents } from '../../db/puzzleRepositories';
 import { getProfile, listLibraryGames } from '../../db/repositories';
+import { t } from '../../i18n';
 import type { MoveClassification } from '../analysis/types';
 import {
   getDuePuzzles,
@@ -187,21 +188,19 @@ export function formatAccuracy(accuracy: number | null): string {
 }
 
 export function formatAccuracyDelta(delta: number): string {
-  if (delta === 0) return 'No accuracy change vs previous analyzed game';
+  if (delta === 0) return t('home.accuracyDelta.unchanged');
   const magnitude = Math.abs(delta).toFixed(1);
-  return `${delta > 0 ? '+' : '−'}${magnitude} vs previous analyzed game`;
-}
-
-function countWord(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`;
+  const change = `${delta > 0 ? '+' : '−'}${magnitude}`;
+  return t('home.accuracyDelta.changed', { delta: change });
 }
 
 export function formatMistakeSummary(counts: Record<MoveClassification, number>): string {
-  const total = counts.inaccuracy + counts.mistake + counts.blunder;
-  if (total === 0) return 'Clean game — no mistakes flagged.';
+  const total = counts.inaccuracy + counts.mistake + counts.miss + counts.blunder;
+  if (total === 0) return t('home.mistakeSummary.clean');
   return [
-    countWord(counts.inaccuracy, 'inaccuracy', 'inaccuracies'),
-    countWord(counts.mistake, 'mistake', 'mistakes'),
-    countWord(counts.blunder, 'blunder', 'blunders'),
+    t('home.mistakeSummary.inaccuracy', { count: counts.inaccuracy }),
+    t('home.mistakeSummary.mistake', { count: counts.mistake }),
+    t('home.mistakeSummary.miss', { count: counts.miss }),
+    t('home.mistakeSummary.blunder', { count: counts.blunder }),
   ].join(' · ');
 }

@@ -23,18 +23,18 @@ describe('settings repository', () => {
   it('saves and reloads settings with a timestamp', async () => {
     const input = {
       analysisDepth: 18,
-      thresholds: { inaccuracy: 6, mistake: 16, blunder: 32 },
+      thresholds: { excellent: 2, inaccuracy: 6, mistake: 16, miss: 24, blunder: 32 },
     };
     const saved = await saveSettings(input, db, 123_456);
     expect(saved).toEqual({
       id: 'local',
       analysisDepth: 18,
-      thresholds: { inaccuracy: 6, mistake: 16, blunder: 32 },
+      thresholds: { excellent: 2, inaccuracy: 6, mistake: 16, miss: 24, blunder: 32 },
       updatedAt: 123_456,
     });
     expect(await getSettings(db)).toEqual({
       analysisDepth: 18,
-      thresholds: { inaccuracy: 6, mistake: 16, blunder: 32 },
+      thresholds: { excellent: 2, inaccuracy: 6, mistake: 16, miss: 24, blunder: 32 },
     });
   });
 
@@ -44,10 +44,15 @@ describe('settings repository', () => {
     );
     await expect(
       saveSettings(
-        { analysisDepth: 12, thresholds: { inaccuracy: 20, mistake: 10, blunder: 30 } },
+        {
+          analysisDepth: 12,
+          thresholds: { excellent: 2, inaccuracy: 20, mistake: 10, miss: 20, blunder: 30 },
+        },
         db,
       ),
-    ).rejects.toThrow('Thresholds must increase: inaccuracy < mistake < blunder.');
+    ).rejects.toThrow(
+      'Thresholds must increase: excellent <= inaccuracy < mistake < blunder, with miss between mistake and blunder.',
+    );
     expect(await db.settings.count()).toBe(0);
   });
 
@@ -55,7 +60,7 @@ describe('settings repository', () => {
     await db.settings.put({
       id: 'local',
       analysisDepth: 999,
-      thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+      thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
       updatedAt: 1,
     });
     expect(await getSettings(db)).toEqual(DEFAULT_SETTINGS);
@@ -63,7 +68,10 @@ describe('settings repository', () => {
 
   it('resets settings back to defaults', async () => {
     await saveSettings(
-      { analysisDepth: 18, thresholds: { inaccuracy: 5, mistake: 15, blunder: 40 } },
+      {
+        analysisDepth: 18,
+        thresholds: { excellent: 2, inaccuracy: 5, mistake: 15, miss: 28, blunder: 40 },
+      },
       db,
       1000,
     );

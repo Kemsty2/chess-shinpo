@@ -1,14 +1,27 @@
 import { Chess, type Square } from 'chess.js';
-import type { PuzzleEntity } from '../../db/database';
+import type { GameEntity, PuzzleEntity } from '../../db/database';
+import { t } from '../../i18n';
 import type { PromotionPiece } from '../analysis/uci';
-import { buildBestLine, formatMoveLabel } from '../review/review';
+import { parsePgn } from '../games/pgn';
+import { buildBestLine, formatMoveLabel, type LineMove } from '../review/review';
 
 export interface PuzzleMove {
   from: string;
   to: string;
   uci: string;
   san: string;
+  fenAfter: string;
   promotion?: PromotionPiece;
+}
+
+export interface PuzzleIntroMove {
+  from: string;
+  to: string;
+  san: string;
+  uci: string;
+  fenBefore: string;
+  fenAfter: string;
+  label: string;
 }
 
 function loadPosition(fen: string): Chess | null {
@@ -43,12 +56,45 @@ export function findPuzzleMove(fen: string, from: string, to: string): PuzzleMov
     const chosen = matches.find((move) => move.promotion === 'q') ?? matches[0];
     if (!chosen) return null;
     const promotion = chosen.promotion ? (chosen.promotion as PromotionPiece) : undefined;
+    const played = chess.move({
+      from: chosen.from,
+      to: chosen.to,
+      promotion: chosen.promotion ?? undefined,
+    });
     return {
       from: chosen.from,
       to: chosen.to,
       uci: `${chosen.from}${chosen.to}${promotion ?? ''}`,
-      san: chosen.san,
+      san: played.san,
+      fenAfter: chess.fen(),
       ...(promotion ? { promotion } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Returns the move that led to the puzzle position (the opponent's move just
+ * before the user's mistake) when the source game PGN is available.
+ */
+export function puzzlePreviousMove(
+  puzzle: Pick<PuzzleEntity, 'ply' | 'fen'>,
+  game: Pick<GameEntity, 'pgn'> | null | undefined,
+): PuzzleIntroMove | null {
+  if (!game || puzzle.ply <= 1) return null;
+  try {
+    const parsed = parsePgn(game.pgn);
+    const previous = parsed.moves[puzzle.ply - 2];
+    if (!previous) return null;
+    return {
+      from: previous.from,
+      to: previous.to,
+      san: previous.san,
+      uci: previous.uci,
+      fenBefore: previous.fenBefore,
+      fenAfter: puzzle.fen,
+      label: formatMoveLabel(previous),
     };
   } catch {
     return null;
@@ -60,7 +106,9 @@ export function isCorrectPuzzleMove(puzzle: Pick<PuzzleEntity, 'bestMove'>, uci:
 }
 
 export function puzzlePrompt(puzzle: Pick<PuzzleEntity, 'sideToMove'>): string {
-  return puzzle.sideToMove === 'w' ? 'White to play' : 'Black to play';
+  return puzzle.sideToMove === 'w'
+    ? t('puzzles.answer.whiteToPlay')
+    : t('puzzles.answer.blackToPlay');
 }
 
 export function explainPuzzle(puzzle: PuzzleEntity): string {
@@ -69,24 +117,35 @@ export function explainPuzzle(puzzle: PuzzleEntity): string {
     moveNumber: puzzle.moveNumber,
     san: puzzle.bestMoveSan,
   });
-  const tail = `Best was ${best}.`;
   switch (puzzle.theme) {
     case 'missed_mate':
-      return `A forced mate was available. ${tail}`;
+      return t('puzzles.answer.explain.missed_mate', { best });
     case 'allowed_mate':
-      return `This move allowed a forced mate. ${tail}`;
+      return t('puzzles.answer.explain.allowed_mate', { best });
     case 'missed_capture':
-      return `A capture was available. ${tail}`;
+      return t('puzzles.answer.explain.missed_capture', { best });
     case 'allowed_capture':
-      return `Your move left a capture for your opponent. ${tail}`;
+      return t('puzzles.answer.explain.allowed_capture', { best });
     case 'missed_fork':
-      return `A fork was available. ${tail}`;
+      return t('puzzles.answer.explain.missed_fork', { best });
     case 'positional':
     default:
-      return `A stronger move was available. ${tail}`;
+      return t('puzzles.answer.explain.positional', { best });
   }
 }
 
-export function puzzleBestLineSan(puzzle: Pick<PuzzleEntity, 'fen' | 'bestLine'>): string[] {
-  return buildBestLine(puzzle.fen, puzzle.bestLine).map((move) => move.san);
+export function puzzleBestLineMoves(
+  puzzle: Pick<PuzzleEntity, 'fen' | 'bestMove' | 'bestLine'>,
+): LineMove[] {
+  const line =
+    puzzle.bestLine.length > 0 && puzzle.bestLine[0] === puzzle.bestMove
+      ? puzzle.bestLine
+      : [puzzle.bestMove];
+  return buildBestLine(puzzle.fen, line);
+}
+
+export function puzzleBestLineSan(
+  puzzle: Pick<PuzzleEntity, 'fen' | 'bestMove' | 'bestLine'>,
+): string[] {
+  return puzzleBestLineMoves(puzzle).map((move) => move.san);
 }

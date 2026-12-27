@@ -79,7 +79,13 @@ describe('EvalChart', () => {
     ];
 
     const { container } = render(
-      <EvalChart moves={moves} totalMoves={4} currentPly={2} onSelectPly={onSelectPly} />,
+      <EvalChart
+        moves={moves}
+        totalMoves={4}
+        currentPly={2}
+        userColor="w"
+        onSelectPly={onSelectPly}
+      />,
     );
 
     expect(
@@ -92,12 +98,18 @@ describe('EvalChart', () => {
     fireEvent.change(slider, { target: { value: '3' } });
     expect(onSelectPly).toHaveBeenCalledWith(3);
 
-    const marker = container.querySelector('[data-mistake-ply="3"]');
-    expect(marker).not.toBeNull();
-    if (!marker) return;
+    expect(container.querySelector('[data-mistake-ply="2"]')).toBeNull();
+    const marker = screen.getByRole('button', { name: 'Jump to blunder on ply 3' });
     fireEvent.click(marker);
     expect(onSelectPly).toHaveBeenCalledTimes(2);
     expect(onSelectPly).toHaveBeenLastCalledWith(3);
+
+    fireEvent.keyDown(marker, { key: 'Enter' });
+    expect(onSelectPly).toHaveBeenCalledTimes(3);
+    fireEvent.keyDown(marker, { key: ' ' });
+    expect(onSelectPly).toHaveBeenCalledTimes(4);
+    fireEvent.keyDown(marker, { key: 'a' });
+    expect(onSelectPly).toHaveBeenCalledTimes(4);
   });
 
   it('handles a chart without moves or markers', () => {
@@ -135,6 +147,23 @@ describe('MistakeCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show on board' }));
     expect(onShow).toHaveBeenCalledWith(blunder);
+  });
+
+  it('renders a missed win with the miss label and mark', () => {
+    const miss = move({
+      ply: 7,
+      moveNumber: 4,
+      color: 'w',
+      san: 'Qh5',
+      classification: 'miss',
+      tags: ['missed_mate'],
+      bestMoveSan: 'Qxf7#',
+      bestMove: 'd1f3',
+      winPercentDrop: 55,
+    });
+    render(<MistakeCard move={miss} onShowOnBoard={vi.fn()} />);
+    expect(screen.getByText('Miss')).toBeInTheDocument();
+    expect(screen.getByText('4. Qh5×')).toBeInTheDocument();
   });
 
   it('renders nothing for non-severe moves', () => {

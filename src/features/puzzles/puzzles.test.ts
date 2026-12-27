@@ -24,6 +24,7 @@ import {
   isCorrectPuzzleMove,
   legalDestinations,
   explainPuzzle,
+  puzzleBestLineMoves,
   puzzleBestLineSan,
   puzzlePrompt,
 } from './answer';
@@ -428,6 +429,10 @@ describe('puzzle answers', () => {
     expect(puzzlePrompt(p)).toBe('White to play');
     expect(puzzlePrompt(puzzle({ sideToMove: 'b' }))).toBe('Black to play');
     expect(puzzleBestLineSan(p)).toEqual(['d4', 'd5']);
+    expect(puzzleBestLineMoves(p).map((move) => move.san)).toEqual(['d4', 'd5']);
+    expect(
+      puzzleBestLineMoves(puzzle({ bestLine: ['c2c4'], bestMove: 'd2d4' })).map((move) => move.san),
+    ).toEqual(['d4']);
 
     expect(explainPuzzle(p)).toBe('A capture was available. Best was 5. d4.');
     expect(

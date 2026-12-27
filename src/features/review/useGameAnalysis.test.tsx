@@ -102,7 +102,7 @@ describe('useGameAnalysis', () => {
       captured = options;
       return Promise.resolve({});
     }) as unknown as typeof analyzeGame;
-    const thresholds = { inaccuracy: 6, mistake: 16, blunder: 36 };
+    const thresholds = { excellent: 2, inaccuracy: 6, mistake: 16, miss: 26, blunder: 36 };
     const { result } = renderHook(() =>
       useGameAnalysis({ gameId: 'game-1', createEngine: () => engine, runAnalysis, thresholds }),
     );

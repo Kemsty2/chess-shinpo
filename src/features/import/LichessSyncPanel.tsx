@@ -5,6 +5,7 @@ import { ProgressBar } from '../../components/ui/ProgressBar';
 import { AlertIcon, ArrowRightIcon, CheckIcon } from '../../components/ui/icons';
 import type { ProfileEntity } from '../../db/database';
 import { isValidLichessUsername } from '../../db/repositories';
+import { useI18n, type TranslationKey, type TranslationParams } from '../../i18n';
 import { formatLastSynced } from '../games/format';
 import {
   LichessApiError,
@@ -14,10 +15,10 @@ import {
 } from './lichess';
 import {
   IMPORT_RANGES,
+  describeCancelledSync,
   describeUnexpectedImportError,
   lichessRangeHelp,
   lichessZeroResultMessage,
-  plural,
   rangeLabel,
   type ImportActionProps,
   type ImportBannerError,
@@ -30,33 +31,36 @@ export interface LichessSyncPanelProps extends ImportActionProps {
   profile: ProfileEntity | null;
 }
 
-const USERNAME_ERROR = 'Enter a valid Lichess username (letters, numbers, _ or -).';
-
 type SyncStatus = 'idle' | 'syncing' | 'success' | 'info' | 'error';
 
-function successMessage(result: LichessSyncResult, monthsBack: MonthsBack): string {
+type Translate = (key: TranslationKey, params?: TranslationParams) => string;
+
+function successMessage(result: LichessSyncResult, monthsBack: MonthsBack, t: Translate): string {
   if (result.savedGames === 0) {
     return lichessZeroResultMessage(result.username, monthsBack);
   }
-  const skipped = result.skippedGames > 0 ? `, ${result.skippedGames} skipped` : '';
-  const capped = result.capped
-    ? ' Showing the latest 1000 games — narrow the range for older games.'
-    : '';
-  return (
-    `Lichess sync complete — ${result.savedGames} ${plural(result.savedGames, 'game', 'games')} imported${skipped}. ` +
-    `Library: ${result.totalGames} ${plural(result.totalGames, 'game', 'games')}.${capped}`
-  );
+  const skipped =
+    result.skippedGames > 0 ? t('import.counts.skippedSuffix', { count: result.skippedGames }) : '';
+  const capped = result.capped ? t('import.lichess.capped') : '';
+  return t('import.lichess.complete', {
+    imported: t('import.counts.gamesImported', { count: result.savedGames }),
+    skipped,
+    total: t('import.counts.games', { count: result.totalGames }),
+    capped,
+  });
 }
 
 export function LichessSyncPanel({
   profile,
   analyzeGameId = null,
-  browseLabel = 'View library',
+  browseLabel,
   onOpenGame,
   onBrowseLibrary,
   onImported,
   onBusyChange,
 }: LichessSyncPanelProps) {
+  const { t } = useI18n();
+  const resolvedBrowseLabel = browseLabel ?? t('import.actions.viewLibrary');
   const profileUsername = profile?.lichessUsername ?? '';
   const [username, setUsername] = useState(profileUsername);
   // Follow profile changes (backup restore, clear data, first sync) without
@@ -108,7 +112,11 @@ export function LichessSyncPanel({
     if (!isValidLichessUsername(trimmed)) {
       setStatus('error');
       setMessage(null);
-      setError({ kind: 'validation', message: USERNAME_ERROR, retryable: false });
+      setError({
+        kind: 'validation',
+        message: t('import.validation.lichessUsername'),
+        retryable: false,
+      });
       return;
     }
 
@@ -131,7 +139,7 @@ export function LichessSyncPanel({
         },
       });
       if (!mountedRef.current) return;
-      setMessage(successMessage(result, monthsBack));
+      setMessage(successMessage(result, monthsBack, t));
       setStatus(result.savedGames === 0 ? 'info' : 'success');
       if (result.savedGames > 0) onImported?.();
     } catch (caught) {
@@ -139,7 +147,7 @@ export function LichessSyncPanel({
       if (isAbortError(caught)) {
         setStatus('info');
         setError(null);
-        setMessage('Sync cancelled. Your existing library is unchanged.');
+        setMessage(describeCancelledSync());
         return;
       }
       if (!(caught instanceof LichessApiError)) {
@@ -171,7 +179,10 @@ export function LichessSyncPanel({
   };
 
   const progressValue = progress?.stage === 'saving' ? 80 : progress ? 40 : 25;
-  const progressLabel = progress?.stage === 'saving' ? 'Saving games…' : 'Fetching Lichess games…';
+  const progressLabel =
+    progress?.stage === 'saving'
+      ? t('import.lichess.progressSaving')
+      : t('import.lichess.progressFetching');
 
   const invalidInput = error?.kind === 'validation';
   const matchesProfile =
@@ -183,11 +194,11 @@ export function LichessSyncPanel({
   const showInfo = status === 'info';
 
   return (
-    <section className={styles.panel} aria-label="Sync Lichess games">
+    <section className={styles.panel} aria-label={t('import.lichess.sectionLabel')}>
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         <div className={styles.field}>
           <label htmlFor="lichess-username" className={styles.label}>
-            Lichess username
+            {t('import.lichess.usernameLabel')}
           </label>
           <div className={styles.inputRow}>
             <input
@@ -196,7 +207,7 @@ export function LichessSyncPanel({
               className={styles.input}
               value={username}
               onChange={(event) => handleUsernameChange(event.target.value)}
-              placeholder="e.g. Thibault"
+              placeholder={t('import.lichess.usernamePlaceholder')}
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
@@ -210,11 +221,11 @@ export function LichessSyncPanel({
               disabled={syncing || username.trim() === ''}
               iconRight={!syncing ? <ArrowRightIcon /> : undefined}
             >
-              {syncing ? 'Syncing…' : 'Sync Lichess games'}
+              {syncing ? t('import.actions.syncing') : t('import.actions.syncLichess')}
             </Button>
           </div>
           <p id="lichess-username-help" className={styles.help}>
-            Public Lichess games only · no login needed · up to 1000 most recent games.
+            {t('import.lichess.help')}
             {matchesProfile && profile
               ? ` ${formatLastSynced(profile.lichessLastSyncedAt ?? null)}.`
               : ''}
@@ -230,13 +241,13 @@ export function LichessSyncPanel({
             disabled={syncing}
             onClick={() => setShowOptions((open) => !open)}
           >
-            {showOptions ? 'Hide options' : 'More options'}
+            {showOptions ? t('import.actions.hideOptions') : t('import.actions.moreOptions')}
           </Button>
         </div>
 
         {showOptions && (
           <fieldset className={styles.rangeField} disabled={syncing}>
-            <legend className={styles.label}>How far back</legend>
+            <legend className={styles.label}>{t('import.sync.howFarBack')}</legend>
             <div className={styles.pillRow}>
               {IMPORT_RANGES.map((range) => (
                 <Pill
@@ -258,10 +269,14 @@ export function LichessSyncPanel({
             <div className={styles.syncTop}>
               <span>{progressLabel}</span>
               <Button variant="ghost" size="sm" onClick={handleCancel}>
-                Cancel
+                {t('import.actions.cancel')}
               </Button>
             </div>
-            <ProgressBar value={progressValue} tone="coral" label="Lichess sync progress" />
+            <ProgressBar
+              value={progressValue}
+              tone="coral"
+              label={t('import.lichess.progressLabel')}
+            />
           </div>
         )}
 
@@ -274,12 +289,12 @@ export function LichessSyncPanel({
                 <div className={styles.bannerActions}>
                   {error.retryable && (
                     <Button variant="secondary" size="sm" onClick={() => void runSync()}>
-                      Try again
+                      {t('import.actions.tryAgain')}
                     </Button>
                   )}
                   {error.kind === 'import' && onBrowseLibrary && (
                     <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
-                      {browseLabel}
+                      {resolvedBrowseLabel}
                     </Button>
                   )}
                 </div>
@@ -306,12 +321,12 @@ export function LichessSyncPanel({
                       iconRight={<ArrowRightIcon />}
                       onClick={() => onOpenGame(analyzeGameId)}
                     >
-                      Analyze next game
+                      {t('import.actions.analyzeNextGame')}
                     </Button>
                   )}
                   {onBrowseLibrary && (
                     <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
-                      {browseLabel}
+                      {resolvedBrowseLabel}
                     </Button>
                   )}
                 </div>
@@ -319,7 +334,7 @@ export function LichessSyncPanel({
               {showInfo && onBrowseLibrary && (
                 <div className={styles.bannerActions}>
                   <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
-                    {browseLabel}
+                    {resolvedBrowseLabel}
                   </Button>
                 </div>
               )}

@@ -6,7 +6,7 @@ import { USERNAME, makeRecord } from '../../test/fixtures/chesscom';
 import { FakeEngine } from '../../test/fixtures/analysis';
 import { mapChesscomGame } from '../import/gameMapper';
 import { parsePgn } from '../games/pgn';
-import { winPercentForSide } from './eval';
+import { accuracyFromMoveAccuracies, moveAccuracyFromEvals, winPercentForSide } from './eval';
 import { normalizeFen } from './fen';
 import type { EngineEvaluation } from './types';
 import { analyzeGame, type AnalysisProgress } from './analyzeGame';
@@ -93,14 +93,26 @@ describe('analyzeGame', () => {
       status: 'done',
       totalMoves: 2,
       analyzedMoves: 2,
-      counts: { best: 1, good: 0, inaccuracy: 0, mistake: 0, blunder: 1 },
+      counts: {
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 0,
+        excellent: 0,
+        good: 0,
+        book: 1,
+        inaccuracy: 0,
+        mistake: 0,
+        miss: 0,
+        blunder: 0,
+      },
       error: null,
       createdAt: 5000,
       updatedAt: 5000,
       completedAt: 5000,
-      averageCpLoss: 4990,
+      averageCpLoss: 0,
     });
-    expect(result.analysis.accuracy).toBeCloseTo(100 - drop / 2, 2);
+    expect(result.analysis.accuracy).toBe(100);
 
     expect(result.moves).toHaveLength(2);
     expect(result.moves[0]).toMatchObject({
@@ -119,7 +131,7 @@ describe('analyzeGame', () => {
       bestLine: ['e2e4'],
       playedBest: true,
       cpLoss: 0,
-      classification: 'best',
+      classification: 'book',
       tags: [],
       depth: 10,
     });
@@ -147,7 +159,7 @@ describe('analyzeGame', () => {
     expect(result.moves[1]?.winPercentDrop).toBeCloseTo(drop, 5);
 
     expect(progress).toEqual([
-      { gameId: game.id, completedMoves: 1, totalMoves: 2, ply: 1, classification: 'best' },
+      { gameId: game.id, completedMoves: 1, totalMoves: 2, ply: 1, classification: 'book' },
       { gameId: game.id, completedMoves: 2, totalMoves: 2, ply: 2, classification: 'blunder' },
     ]);
     expect(engine.calls).toHaveLength(3);
@@ -214,15 +226,25 @@ describe('analyzeGame', () => {
       evalAfter: { type: 'mate', value: 0 },
     });
     expect(result.analysis.counts).toEqual({
-      best: 3,
+      brilliant: 0,
+      great: 0,
+      tricky: 0,
+      best: 1,
+      excellent: 0,
       good: 0,
+      book: 0,
       inaccuracy: 0,
       mistake: 0,
+      miss: 0,
       blunder: 1,
     });
+    const whiteAccuracies = [
+      moveAccuracyFromEvals({ type: 'cp', value: 10 }, { type: 'cp', value: -10 }),
+      moveAccuracyFromEvals({ type: 'cp', value: 10 }, { type: 'mate', value: 1 }),
+    ];
     expect(result.analysis.accuracy).toBeCloseTo(
-      100 - winPercentForSide({ type: 'cp', value: 10 }) / 4,
-      2,
+      accuracyFromMoveAccuracies(whiteAccuracies) ?? Number.NaN,
+      5,
     );
   });
 
@@ -325,7 +347,19 @@ describe('analyzeGame', () => {
       status: 'done',
       totalMoves: 4,
       analyzedMoves: 4,
-      counts: { best: 4, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
+      counts: {
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 0,
+        excellent: 0,
+        good: 0,
+        book: 2,
+        inaccuracy: 0,
+        mistake: 0,
+        miss: 0,
+        blunder: 0,
+      },
       averageCpLoss: 0,
     });
     expect(result.analysis.accuracy).toBe(100);
@@ -357,7 +391,7 @@ describe('analyzeGame', () => {
   });
 
   it('re-runs classifications when thresholds change at the same depth', async () => {
-    const pgn = '[Event "Test"]\n\n1. e4 *';
+    const pgn = '[Event "Test"]\n\n1. h3 *';
     const game = gameFor(pgn, 'thresholds-game');
     await upsertGames([game], db);
     const engine = makeEngineForPgn(pgn, [
@@ -367,7 +401,13 @@ describe('analyzeGame', () => {
 
     const first = await analyzeGame({ gameId: game.id, engine, db, depth: 8, now: () => 1000 });
     expect(first.moves[0]?.classification).toBe('good');
-    expect(first.analysis.thresholds).toEqual({ inaccuracy: 10, mistake: 20, blunder: 30 });
+    expect(first.analysis.thresholds).toEqual({
+      excellent: 2,
+      inaccuracy: 10,
+      mistake: 20,
+      miss: 25,
+      blunder: 30,
+    });
     expect(engine.calls).toHaveLength(2);
 
     const second = await analyzeGame({
@@ -375,11 +415,17 @@ describe('analyzeGame', () => {
       engine,
       db,
       depth: 8,
-      thresholds: { inaccuracy: 5, mistake: 20, blunder: 30 },
+      thresholds: { excellent: 2, inaccuracy: 5, mistake: 20, miss: 25, blunder: 30 },
       now: () => 2000,
     });
     expect(second.moves[0]?.classification).toBe('inaccuracy');
-    expect(second.analysis.thresholds).toEqual({ inaccuracy: 5, mistake: 20, blunder: 30 });
+    expect(second.analysis.thresholds).toEqual({
+      excellent: 2,
+      inaccuracy: 5,
+      mistake: 20,
+      miss: 25,
+      blunder: 30,
+    });
     expect(engine.calls).toHaveLength(2);
   });
 
@@ -502,6 +548,37 @@ describe('analyzeGame', () => {
     expect((await getGame(game.id, db))?.analysisStatus).toBe('pending');
   });
 
+  it('marks the run cancelled when the engine rejects after the signal aborts', async () => {
+    const pgn = '[Event "Test"]\n\n1. e4 *';
+    const game = gameFor(pgn, 'abort-dispose');
+    await upsertGames([game], db);
+    const controller = new AbortController();
+    const engine = new FakeEngine(() => {
+      controller.abort();
+      throw new Error('Engine has been disposed.');
+    });
+
+    await expect(
+      analyzeGame({
+        gameId: game.id,
+        engine,
+        db,
+        depth: 8,
+        signal: controller.signal,
+        now: () => 6500,
+      }),
+    ).rejects.toThrow('Engine has been disposed.');
+
+    expect(await getAnalysis(game.id, db)).toMatchObject({
+      status: 'cancelled',
+      analyzedMoves: 0,
+      totalMoves: 1,
+      error: null,
+      completedAt: null,
+    });
+    expect((await getGame(game.id, db))?.analysisStatus).toBe('pending');
+  });
+
   it('records a failed analysis when the engine fails', async () => {
     const pgn = '[Event "Test"]\n\n1. e4 Nf6 *';
     const game = gameFor(pgn, 'engine-failure');
@@ -566,7 +643,19 @@ describe('analyzeGame', () => {
       analyzedMoves: 0,
       accuracy: null,
       averageCpLoss: null,
-      counts: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
+      counts: {
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 0,
+        excellent: 0,
+        good: 0,
+        book: 0,
+        inaccuracy: 0,
+        mistake: 0,
+        miss: 0,
+        blunder: 0,
+      },
       completedAt: 9000,
     });
     expect(engine.calls).toEqual([]);

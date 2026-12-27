@@ -5,6 +5,7 @@ import { ProgressBar } from '../../components/ui/ProgressBar';
 import { AlertIcon, ArrowRightIcon, CheckIcon } from '../../components/ui/icons';
 import type { ProfileEntity } from '../../db/database';
 import { isValidChesscomUsername } from '../../db/repositories';
+import { useI18n } from '../../i18n';
 import { formatLastSynced, monthLabelFromArchiveUrl } from '../games/format';
 import {
   ChesscomApiError,
@@ -19,7 +20,6 @@ import {
   describeCancelledSync,
   describePartialSync,
   describeUnexpectedImportError,
-  plural,
   rangeLabel,
   type ImportActionProps,
   type ImportBannerError,
@@ -36,19 +36,19 @@ export interface SyncPanelProps extends ImportActionProps {
   profile: ProfileEntity | null;
 }
 
-const USERNAME_ERROR = 'Enter a valid chess.com username (letters, numbers, _ or -).';
-
 type SyncStatus = 'idle' | 'syncing' | 'success' | 'info' | 'error';
 
 export function SyncPanel({
   profile,
   analyzeGameId = null,
-  browseLabel = 'View library',
+  browseLabel,
   onOpenGame,
   onBrowseLibrary,
   onImported,
   onBusyChange,
 }: SyncPanelProps) {
+  const { t } = useI18n();
+  const resolvedBrowseLabel = browseLabel ?? t('import.actions.viewLibrary');
   const profileUsername = profile?.chesscomUsername ?? '';
   const [username, setUsername] = useState(profileUsername);
   // Follow profile changes (backup restore, clear data, first sync) without
@@ -100,7 +100,11 @@ export function SyncPanel({
     if (!isValidChesscomUsername(trimmed)) {
       setStatus('error');
       setMessage(null);
-      setError({ kind: 'validation', message: USERNAME_ERROR, retryable: false });
+      setError({
+        kind: 'validation',
+        message: t('import.validation.chesscomUsername'),
+        retryable: false,
+      });
       return;
     }
 
@@ -129,9 +133,11 @@ export function SyncPanel({
         setMessage(chesscomZeroResultMessage(result, monthsBack));
       } else {
         setMessage(
-          `Sync complete — ${result.savedGames} ${plural(result.savedGames, 'game', 'games')} from ` +
-            `${result.monthsFetched} ${plural(result.monthsFetched, 'month', 'months')}. ` +
-            `Library: ${result.totalGames} ${plural(result.totalGames, 'game', 'games')}.`,
+          t('import.sync.complete', {
+            games: t('import.counts.games', { count: result.savedGames }),
+            months: t('import.counts.months', { count: result.monthsFetched }),
+            totalGamesWord: t('import.counts.games', { count: result.totalGames }),
+          }),
         );
         setStatus('success');
         onImported?.();
@@ -192,15 +198,15 @@ export function SyncPanel({
       ? Math.round((progress.completedMonths / progress.monthTotal) * 100)
       : 0;
 
-  let progressLabel = 'Preparing sync…';
-  if (progress?.stage === 'archives') progressLabel = 'Fetching chess.com archives…';
+  let progressLabel = t('import.sync.progressPreparing');
+  if (progress?.stage === 'archives') progressLabel = t('import.sync.progressArchives');
   if (progress && progress.monthTotal > 0) {
     const month = monthLabelFromArchiveUrl(progress.archiveUrl ?? '');
-    progressLabel = `Syncing ${month} · ${progress.completedMonths} of ${progress.monthTotal} ${plural(
-      progress.monthTotal,
-      'month',
-      'months',
-    )}`;
+    progressLabel = t('import.sync.progressMonth', {
+      month,
+      completed: progress.completedMonths,
+      months: t('import.counts.months', { count: progress.monthTotal }),
+    });
   }
 
   const invalidInput = error?.kind === 'validation';
@@ -212,11 +218,11 @@ export function SyncPanel({
   const showInfo = status === 'info';
 
   return (
-    <section className={styles.panel} aria-label="Sync chess.com games">
+    <section className={styles.panel} aria-label={t('import.sync.sectionLabel')}>
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         <div className={styles.field}>
           <label htmlFor="chesscom-username" className={styles.label}>
-            Chess.com username
+            {t('import.sync.usernameLabel')}
           </label>
           <div className={styles.inputRow}>
             <input
@@ -225,7 +231,7 @@ export function SyncPanel({
               className={styles.input}
               value={username}
               onChange={(event) => handleUsernameChange(event.target.value)}
-              placeholder="e.g. alexmorgan"
+              placeholder={t('import.sync.usernamePlaceholder')}
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
@@ -239,11 +245,11 @@ export function SyncPanel({
               disabled={syncing || username.trim() === ''}
               iconRight={!syncing ? <ArrowRightIcon /> : undefined}
             >
-              {syncing ? 'Syncing…' : 'Sync games'}
+              {syncing ? t('import.actions.syncing') : t('import.actions.sync')}
             </Button>
           </div>
           <p id="chesscom-username-help" className={styles.help}>
-            Public standard chess games only · no login needed.
+            {t('import.sync.help')}
             {matchesProfile && profile ? ` ${formatLastSynced(profile.lastSyncedAt)}.` : ''}
           </p>
         </div>
@@ -257,13 +263,13 @@ export function SyncPanel({
             disabled={syncing}
             onClick={() => setShowOptions((open) => !open)}
           >
-            {showOptions ? 'Hide options' : 'More options'}
+            {showOptions ? t('import.actions.hideOptions') : t('import.actions.moreOptions')}
           </Button>
         </div>
 
         {showOptions && (
           <fieldset className={styles.rangeField} disabled={syncing}>
-            <legend className={styles.label}>How far back</legend>
+            <legend className={styles.label}>{t('import.sync.howFarBack')}</legend>
             <div className={styles.pillRow}>
               {IMPORT_RANGES.map((range) => (
                 <Pill
@@ -285,10 +291,14 @@ export function SyncPanel({
             <div className={styles.syncTop}>
               <span>{progressLabel}</span>
               <Button variant="ghost" size="sm" onClick={handleCancel}>
-                Cancel
+                {t('import.actions.cancel')}
               </Button>
             </div>
-            <ProgressBar value={progressValue} tone="coral" label="Sync progress" />
+            <ProgressBar
+              value={progressValue}
+              tone="coral"
+              label={t('import.sync.progressLabel')}
+            />
           </div>
         )}
 
@@ -301,12 +311,12 @@ export function SyncPanel({
                 <div className={styles.bannerActions}>
                   {error.retryable && (
                     <Button variant="secondary" size="sm" onClick={() => void runSync()}>
-                      Try again
+                      {t('import.actions.tryAgain')}
                     </Button>
                   )}
                   {error.kind === 'import' && onBrowseLibrary && (
                     <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
-                      {browseLabel}
+                      {resolvedBrowseLabel}
                     </Button>
                   )}
                 </div>
@@ -333,12 +343,12 @@ export function SyncPanel({
                       iconRight={<ArrowRightIcon />}
                       onClick={() => onOpenGame(analyzeGameId)}
                     >
-                      Analyze next game
+                      {t('import.actions.analyzeNextGame')}
                     </Button>
                   )}
                   {onBrowseLibrary && (
                     <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
-                      {browseLabel}
+                      {resolvedBrowseLabel}
                     </Button>
                   )}
                 </div>
@@ -346,7 +356,7 @@ export function SyncPanel({
               {showInfo && onBrowseLibrary && (
                 <div className={styles.bannerActions}>
                   <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
-                    {browseLabel}
+                    {resolvedBrowseLabel}
                   </Button>
                 </div>
               )}

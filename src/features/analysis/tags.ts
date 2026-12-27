@@ -1,6 +1,6 @@
-import { Chess, type Square } from 'chess.js';
-import { parseUciMove } from './uci';
+import { isSevereClassification } from './types';
 import type { EngineScore, MistakeTag, MoveClassification } from './types';
+import { createsFork, isCapture } from './tactics';
 
 export interface MistakeTagContext {
   fenBefore: string;
@@ -17,79 +17,12 @@ export interface MistakeTagContext {
   classification: MoveClassification;
 }
 
-const PIECE_VALUES: Record<string, number> = {
-  p: 1,
-  n: 3,
-  b: 3,
-  r: 5,
-  q: 9,
-  k: 100,
-};
-
-function isSevere(classification: MoveClassification): boolean {
-  return (
-    classification === 'inaccuracy' || classification === 'mistake' || classification === 'blunder'
-  );
-}
-
-function isCapture(fen: string, uci: string): boolean {
-  const parsed = parseUciMove(uci);
-  if (!parsed) return false;
-  let chess: Chess;
-  try {
-    chess = new Chess(fen);
-  } catch {
-    return false;
-  }
-  const moving = chess.get(parsed.from as Square);
-  if (!moving) return false;
-  const target = chess.get(parsed.to as Square);
-  if (target && target.color !== moving.color) return true;
-  if (moving.type === 'p' && parsed.from.charAt(0) !== parsed.to.charAt(0) && !target) {
-    // En passant: the captured pawn sits beside the destination on the from-rank.
-    const capturedSquare = `${parsed.to.charAt(0)}${parsed.from.charAt(1)}` as Square;
-    const captured = chess.get(capturedSquare);
-    return captured?.type === 'p' && captured.color !== moving.color;
-  }
-  return false;
-}
-
-function createsFork(fen: string, uci: string): boolean {
-  const parsed = parseUciMove(uci);
-  if (!parsed) return false;
-  let chess: Chess;
-  try {
-    chess = new Chess(fen);
-    const moved = chess.move({
-      from: parsed.from,
-      to: parsed.to,
-      promotion: parsed.promotion,
-    });
-    const enemyColor = moved.color === 'w' ? 'b' : 'w';
-    const movedType = moved.piece;
-    if (movedType === 'k') return false;
-
-    let valuableTargetsAttacked = 0;
-    for (const row of chess.board()) {
-      for (const piece of row) {
-        if (!piece || piece.color !== enemyColor) continue;
-        if ((PIECE_VALUES[piece.type] ?? 0) < 3) continue;
-        const attackers = chess.attackers(piece.square, moved.color);
-        if (attackers.includes(moved.to)) valuableTargetsAttacked += 1;
-      }
-    }
-    return valuableTargetsAttacked >= 2;
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Heuristic tactical labels for inaccurate/mistake/blunder moves. Best and
- * good moves never receive tags.
+ * Heuristic tactical labels for severe moves (inaccuracy, mistake, miss,
+ * blunder). Earlier positive classes never receive mistake tags.
  */
 export function detectMistakeTags(context: MistakeTagContext): MistakeTag[] {
-  if (!isSevere(context.classification)) return [];
+  if (!isSevereClassification(context.classification)) return [];
 
   const tags: MistakeTag[] = [];
   const { bestMove, playedUci, evalBefore, evalAfter } = context;

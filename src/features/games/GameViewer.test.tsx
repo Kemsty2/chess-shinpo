@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { downloadTextFile } from '../../lib/download';
 import type { AnalysisEntity, GameEntity, MoveEvalEntity } from '../../db/database';
 import { USERNAME, GAME_DRAW, GAME_LOSS, makeRecord } from '../../test/fixtures/chesscom';
 import type { AnalyzeGameOptions } from '../analysis/analyzeGame';
@@ -9,6 +10,13 @@ import type { EngineClient } from '../analysis/types';
 import { mapChesscomGame } from '../import/gameMapper';
 import { parsePgn } from './pgn';
 import { GameViewer, type GameViewerProps } from './GameViewer';
+
+vi.mock('../../lib/download', () => ({
+  downloadBlob: vi.fn(),
+  downloadTextFile: vi.fn(),
+}));
+
+const downloadTextFileMock = vi.mocked(downloadTextFile);
 
 function gameFrom(record: Parameters<typeof mapChesscomGame>[0]): GameEntity {
   const mapped = mapChesscomGame(record, USERNAME, 1000);
@@ -27,6 +35,7 @@ function renderViewer(
         <Route path="/games/:gameId" element={<GameViewer game={game} {...props} />} />
         <Route path="/games" element={<div>Games list marker</div>} />
         <Route path="/puzzles" element={<div>Practice marker</div>} />
+        <Route path="/puzzles/play" element={<div>Practice marker</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -91,19 +100,37 @@ function analyzedGame(game: GameEntity, allBest = false) {
   const analysis: AnalysisEntity = {
     gameId: game.id,
     depth: 12,
-    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+    thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
     status: 'done',
     totalMoves: parsed.moves.length,
     analyzedMoves: parsed.moves.length,
     accuracy: 82.4,
     averageCpLoss: 20,
     counts: allBest
-      ? { best: parsed.moves.length, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 }
-      : {
-          best: Math.max(0, parsed.moves.length - 1),
+      ? {
+          brilliant: 0,
+          great: 0,
+          tricky: 0,
+          best: parsed.moves.length,
+          excellent: 0,
           good: 0,
+          book: 0,
           inaccuracy: 0,
           mistake: 0,
+          miss: 0,
+          blunder: 0,
+        }
+      : {
+          brilliant: 0,
+          great: 0,
+          tricky: 0,
+          best: Math.max(0, parsed.moves.length - 1),
+          excellent: 0,
+          good: 0,
+          book: 0,
+          inaccuracy: 0,
+          mistake: 0,
+          miss: 0,
           blunder: 1,
         },
     error: null,
@@ -122,7 +149,7 @@ describe('GameViewer', () => {
 
     expect(screen.getByRole('heading', { name: 'alexmorgan vs. danielk' })).toBeInTheDocument();
     expect(screen.getByText('Loss')).toBeInTheDocument();
-    expect(screen.getByText('Italian Game Giuoco Piano')).toBeInTheDocument();
+    expect(screen.getAllByText('Italian Game Giuoco Piano').length).toBeGreaterThan(0);
     expect(screen.getByText('You')).toBeInTheDocument();
     expect(screen.getAllByText(/alexmorgan/).length).toBeGreaterThan(1);
     expect(screen.getByText('danielk')).toBeInTheDocument();
@@ -168,6 +195,76 @@ describe('GameViewer', () => {
     expect(screen.getByRole('img', { name: 'Chess board at 11. O-O' })).toBeInTheDocument();
   });
 
+  it('exports the displayed position as FEN for the current ply', async () => {
+    downloadTextFileMock.mockReset();
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    const game = gameFrom(GAME_LOSS);
+    const parsed = parsePgn(game.pgn);
+    const firstMoveFen = parsed.moves[0]?.fenAfter;
+    const pgnFile = game.pgn.endsWith('\n') ? game.pgn : `${game.pgn}\n`;
+    try {
+      renderViewer(game);
+
+      expect(screen.getByRole('group', { name: 'Export game' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Export/ }));
+      expect(screen.getByRole('button', { name: 'Download PNG' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Download FEN' }));
+      expect(downloadTextFileMock).toHaveBeenLastCalledWith(
+        'alexmorgan-vs-danielk-start.fen',
+        `${parsed.startFen}\n`,
+        'text/plain;charset=utf-8',
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy PGN' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(game.pgn));
+      expect(await screen.findByText('PGN copied to clipboard.')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Download PGN' }));
+      expect(downloadTextFileMock).toHaveBeenLastCalledWith(
+        'alexmorgan-vs-danielk.pgn',
+        pgnFile,
+        'text/plain;charset=utf-8',
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy FEN' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(firstMoveFen));
+      expect(await screen.findByText('FEN copied to clipboard.')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Download FEN' }));
+      expect(downloadTextFileMock).toHaveBeenLastCalledWith(
+        'alexmorgan-vs-danielk-move-1.fen',
+        `${firstMoveFen}\n`,
+        'text/plain;charset=utf-8',
+      );
+    } finally {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+  });
+
+  it('links the displayed position to live analysis', async () => {
+    const user = userEvent.setup();
+    const game = gameFrom(GAME_LOSS);
+    const parsed = parsePgn(game.pgn);
+    renderViewer(game);
+    const link = screen.getByRole('link', { name: 'Live analysis' });
+    const readParams = () => new URLSearchParams(link.getAttribute('href')?.split('?')[1] ?? '');
+
+    expect(link.getAttribute('href')).toMatch(/^\/analysis\?/);
+    expect(readParams().get('fen')).toBe(parsed.startFen);
+    expect(readParams().get('orientation')).toBe(game.userColor === 'black' ? 'black' : 'white');
+    expect(readParams().get('from')).toBe('game');
+    expect(readParams().get('gameId')).toBe(game.id);
+
+    await user.click(screen.getByRole('button', { name: 'Next move' }));
+    expect(readParams().get('fen')).toBe(parsed.moves[0]?.fenAfter);
+  });
+
   it('orients the board for a black player and shows win metadata', () => {
     const game = gameFrom(GAME_DRAW);
     const { container } = renderViewer(game);
@@ -178,6 +275,16 @@ describe('GameViewer', () => {
     expect(screen.getByText('You played')).toBeInTheDocument();
     const grid = container.querySelector('[role="img"][aria-label^="Chess board"] > div');
     expect(grid?.firstElementChild?.getAttribute('data-square')).toBe('h1');
+  });
+
+  it('shows the correct source for Lichess and PGN games', () => {
+    const base = gameFrom(GAME_LOSS);
+    const first = renderViewer({ ...base, source: 'lichess' });
+    expect(screen.getByText('Lichess')).toBeInTheDocument();
+    first.unmount();
+
+    renderViewer({ ...base, source: 'pgn' });
+    expect(screen.getByText('PGN import')).toBeInTheDocument();
   });
 
   it('navigates with keyboard shortcuts', () => {
@@ -291,18 +398,22 @@ describe('GameViewer', () => {
     const { container } = renderViewer(game, '/games/test', { analysis, moveEvals });
 
     expect(screen.getByText('Analyzed · depth 12')).toBeInTheDocument();
-    expect(screen.getByText('82.4%')).toBeInTheDocument();
+    expect(screen.getByText('82.9%')).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Evaluation chart across 22 plies' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Key mistakes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your key mistakes' })).toBeInTheDocument();
     expect(screen.getByText('5. Bxf7+??')).toBeInTheDocument();
     expect(screen.queryByText('11 moves · 22 plies')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-classification-icon]')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Show on board' }));
     expect(screen.getByRole('img', { name: 'Chess board at 5. Bxf7+' })).toBeInTheDocument();
     expect(container.querySelector('[data-arrow="d2-d4"]')).toHaveAttribute('data-tone', 'best');
     expect(container.querySelector('[data-arrow="c4-f7"]')).toHaveAttribute('data-tone', 'mistake');
+    expect(
+      container.querySelector('[data-square="f7"] [data-classification-icon="blunder"]'),
+    ).toHaveTextContent('??');
     expect(screen.getByRole('group', { name: 'Best line' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'd4' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'd5' })).toBeInTheDocument();
@@ -311,8 +422,12 @@ describe('GameViewer', () => {
     expect(
       screen.getByRole('img', { name: 'Chess board at Best line · 5... d5' }),
     ).toBeInTheDocument();
+    expect(container.querySelector('[data-classification-icon]')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Back to game' }));
     expect(screen.getByRole('img', { name: 'Chess board at 5. Bxf7+' })).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-square="f7"] [data-classification-icon="blunder"]'),
+    ).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Mistakes · 1' }));
     expect(screen.getByText('1 move to review')).toBeInTheDocument();
@@ -320,8 +435,57 @@ describe('GameViewer', () => {
 
     await user.click(screen.getByRole('button', { name: 'Moves' }));
     expect(screen.getByText('11 moves · 22 plies')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Move navigation' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bxf7+' }).textContent).toContain('??');
-    expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('!');
+    expect(screen.getByRole('button', { name: 'Bxf7+' })).toHaveAccessibleDescription('Blunder');
+    expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('★');
+    expect(screen.getByRole('button', { name: 'e4' })).toHaveAccessibleDescription('Best');
+  });
+
+  it('filters mistakes, marks, arrows and stats to the user moves only', async () => {
+    const user = userEvent.setup();
+    const game = gameFrom(GAME_LOSS);
+    const { analysis, moveEvals } = analyzedGame(game, true);
+    const withOpponentBlunder = moveEvals.map((entry) =>
+      entry.ply === 2
+        ? {
+            ...entry,
+            classification: 'blunder' as const,
+            playedBest: false,
+            winPercentDrop: 45,
+            cpLoss: 450,
+            bestMove: 'g8f6',
+            bestMoveSan: 'Nf6',
+            bestLine: ['g8f6'],
+            tags: ['allowed_capture' as const],
+          }
+        : entry,
+    );
+    const { container } = renderViewer(game, '/games/test', {
+      analysis,
+      moveEvals: withOpponentBlunder,
+    });
+
+    expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mistakes ·/ })).not.toBeInTheDocument();
+    const summary = screen.getByLabelText('Your analysis summary');
+    expect(within(summary).getByText('100.0%')).toBeInTheDocument();
+    expect(within(summary).getAllByText('0')).toHaveLength(2);
+    expect(container.querySelector('[data-mistake-ply="2"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
+    expect(screen.getByRole('img', { name: 'Chess board at 1... e5' })).toBeInTheDocument();
+    expect(container.querySelector('[data-arrow="g8-f6"]')).toHaveAttribute('data-tone', 'best');
+    expect(container.querySelector('[data-arrow="e7-e5"]')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Moves' }));
+    expect(screen.getByRole('button', { name: 'e5' }).textContent).not.toContain('??');
+    expect(screen.getByRole('button', { name: 'e4' }).textContent).toContain('★');
+
+    await user.click(screen.getByRole('button', { name: 'Mistakes' }));
+    expect(screen.getByText('Your mistakes')).toBeInTheDocument();
+    expect(screen.queryByText('1... e5??')).not.toBeInTheDocument();
   });
 
   it('shows clean-game states in the review and mistakes tabs', async () => {
@@ -337,7 +501,9 @@ describe('GameViewer', () => {
     await user.click(screen.getByRole('button', { name: 'Mistakes' }));
     expect(screen.getByText('Clean game — 0 mistakes')).toBeInTheDocument();
     expect(
-      screen.getByText('No inaccuracies, mistakes, or blunders at this depth.'),
+      screen.getByText(
+        'None of your moves were flagged as inaccuracies, mistakes, misses, or blunders at this depth.',
+      ),
     ).toBeInTheDocument();
 
     const unanalyzed = gameFrom(GAME_DRAW);

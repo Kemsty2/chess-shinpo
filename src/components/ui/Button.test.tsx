@@ -111,10 +111,17 @@ describe('IconButton', () => {
 
 describe('SeverityBadge', () => {
   it.each<[Severity, string, string]>([
+    ['brilliant', 'Brilliant', '!!'],
+    ['great', 'Great', '!'],
+    ['tricky', 'Tricky', '!?'],
+    ['best', 'Best', '★'],
+    ['excellent', 'Excellent', '+'],
+    ['good', 'Good', '✓'],
+    ['book', 'Book', 'B'],
     ['inaccuracy', 'Inaccuracy', '?'],
     ['mistake', 'Mistake', '?!'],
+    ['miss', 'Miss', '×'],
     ['blunder', 'Blunder', '??'],
-    ['best', 'Best move', '✓'],
   ])('renders %s with label and symbol', (severity, label, symbol) => {
     render(<SeverityBadge severity={severity} />);
     const badge = screen.getByText(label).parentElement;
@@ -196,7 +203,7 @@ describe('Feedback and layout primitives', () => {
         action={<button type="button">Sync</button>}
       />,
     );
-    expect(screen.getByRole('heading', { name: 'No games yet' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'No games yet' })).toBeInTheDocument();
     expect(screen.getByText('Sync your games.')).toBeInTheDocument();
     expect(screen.getByTestId('icon')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sync' })).toBeInTheDocument();

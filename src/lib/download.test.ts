@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { downloadTextFile } from './download';
+import { downloadBlob, downloadTextFile } from './download';
 
 interface UrlControl {
   create?: typeof URL.createObjectURL;
@@ -88,6 +88,33 @@ describe('downloadTextFile', () => {
 
     const blob = create.mock.calls[0]?.[0];
     expect(blob?.type).toBe('text/plain');
+  });
+
+  it('downloads an existing blob with its own MIME type', () => {
+    const create = vi.fn<(blob: Blob) => string>();
+    create.mockReturnValue('blob:png');
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: create,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    });
+    let clicked: { href: string; download: string } | null = null;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked = { href: this.getAttribute('href') ?? '', download: this.download };
+    });
+
+    const blob = new Blob(['png-bytes'], { type: 'image/png' });
+    downloadBlob('board.png', blob);
+
+    expect(create).toHaveBeenCalledWith(blob);
+    expect(clicked).toEqual({ href: 'blob:png', download: 'board.png' });
   });
 
   it('throws a friendly error when downloads are unavailable', () => {

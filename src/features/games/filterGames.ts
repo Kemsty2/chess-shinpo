@@ -1,9 +1,13 @@
-import type { GameEntity, GameOutcome, TimeClass } from '../../db/database';
+import type { AnalysisEntity, GameEntity, GameOutcome, TimeClass } from '../../db/database';
+
+export type AnalysisFilter = 'all' | 'analyzed' | 'unanalyzed';
 
 export interface GameLibraryFilters {
   search: string;
   timeClass: TimeClass | 'all';
   outcome: GameOutcome | 'all';
+  /** Filter by completed analysis status; defaults to all. */
+  analysis?: AnalysisFilter;
   /** Local date in YYYY-MM-DD form, or empty for no lower bound. */
   fromDate: string;
   /** Local date in YYYY-MM-DD form, or empty for no upper bound. */
@@ -40,16 +44,31 @@ export function getOpponentUsername(game: GameEntity): string {
   return game.userColor === 'white' ? game.black.username : game.white.username;
 }
 
-export function filterGames(games: GameEntity[], filters: GameLibraryFilters): GameEntity[] {
+export function filterGames(
+  games: GameEntity[],
+  filters: GameLibraryFilters,
+  analysesById: ReadonlyMap<string, AnalysisEntity> = new Map<string, AnalysisEntity>(),
+): GameEntity[] {
   const search = filters.search.trim().toLowerCase();
   const fromSeconds = parseDateBoundarySeconds(filters.fromDate, false);
   const toSeconds = parseDateBoundarySeconds(filters.toDate, true);
+  const analysisFilter = filters.analysis ?? 'all';
 
   return games.filter((game) => {
     if (filters.timeClass !== 'all' && game.timeClass !== filters.timeClass) return false;
     if (filters.outcome !== 'all' && game.userOutcome !== filters.outcome) return false;
     if (fromSeconds !== null && game.endTime < fromSeconds) return false;
     if (toSeconds !== null && game.endTime > toSeconds) return false;
+
+    if (analysisFilter !== 'all') {
+      const analysis = analysesById.get(game.id);
+      const analyzed =
+        analysis !== undefined &&
+        analysis.status === 'done' &&
+        analysis.analyzedMoves >= analysis.totalMoves;
+      if (analysisFilter === 'analyzed' && !analyzed) return false;
+      if (analysisFilter === 'unanalyzed' && analyzed) return false;
+    }
 
     if (search !== '') {
       const haystack = [

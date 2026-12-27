@@ -1,5 +1,7 @@
-export function createAbortError(message = 'The operation was aborted.'): DOMException {
-  return new DOMException(message, 'AbortError');
+import { t } from '../i18n';
+
+export function createAbortError(message?: string): DOMException {
+  return new DOMException(message ?? t('common.engineErrors.aborted'), 'AbortError');
 }
 
 export function isAbortError(error: unknown): boolean {

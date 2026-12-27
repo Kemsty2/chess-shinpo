@@ -3,11 +3,11 @@ import { Button } from '../../components/ui/Button';
 import { Pill } from '../../components/ui/Pill';
 import { AlertIcon, ArrowRightIcon, CheckIcon } from '../../components/ui/icons';
 import type { UserColor } from '../../db/database';
+import { useI18n, type TranslationKey, type TranslationParams } from '../../i18n';
 import { isAbortError } from '../../lib/abort';
 import { importPgnFile, PgnImportError, type PgnImportResult } from './pgnImport';
 import {
   describeUnexpectedImportError,
-  plural,
   type ImportActionProps,
   type ImportBannerError,
 } from './importShared';
@@ -17,28 +17,33 @@ type ImportStatus = 'idle' | 'importing' | 'success' | 'info' | 'error';
 
 export type PgnImportPanelProps = ImportActionProps;
 
-const CHOOSE_FILE_ERROR = 'Choose a PGN file first.';
+type Translate = (key: TranslationKey, params?: TranslationParams) => string;
 
-function successMessage(result: PgnImportResult): string {
+function successMessage(result: PgnImportResult, t: Translate): string {
   if (result.imported === 0) {
-    const skipped = result.skipped > 0 ? ` (${result.skipped} skipped)` : '';
-    return `No standard games found in that PGN file${skipped}. Try another export or source.`;
+    const skipped =
+      result.skipped > 0 ? t('import.counts.skippedParenthetical', { count: result.skipped }) : '';
+    return t('import.pgn.noGames', { skipped });
   }
-  const skipped = result.skipped > 0 ? `, ${result.skipped} skipped` : '';
-  return (
-    `Imported ${result.imported} ${plural(result.imported, 'game', 'games')}${skipped}. ` +
-    `Library: ${result.totalGames} ${plural(result.totalGames, 'game', 'games')}.`
-  );
+  const skipped =
+    result.skipped > 0 ? t('import.counts.skippedSuffix', { count: result.skipped }) : '';
+  return t('import.pgn.summary', {
+    count: result.imported,
+    skipped,
+    total: t('import.counts.games', { count: result.totalGames }),
+  });
 }
 
 export function PgnImportPanel({
   analyzeGameId = null,
-  browseLabel = 'View library',
+  browseLabel,
   onOpenGame,
   onBrowseLibrary,
   onImported,
   onBusyChange,
 }: PgnImportPanelProps) {
+  const { t } = useI18n();
+  const resolvedBrowseLabel = browseLabel ?? t('import.actions.viewLibrary');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
@@ -89,7 +94,11 @@ export function PgnImportPanel({
     if (!file) {
       setStatus('error');
       setMessage(null);
-      setError({ kind: 'validation', message: CHOOSE_FILE_ERROR, retryable: false });
+      setError({
+        kind: 'validation',
+        message: t('import.validation.choosePgnFile'),
+        retryable: false,
+      });
       return;
     }
 
@@ -109,7 +118,7 @@ export function PgnImportPanel({
       });
       if (!mountedRef.current) return;
       setStatus(result.imported === 0 ? 'info' : 'success');
-      setMessage(successMessage(result));
+      setMessage(successMessage(result, t));
       if (result.imported > 0) onImported?.();
     } catch (importError) {
       if (!mountedRef.current || isAbortError(importError)) return;
@@ -119,7 +128,7 @@ export function PgnImportPanel({
       const message =
         importError instanceof PgnImportError
           ? importError.message
-          : describeUnexpectedImportError(importError, 'Could not import that PGN file.');
+          : describeUnexpectedImportError(importError, t('import.pgn.importFailed'));
       setStatus('error');
       setMessage(null);
       setError({
@@ -142,10 +151,10 @@ export function PgnImportPanel({
   const showInfo = status === 'info';
 
   return (
-    <section className={styles.panel} aria-label="Import PGN games">
+    <section className={styles.panel} aria-label={t('import.pgn.sectionLabel')}>
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         <div className={styles.field}>
-          <span className={styles.label}>PGN file</span>
+          <span className={styles.label}>{t('import.pgn.fileLabel')}</span>
           <div className={styles.inputRow}>
             <Button
               type="button"
@@ -153,10 +162,10 @@ export function PgnImportPanel({
               disabled={importing}
               onClick={() => fileInputRef.current?.click()}
             >
-              Choose PGN file
+              {t('import.actions.choosePgnFile')}
             </Button>
             <span className={styles.fileName} aria-live="polite">
-              {file ? file.name : 'No file selected'}
+              {file ? file.name : t('import.pgn.noFileSelected')}
             </span>
           </div>
           <input
@@ -164,21 +173,20 @@ export function PgnImportPanel({
             type="file"
             accept=".pgn,text/plain"
             className="sr-only"
-            aria-label="Choose PGN file"
+            aria-label={t('import.actions.choosePgnFile')}
             aria-describedby="pgn-file-help"
             tabIndex={-1}
             disabled={importing}
             onChange={handleFileChange}
           />
           <p id="pgn-file-help" className={styles.help}>
-            Export to PGN from En Croissant, Lichess or any chess app. Standard chess games only; up
-            to 5 MB.
+            {t('import.pgn.fileHelp')}
           </p>
         </div>
 
         <div className={styles.field}>
           <label htmlFor="pgn-username" className={styles.label}>
-            Your username (optional)
+            {t('import.pgn.usernameLabel')}
           </label>
           <input
             id="pgn-username"
@@ -186,7 +194,7 @@ export function PgnImportPanel({
             className={styles.input}
             value={username}
             onChange={(event) => handleUsernameChange(event.target.value)}
-            placeholder="e.g. alexmorgan"
+            placeholder={t('import.pgn.usernamePlaceholder')}
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
@@ -194,34 +202,33 @@ export function PgnImportPanel({
             aria-describedby="pgn-username-help"
           />
           <p id="pgn-username-help" className={styles.help}>
-            Used to match you as White or Black in each game. If it doesn&apos;t match, the fallback
-            side is used.
+            {t('import.pgn.usernameHelp')}
           </p>
         </div>
 
         <fieldset className={styles.rangeField} disabled={importing}>
-          <legend className={styles.label}>Fallback side</legend>
+          <legend className={styles.label}>{t('import.pgn.fallbackLegend')}</legend>
           <div className={styles.pillRow}>
             <Pill
               active={fallbackColor === 'white'}
               disabled={importing}
               onClick={() => handleFallbackColor('white')}
             >
-              White
+              {t('common.colors.white')}
             </Pill>
             <Pill
               active={fallbackColor === 'black'}
               disabled={importing}
               onClick={() => handleFallbackColor('black')}
             >
-              Black
+              {t('common.colors.black')}
             </Pill>
           </div>
         </fieldset>
 
         <div>
           <Button type="submit" loading={importing} disabled={importing}>
-            {importing ? 'Importing…' : 'Import PGN games'}
+            {importing ? t('import.actions.importing') : t('import.actions.importPgn')}
           </Button>
         </div>
 
@@ -234,12 +241,12 @@ export function PgnImportPanel({
                 <div className={styles.bannerActions}>
                   {error.retryable && (
                     <Button variant="secondary" size="sm" onClick={() => void runImport()}>
-                      Try again
+                      {t('import.actions.tryAgain')}
                     </Button>
                   )}
                   {error.kind === 'import' && onBrowseLibrary && (
                     <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
-                      {browseLabel}
+                      {resolvedBrowseLabel}
                     </Button>
                   )}
                 </div>
@@ -266,12 +273,12 @@ export function PgnImportPanel({
                       iconRight={<ArrowRightIcon />}
                       onClick={() => onOpenGame(analyzeGameId)}
                     >
-                      Analyze next game
+                      {t('import.actions.analyzeNextGame')}
                     </Button>
                   )}
                   {onBrowseLibrary && (
                     <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
-                      {browseLabel}
+                      {resolvedBrowseLabel}
                     </Button>
                   )}
                 </div>
@@ -279,7 +286,7 @@ export function PgnImportPanel({
               {showInfo && onBrowseLibrary && (
                 <div className={styles.bannerActions}>
                   <Button variant="secondary" size="sm" onClick={onBrowseLibrary}>
-                    {browseLabel}
+                    {resolvedBrowseLabel}
                   </Button>
                 </div>
               )}

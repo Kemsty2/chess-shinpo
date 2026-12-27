@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import {
   db as defaultDb,
   type ChessShinpoDB,
@@ -32,7 +33,7 @@ export async function saveUsername(
 ): Promise<ProfileEntity> {
   const username = normalizeUsername(rawUsername);
   if (!isValidChesscomUsername(username)) {
-    throw new Error('Invalid chess.com username');
+    throw new Error(t('common.errors.invalidChesscomUsername'));
   }
 
   const existing = await db.profile.get('local');
@@ -54,7 +55,7 @@ export async function saveLichessUsername(
 ): Promise<ProfileEntity> {
   const username = normalizeUsername(rawUsername);
   if (!isValidLichessUsername(username)) {
-    throw new Error('Invalid Lichess username');
+    throw new Error(t('common.errors.invalidLichessUsername'));
   }
 
   const existing = await db.profile.get('local');
@@ -154,6 +155,38 @@ export async function listAllGames(db: ChessShinpoDB = defaultDb): Promise<GameE
 export async function listLibraryGames(db: ChessShinpoDB = defaultDb): Promise<GameEntity[]> {
   const rows = await db.games.toArray();
   return rows.sort((a, b) => b.endTime - a.endTime || a.id.localeCompare(b.id));
+}
+
+export interface AdjacentGames {
+  /** 0-based position of the current game in the newest-first library list. */
+  index: number;
+  total: number;
+  /** Next newer game in the library list, if any. */
+  newer: GameEntity | null;
+  /** Next older game in the library list, if any. */
+  older: GameEntity | null;
+}
+
+/** Finds the newer/older neighbors of a game within a newest-first list. */
+export function findAdjacentGames(
+  games: readonly GameEntity[],
+  gameId: string,
+): AdjacentGames | null {
+  const index = games.findIndex((game) => game.id === gameId);
+  if (index < 0) return null;
+  return {
+    index,
+    total: games.length,
+    newer: index > 0 ? (games[index - 1] ?? null) : null,
+    older: index + 1 < games.length ? (games[index + 1] ?? null) : null,
+  };
+}
+
+export async function getAdjacentGames(
+  gameId: string,
+  db: ChessShinpoDB = defaultDb,
+): Promise<AdjacentGames | null> {
+  return findAdjacentGames(await listLibraryGames(db), gameId);
 }
 
 export async function getLibraryGameCount(db: ChessShinpoDB = defaultDb): Promise<number> {

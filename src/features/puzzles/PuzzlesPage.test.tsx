@@ -1,13 +1,20 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../db/database';
-import { saveAnalysis, saveMoveEvals } from '../../db/analysisRepositories';
-import { listReviewEvents, listPuzzles } from '../../db/puzzleRepositories';
+import { syncPuzzlesFromAnalyses } from '../../db/puzzleRepositories';
 import { saveUsername, upsertGames } from '../../db/repositories';
-import { makeAnalysis, makeGame, makeMove, makePuzzle } from '../../test/fixtures/puzzles';
+import { makeGame, makePuzzle } from '../../test/fixtures/puzzles';
 import { PuzzlesPage } from './PuzzlesPage';
+
+vi.mock('../../db/puzzleRepositories', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../db/puzzleRepositories')>();
+  return {
+    ...actual,
+    syncPuzzlesFromAnalyses: vi.fn(actual.syncPuzzlesFromAnalyses),
+  };
+});
 
 async function clearDb() {
   await db.transaction(
@@ -24,35 +31,6 @@ async function clearDb() {
   );
 }
 
-async function seedAnalyzedGame() {
-  const game = makeGame();
-  await upsertGames([game], db);
-  await saveAnalysis(makeAnalysis({ gameId: game.id }), db);
-  await saveMoveEvals(
-    [
-      makeMove({
-        gameId: game.id,
-        ply: 9,
-        moveNumber: 5,
-        color: 'w',
-        san: 'c4',
-        uci: 'c2c4',
-        from: 'c2',
-        to: 'c4',
-        bestMove: 'd2d4',
-        bestMoveSan: 'd4',
-        bestLine: ['d2d4', 'd7d5'],
-        classification: 'blunder',
-        tags: ['missed_capture'],
-        winPercentDrop: 42,
-        cpLoss: 440,
-      }),
-    ],
-    db,
-  );
-  return game;
-}
-
 function GameDetailProbe() {
   const location = useLocation();
   return (
@@ -63,12 +41,18 @@ function GameDetailProbe() {
   );
 }
 
+function LocationMarker() {
+  const location = useLocation();
+  return <div>{`Location: ${location.pathname}${location.search}`}</div>;
+}
+
 function renderPuzzles(path = '/puzzles') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/" element={<div>Home marker</div>} />
         <Route path="/puzzles" element={<PuzzlesPage />} />
+        <Route path="/puzzles/play" element={<LocationMarker />} />
         <Route path="/games" element={<div>Games marker</div>} />
         <Route path="/games/:gameId" element={<GameDetailProbe />} />
         <Route path="/lessons" element={<div>Lessons marker</div>} />
@@ -78,6 +62,7 @@ function renderPuzzles(path = '/puzzles') {
 }
 
 beforeEach(async () => {
+  vi.mocked(syncPuzzlesFromAnalyses).mockClear();
   await clearDb();
 });
 
@@ -112,141 +97,53 @@ describe('PuzzlesPage', () => {
     );
   });
 
-  it('builds puzzles from analyzed games and records a solved review', async () => {
-    const user = userEvent.setup();
-    await seedAnalyzedGame();
-    renderPuzzles();
-
-    expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
-    expect(screen.getByText('Puzzle 1 of 1')).toBeInTheDocument();
-    expect(screen.getByText(/From your game vs\. danielk · Move 5/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Missed capture' })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
-    expect(screen.getByRole('button', { name: 'd4, empty' })).toHaveAttribute('data-legal', 'true');
-    await user.click(screen.getByRole('button', { name: 'd4, empty' }));
-
-    expect(await screen.findByRole('heading', { name: 'Correct' })).toBeInTheDocument();
-    expect(screen.getByText('Best line: d4 d5')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show best move' })).not.toBeInTheDocument();
-    const arrow = document.querySelector('[data-arrow="d2-d4"]');
-    expect(arrow).toHaveAttribute('data-tone', 'best');
-    expect(document.querySelector('[data-tone="mistake"]')).toBeNull();
-
-    await waitFor(async () => {
-      expect(await db.reviewEvents.count()).toBe(1);
-    });
-    const [stored] = await listPuzzles(db);
-    expect(stored).toMatchObject({ timesSolved: 1, timesFailed: 0, lastResult: 'solved' });
-    expect(stored?.dueAt).toBeGreaterThan(Date.now());
-    const [event] = await listReviewEvents(db);
-    expect(event).toMatchObject({ result: 'solved', theme: 'missed_capture' });
-
-    await user.click(screen.getByRole('button', { name: 'See results' }));
-    expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument();
-    expect(screen.getByText('Solved 1 of 1.')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Back to puzzles' }));
-    expect(await screen.findByRole('heading', { name: "You're caught up" })).toBeInTheDocument();
-  });
-
-  it('shows the played move and best move after a wrong answer', async () => {
-    const user = userEvent.setup();
-    await seedAnalyzedGame();
-    renderPuzzles();
-
-    await screen.findByRole('heading', { name: 'White to play' });
-    await user.click(screen.getByRole('button', { name: 'c2, white pawn' }));
-    await user.click(screen.getByRole('button', { name: 'c4, empty' }));
-
-    expect(
-      await screen.findByRole('heading', { name: 'Not quite — best was 5. d4' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('You played 5. c4.')).toBeInTheDocument();
-    expect(document.querySelector('[data-arrow="d2-d4"]')).toHaveAttribute('data-tone', 'best');
-    expect(document.querySelector('[data-arrow="c2-c4"]')).toHaveAttribute('data-tone', 'mistake');
-    expect(screen.getByText('Best line: d4 d5')).toBeInTheDocument();
-
-    await waitFor(async () => {
-      expect(await listReviewEvents(db)).toHaveLength(1);
-    });
-    const [event] = await listReviewEvents(db);
-    expect(event).toMatchObject({ result: 'failed' });
-    const [stored] = await listPuzzles(db);
-    expect(stored).toMatchObject({ timesFailed: 1, lapses: 1, lastResult: 'failed' });
-
-    await user.click(screen.getByRole('button', { name: 'See results' }));
-    expect(screen.getByText('Solved 0 of 1.')).toBeInTheDocument();
-  });
-
-  it('lets the learner reveal the best move as a missed puzzle', async () => {
-    const user = userEvent.setup();
-    await db.puzzles.put(makePuzzle({ dueAt: Date.now() - 1000 }));
-    renderPuzzles();
-
-    await screen.findByRole('heading', { name: 'White to play' });
-    await user.click(screen.getByRole('button', { name: 'Show best move' }));
-
-    expect(await screen.findByRole('heading', { name: 'Best move: 5. d4' })).toBeInTheDocument();
-    expect(document.querySelector('[data-arrow="d2-d4"]')).toHaveAttribute('data-tone', 'best');
-    expect(document.querySelector('[data-tone="mistake"]')).toBeNull();
-
-    await waitFor(async () => {
-      expect(await listReviewEvents(db)).toHaveLength(1);
-    });
-    expect((await listReviewEvents(db))[0]?.result).toBe('failed');
-  });
-
-  it('walks a multi-puzzle session with progress and a final summary', async () => {
+  it('shows the due overview and opens the puzzle page with Start puzzles', async () => {
     const user = userEvent.setup();
     const now = Date.now();
     await db.puzzles.bulkPut([
       makePuzzle({
-        id: 'a',
-        ply: 9,
-        moveNumber: 5,
+        id: 'due',
         dueAt: now - 1000,
-        winPercentDrop: 40,
         theme: 'missed_capture',
         themes: ['missed_capture'],
       }),
       makePuzzle({
-        id: 'b',
+        id: 'later',
         ply: 11,
-        moveNumber: 6,
-        dueAt: now - 1000,
-        winPercentDrop: 20,
-        bestMove: 'e2e4',
-        bestMoveSan: 'e4',
-        bestLine: ['e2e4'],
-        playedMove: 'g1f3',
-        playedMoveSan: 'Nf3',
+        dueAt: now + 100_000,
         theme: 'positional',
         themes: ['positional'],
-        tags: [],
       }),
     ]);
-    renderPuzzles();
 
-    expect(await screen.findByText('Puzzle 1 of 2')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'White to play' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'd2, white pawn' }));
-    await user.click(screen.getByRole('button', { name: 'd4, empty' }));
-    await screen.findByRole('heading', { name: 'Correct' });
-    await user.click(screen.getByRole('button', { name: 'Next puzzle' }));
+    const first = renderPuzzles();
+    expect(await screen.findByRole('heading', { name: '1 puzzle ready' })).toBeInTheDocument();
+    const filter = screen.getByRole('group', { name: 'Filter puzzles by theme' });
+    expect(within(filter).getByRole('button', { name: 'All themes 1 due' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      within(filter).getByRole('button', { name: 'Missed capture 1 due' }),
+    ).toBeInTheDocument();
+    expect(
+      within(filter).getByRole('button', { name: 'Positional play 0 due' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Total').nextElementSibling).toHaveTextContent('2');
+    expect(screen.getByText('Themes').nextElementSibling).toHaveTextContent('2');
 
-    expect(await screen.findByText('Puzzle 2 of 2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Positional play' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'e2, white pawn' }));
-    await user.click(screen.getByRole('button', { name: 'e4, empty' }));
-    await screen.findByRole('heading', { name: 'Correct' });
-    await user.click(screen.getByRole('button', { name: 'See results' }));
+    await user.click(screen.getByRole('button', { name: 'Start puzzles' }));
+    expect(screen.getByText('Location: /puzzles/play')).toBeInTheDocument();
+    first.unmount();
 
-    expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument();
-    expect(screen.getByText('Solved 2 of 2.')).toBeInTheDocument();
-    await waitFor(async () => {
-      expect(await db.reviewEvents.count()).toBe(2);
-    });
+    renderPuzzles('/puzzles?theme=missed_capture');
+    expect(await screen.findByRole('heading', { name: '1 puzzle ready' })).toBeInTheDocument();
+    expect(screen.getByText(/Practice missed capture positions/)).toBeInTheDocument();
+    expect(screen.getByText('Due').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Total').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Themes').nextElementSibling).toHaveTextContent('1');
+    await user.click(screen.getByRole('button', { name: 'Start puzzles' }));
+    expect(screen.getByText('Location: /puzzles/play?theme=missed_capture')).toBeInTheDocument();
   });
 
   it('shows caught-up and theme-filtered empty states', async () => {
@@ -271,11 +168,19 @@ describe('PuzzlesPage', () => {
       await screen.findByRole('heading', { name: 'No puzzles due in this theme' }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show all themes' }));
-    expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '1 puzzle ready' })).toBeInTheDocument();
     const filter = screen.getByRole('group', { name: 'Filter puzzles by theme' });
-    expect(within(filter).getByRole('button', { name: 'All themes' })).toHaveAttribute(
+    expect(within(filter).getByRole('button', { name: 'All themes 1 due' })).toHaveAttribute(
       'aria-pressed',
       'true',
+    );
+    expect(within(filter).getByRole('button', { name: 'Missed capture 1 due' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(within(filter).getByRole('button', { name: 'Positional play 0 due' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
     );
     unmount();
 
@@ -285,5 +190,23 @@ describe('PuzzlesPage', () => {
     expect(await screen.findByRole('heading', { name: "You're caught up" })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Browse lessons' }));
     expect(screen.getByText('Lessons marker')).toBeInTheDocument();
+  });
+
+  it('keeps cached puzzles usable when refreshing the library fails', async () => {
+    const user = userEvent.setup();
+    await db.puzzles.put(makePuzzle({ id: 'cached', dueAt: Date.now() - 1000 }));
+    vi.mocked(syncPuzzlesFromAnalyses).mockRejectedValueOnce(
+      new Error('Could not rebuild puzzles.'),
+    );
+
+    renderPuzzles();
+
+    expect(await screen.findByRole('heading', { name: '1 puzzle ready' })).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't refresh puzzles: Could not rebuild puzzles.");
+
+    await user.click(within(alert).getByRole('button', { name: 'Retry refresh' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(await screen.findByRole('heading', { name: '1 puzzle ready' })).toBeInTheDocument();
   });
 });

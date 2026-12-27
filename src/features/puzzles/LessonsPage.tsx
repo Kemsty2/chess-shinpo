@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback';
 import { PuzzleIcon } from '../../components/ui/icons';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ProgressBar } from '../../components/ui/ProgressBar';
+import { useI18n } from '../../i18n';
 import { formatDateTime } from '../games/format';
 import { useNextStep } from '../games/useNextStep';
 import { THEME_LESSONS } from './lessonContent';
@@ -15,6 +16,7 @@ import { usePuzzleLibrary } from './usePuzzleLibrary';
 import styles from './Lessons.module.css';
 
 export function LessonsPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { puzzles, now, loading, error, retry } = usePuzzleLibrary();
   const summaries = puzzles ? summarizeThemes(puzzles, now) : [];
@@ -27,9 +29,9 @@ export function LessonsPage() {
   const header = (
     <>
       <PageHeader
-        overline="Themes"
-        title="Lessons"
-        description="The mistakes you repeat, grouped into themes with examples from your games."
+        overline={t('puzzles.lessonsPage.overline')}
+        title={t('puzzles.lessonsPage.title')}
+        description={t('puzzles.lessonsPage.description')}
       />
       <PracticeTabs />
     </>
@@ -40,7 +42,7 @@ export function LessonsPage() {
       <div className={styles.page}>
         {header}
         <div className={styles.loadingBlock} role="status">
-          <span className="sr-only">Loading lessons…</span>
+          <span className="sr-only">{t('puzzles.lessonsPage.loading')}</span>
           <Skeleton width="42%" height={18} />
           <Skeleton width="100%" height={160} />
         </div>
@@ -53,9 +55,9 @@ export function LessonsPage() {
       <div className={styles.page}>
         {header}
         <ErrorState
-          title="Couldn't prepare lessons"
+          title={t('puzzles.lessonsPage.errorTitle')}
           description={error}
-          retryLabel="Try again"
+          retryLabel={t('puzzles.errors.tryAgain')}
           onRetry={retry}
         />
       </div>
@@ -68,8 +70,8 @@ export function LessonsPage() {
         {header}
         <EmptyState
           icon={<PuzzleIcon />}
-          title="No lessons yet"
-          description="Analyze a game and your mistakes will be grouped into lessons by theme."
+          title={t('puzzles.lessonsPage.emptyTitle')}
+          description={t('puzzles.lessonsPage.emptyDescription')}
           action={
             nextStep ? (
               <Button variant="accent" onClick={() => navigate(nextStep.href)}>
@@ -77,7 +79,7 @@ export function LessonsPage() {
               </Button>
             ) : nextStepError ? (
               <Button variant="secondary" onClick={() => navigate('/games')}>
-                Open games
+                {t('puzzles.actions.openGames')}
               </Button>
             ) : undefined
           }
@@ -89,7 +91,7 @@ export function LessonsPage() {
   return (
     <div className={styles.page}>
       {header}
-      <ul className={styles.lessonList} aria-label="Lesson themes">
+      <ul className={styles.lessonList} aria-label={t('puzzles.lessonsPage.listLabel')}>
         {summaries.map((summary) => {
           const lesson = THEME_LESSONS[summary.theme];
           const label = THEME_LABELS[summary.theme];
@@ -99,22 +101,31 @@ export function LessonsPage() {
                 <div className={styles.lessonHead}>
                   <span className={styles.kicker}>{lesson.overline}</span>
                   <Chip tone={summary.dueCount > 0 ? 'coral' : 'neutral'}>
-                    {summary.dueCount > 0 ? `${summary.dueCount} due` : 'Caught up'}
+                    {summary.dueCount > 0
+                      ? t('puzzles.lessonsPage.dueCount', { count: summary.dueCount })
+                      : t('puzzles.lessonsPage.caughtUp')}
                   </Chip>
                 </div>
                 <h2 className={styles.lessonTitle}>{label}</h2>
                 <p className={styles.lessonConcept}>{lesson.concept}</p>
                 <div className={styles.lessonStats}>
+                  <span>{t('puzzles.lessonsPage.mistakeCount', { count: summary.count })}</span>
                   <span>
-                    {summary.count} {summary.count === 1 ? 'mistake' : 'mistakes'}
+                    {t('puzzles.lessonsPage.avgLoss', {
+                      value: Math.round(summary.averageDrop),
+                    })}
                   </span>
-                  <span>{Math.round(summary.averageDrop)}% avg loss</span>
                 </div>
-                <ProgressBar value={summary.mastery} label={`${label} mastery`} />
+                <ProgressBar
+                  value={summary.mastery}
+                  label={t('puzzles.lessonsPage.masteryLabel', { theme: label })}
+                />
                 <span className={styles.lessonFoot}>
                   {summary.lastDrilledAt !== null
-                    ? `Last drilled ${formatDateTime(summary.lastDrilledAt)}`
-                    : 'Not drilled yet'}
+                    ? t('puzzles.lessonsPage.lastDrilled', {
+                        date: formatDateTime(summary.lastDrilledAt),
+                      })
+                    : t('puzzles.lessonsPage.notDrilled')}
                 </span>
               </Link>
             </li>

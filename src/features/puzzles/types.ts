@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { MistakeTag } from '../analysis/types';
 
 export type PuzzleTheme =
@@ -18,12 +19,24 @@ export const PUZZLE_THEMES: readonly PuzzleTheme[] = [
 ];
 
 export const THEME_LABELS: Record<PuzzleTheme, string> = {
-  missed_mate: 'Missed mate',
-  allowed_mate: 'Allowed mate',
-  missed_capture: 'Missed capture',
-  allowed_capture: 'Allowed capture',
-  missed_fork: 'Missed fork',
-  positional: 'Positional play',
+  get missed_mate() {
+    return t('common.themes.missed_mate');
+  },
+  get allowed_mate() {
+    return t('common.themes.allowed_mate');
+  },
+  get missed_capture() {
+    return t('common.themes.missed_capture');
+  },
+  get allowed_capture() {
+    return t('common.themes.allowed_capture');
+  },
+  get missed_fork() {
+    return t('common.themes.missed_fork');
+  },
+  get positional() {
+    return t('common.themes.positional');
+  },
 };
 
 export function isPuzzleTheme(value: string | null | undefined): value is PuzzleTheme {

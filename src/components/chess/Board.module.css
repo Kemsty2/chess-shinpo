@@ -34,7 +34,16 @@
   font: inherit;
   color: inherit;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
+}
+
+.dragging {
+  z-index: 4;
+  cursor: grabbing;
+}
+
+.dragging .piece {
+  opacity: 0.82;
 }
 
 .squareButton:focus-visible {
@@ -88,6 +97,73 @@
   transform: translateY(-2%);
   pointer-events: none;
   user-select: none;
+}
+
+.classificationIcon {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  z-index: 5;
+  display: inline-grid;
+  place-items: center;
+  min-width: clamp(16px, 3.6cqw, 24px);
+  height: clamp(16px, 3.6cqw, 24px);
+  padding: 0 3px;
+  border: 1.5px solid var(--surface);
+  border-radius: var(--radius-full);
+  background: var(--classification-color);
+  color: var(--surface);
+  font-family: var(--font-ui);
+  font-size: clamp(8px, 1.9cqw, 12px);
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+  user-select: none;
+}
+
+.iconBrilliant {
+  --classification-color: var(--brilliant);
+}
+
+.iconGreat {
+  --classification-color: var(--great);
+}
+
+.iconTricky {
+  --classification-color: var(--tricky);
+}
+
+.iconBest {
+  --classification-color: var(--best);
+}
+
+.iconExcellent {
+  --classification-color: var(--excellent);
+}
+
+.iconGood {
+  --classification-color: var(--good);
+}
+
+.iconBook {
+  --classification-color: var(--book);
+}
+
+.iconInaccuracy {
+  --classification-color: var(--inaccuracy);
+}
+
+.iconMistake {
+  --classification-color: var(--mistake);
+}
+
+.iconMiss {
+  --classification-color: var(--miss);
+}
+
+.iconBlunder {
+  --classification-color: var(--blunder);
 }
 
 .white {

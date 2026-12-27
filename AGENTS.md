@@ -30,9 +30,10 @@ Notes:
 
 - `npm run e2e` starts its own `vite preview` on `127.0.0.1:4173`; tests cover shell navigation,
   theme toggle, mobile bottom nav, offline shell reload, a mocked chess.com sync → filter →
-  game viewer flow, real Stockfish analysis/review, and the analyze → puzzle trainer → lessons →
-  progress persistence flow. Do not run two preview/e2e/dev servers for this project
-  simultaneously — Vite's command lock rejects a second server unless you pass `--bypass-lock`.
+  game viewer flow, real Stockfish analysis/review, real Stockfish batch analysis, and the
+  analyze → puzzle trainer → lessons → progress persistence flow. Do not run two
+  preview/e2e/dev servers for this project simultaneously — Vite's command lock rejects a
+  second server unless you pass `--bypass-lock`.
 - On this Windows machine, if the `npm` shim is unavailable in bash, run
   `node "C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js" run <script>`.
 
@@ -52,9 +53,16 @@ Notes:
 docs/design/           DESIGN.md, design-tokens.json, tokens.css, design-preview.html
 public/                favicon.svg, icons/ (192, 512, maskable 512, apple-touch 180),
                        engine/ (Stockfish 19 lite single-threaded WASM + GPLv3 notice)
-server/                chesscom-proxy.ts, lichess-proxy.ts + tests (allowlisted fetch proxies)
+server/                chesscom-proxy.ts, lichess-proxy.ts, vercel-request.ts + tests
+                       (allowlisted fetch proxies and Vercel request normalization)
+api/chesscom/player/[username]/games/archives.ts
+api/chesscom/player/[username]/games/[year]/[month].ts
+api/lichess/games/user/[username].ts   Vercel Function route adapters for the proxies
 functions/api/chesscom/[[path]].ts   Cloudflare Pages Function adapter for chess.com proxy
 functions/api/lichess/[[path]].ts    Cloudflare Pages Function adapter for Lichess proxy
+vercel.json            Vercel build/output, SPA fallback, cache and security headers
+.vercelignore          Files excluded from Vercel CLI uploads
+.github/workflows/ci.yml   GitHub Actions CI on main (format, verify, build, Playwright E2E)
 src/
   app/                 AppShell, theme provider/toggle, routing shell styles
   components/
@@ -69,11 +77,12 @@ src/
     import/            chess.com client + mapper + sync + SyncPanel, Lichess client +
                        mapper + syncLichess + LichessSyncPanel, PGN importer +
                        PgnImportPanel, ImportPanel (Chess.com/Lichess/PGN tabs)
-    games/             GamesPage (library + filters), GameDetailPage (live game/analysis/
-                       settings query), GameViewer, MoveList (classification marks), pgn
-                       parser, formatting helpers
+    games/             GamesPage (library + filters + batch selection), BatchAnalysisPanel,
+                       GameDetailPage (live game/analysis/settings query), GameViewer,
+                       MoveList (classification marks), pgn parser, formatting helpers
     analysis/          Stockfish WASM worker wrapper, UCI/FEN helpers, eval math,
-                       classification, mistake tags, resumable analyzeGame pipeline
+                       classification, mistake tags, resumable analyzeGame pipeline,
+                       batchAnalysis runner + concurrency/provider/context + useGameBatchAnalysis
     review/            review helpers (eval formatting/series, best lines, mistake copy),
                        useGameAnalysis, ReviewPanel (trigger/progress/cancel/resume, stats,
                        chart), EvalBar, EvalChart, MistakeCard, LineViewer
@@ -85,6 +94,8 @@ src/
     settings/          settings model/validation, useSettings, SettingsPage,
                        BackupSection (JSON export/import), StorageSection (persistent
                        storage), ClearDataSection, backup.ts, storage.ts
+  i18n/                typed i18n runtime: en source catalog, fr catalog, persisted locale,
+                       useI18n() hook and non-hook t() for pure helpers
   lib/                 shared helpers (abort errors, downloadTextFile)
   pages/               HomePage + 404
   styles/              fonts.css, tokens.css, global.css
@@ -103,7 +114,10 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
     `/api/chesscom/player/{username}/games/archives` and `.../games/YYYY/MM` only, GET only,
     with a server-side `User-Agent` and 10s timeout.
   - Local dev/preview: Vite plugin middleware in `vite.config.ts`.
-  - Production adapter: `functions/api/chesscom/[[path]].ts` (Cloudflare Pages Function).
+  - Production adapters: `functions/api/chesscom/[[path]].ts` (Cloudflare Pages Function) and the
+    `api/chesscom/player/[username]/games/...` route files (Vercel Functions); both delegate to
+    the shared handler so the allowlist stays identical. Keep `.js` import extensions in `api/`
+    files because Vercel runs them as Node ESM without bundling local imports.
   - Never widen the proxy into an open proxy. Validate upstream archive URLs
     (`assertChesscomArchiveUrl`) and proxy paths (`assertProxyArchiveUrl`).
 - **Lichess API also goes through our proxy.** The client calls same-origin `/api/lichess/...`.
@@ -112,8 +126,9 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
     requires `since`; `max` defaults to and is capped at 1000; upstream responses capped at
     10 MB), fixed upstream NDJSON options (`pgnInJson=true`, `opening=true`, `finished=true`,
     clocks/evals off), server-side `User-Agent`, 15s timeout, `no-store`.
-  - Local dev/preview: Vite plugin middleware in `vite.config.ts`; production adapter:
-    `functions/api/lichess/[[path]].ts`. Never widen it into an open proxy.
+  - Local dev/preview: Vite plugin middleware in `vite.config.ts`; production adapters:
+    `functions/api/lichess/[[path]].ts` (Cloudflare) and `api/lichess/games/user/[username].ts`
+    (Vercel). Never widen it into an open proxy.
 - **Local-first storage:** profile, games, and synced-month records live in IndexedDB via Dexie
   (`src/db/database.ts`, `src/db/repositories.ts`). No server-side user data. `GameEntity.source`
   (`chesscom | lichess | pgn`, optional for legacy rows) tags each game; `ProfileEntity` can hold
@@ -147,15 +162,47 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   normalized FEN + depth in `evalCache`, and persist each analyzed move + analysis progress as
   it completes. `analyzeGame` skips completed same-depth analyses, resumes cancelled/failed runs
   from saved rows/cache, marks aborts `cancelled` (game stays `pending`), and marks failures
-  `failed`. Classification defaults: win% drop 10 / 20 / 30 → inaccuracy / mistake / blunder;
-  engine best move is always `best`; tags only apply to inaccuracy/mistake/blunder. Move rows
-  persist the best-play `bestLine` (engine PV in UCI) for the review line viewer.
+  `failed`. Classification labels: `brilliant`, `great`, `tricky`, `best`, `excellent`, `good`,
+  `book`, `inaccuracy`, `mistake`, `miss`, `blunder`. Win% drop thresholds default to
+  excellent 2 / inaccuracy 10 / mistake 20 / miss 25 / blunder 30; Book uses a compact built-in
+  opening book, Miss detects missed wins/mates, and Brilliant/Great/Tricky use chess.js tactical
+  heuristics (sacrifice, fork/material gain/promotion, safe sacrifice/fork). Tags only apply to
+  severe moves (inaccuracy/mistake/miss/blunder). Move rows persist the best-play `bestLine`
+  (engine PV in UCI) for the review line viewer. Analysis summaries (`accuracy`, `averageCpLoss`,
+  `counts`) are computed from the library user's moves only; all move rows are still stored for
+  evaluation charts and best lines.
+- **Batch analysis:** `BatchAnalysisProvider` (`features/analysis/BatchAnalysisProvider.tsx` +
+  `batchAnalysisContext.ts`) wraps `AppRoutes` so a batch keeps running across page navigation
+  and exposes its state to `GamesPage` and the AppShell running indicator. `GamesPage` toggles
+  selection mode (row checkboxes, select page/unanalyzed, depth picker, live progress with a
+  coarse live region, cancel, result/failure summary) and shows per-row status via
+  `analysisStatusLabel` (persisted `running` rows read as paused unless the active batch is on
+  that game). `analyzeGameBatch` (`features/analysis/batchAnalysis.ts`) runs up to
+  `pickBatchConcurrency()` (max 3) games in parallel with an engine pool, wraps each game's
+  metadata reads and run in per-game error handling, and skips games whose analysis is complete
+  and matches depth + thresholds (including parsed-move and move-row integrity via shared
+  `isGameAnalysisUpToDate`) unless `force` is set. On abort it marks only the in-flight games
+  `cancelled`; unstarted games remain untouched so a later batch resumes them.
+  `useGameBatchAnalysis` owns the worker pool/abort lifecycle and disposes every engine on
+  unmount. Library analysis filter (`All | Analyzed | Not analyzed`) is implemented in
+  `filterGames` using the persisted analyses map; "Select unanalyzed" checks persisted completion
+  at the chosen depth and thresholds.
 - **Game review:** `GameDetailPage` live-queries the game, its `analyses` row and `moveEvals`;
   `GameViewer` defaults to the Review tab (analyze CTA when missing, progress/cancel/resume,
   accuracy stats, eval chart, mistake cards), with Moves (classification marks) and Mistakes
-  tabs. Selecting a move highlights the best move (green arrow) and the played severe mistake
-  (red arrow) on the board; best-line tokens can preview positions on the board. Stored evals
-  are side-to-move POV; `features/review/review.ts` converts to White POV for the eval bar/chart.
+  tabs. Mistake cards, the Mistakes tab, mistake counts/accuracy stats (`summarizeMovesForSide`),
+  error chart markers, move-list marks and the red mistake arrow are scoped to the user's color;
+  opponent rows remain in moveEvals for the eval chart and best-line previews. Selecting a move
+  highlights the best move (green arrow) and the user's played severe mistake (red arrow) on the
+  board; best-line tokens can preview positions on the board. Stored evals are side-to-move POV;
+  `features/review/review.ts` converts to White POV for the eval bar/chart.
+- **Games page UX:** library filters live in a single filter card with search plus a mobile
+  Filters disclosure (advanced filter count badge, `aria-expanded`/`aria-controls`), active-filter
+  Clear button, and analysis count summary. Game rows show result/opponent meta, date/color and a
+  compact status chip (not analyzed / analyzed / paused / failed / analyzing) with a compact
+  mobile row layout and inset focus ring; touch targets are 44px. Batch-related tests in
+  `GamesPage.test.tsx` run the real local pipeline and raise the file's Vitest timeout via
+  `vi.setConfig`.
 - **Puzzles & spaced repetition:** `analyzeGame` rebuilds a game's puzzles from completed
   analysis (`syncPuzzlesForGame`), so `puzzles` rows are derived data keyed `${gameId}:${ply}`;
   unchanged puzzles keep their scheduling, changed ones reset. Only the user's severe moves
@@ -193,6 +240,12 @@ reviewEvents, settings`; `evalCache` is excluded and cleared on import. New opti
   `importBackupFile` strictly validate every row and strip unknown fields; `applyBackup`
   replaces local data in one transaction after confirmation; `clearAllData` clears every table.
   Export/import goes through `downloadTextFile` (Blob + anchor) and a hidden file input.
+- **Localization:** all user-facing copy goes through `src/i18n` (`useI18n()` in components,
+  non-hook `t()` in pure helpers). English (`en`) is the source catalog; French (`fr`) is
+  type-checked against its shape. The language selector lives in Settings and persists under
+  `chess-shinpo:locale`, updating `<html lang>`. To add a language, create
+  `src/i18n/locales/<code>/`, register it in `src/i18n/runtime.ts` (`LOCALES`, `Locale`) and
+  the fr/en catalog index.
 - **Dialogs & accessibility:** use `components/ui/Dialog` for confirmation modals (portal,
   `role="dialog"`, `aria-modal`, Escape/close/scrim, focus trap, focus restoration). `AppShell`
   sets `document.title` and announces route changes via `app/routes.ts`. Header has a Settings

@@ -18,7 +18,9 @@ import {
   setGameAnalysisStatus,
 } from './analysisRepositories';
 import { getGame, upsertGames } from './repositories';
+import { getSettings } from './settingsRepositories';
 import { GAME_LOSS, USERNAME } from '../test/fixtures/chesscom';
+import { accuracyFromMoveAccuracies, moveAccuracyFromEvals } from '../features/analysis/eval';
 import { mapChesscomGame } from '../features/import/gameMapper';
 
 let db: ChessShinpoDB;
@@ -33,13 +35,25 @@ function makeAnalysis(overrides: Partial<AnalysisEntity> = {}): AnalysisEntity {
   return {
     gameId: 'game-loss-1',
     depth: 12,
-    thresholds: { inaccuracy: 10, mistake: 20, blunder: 30 },
+    thresholds: { excellent: 2, inaccuracy: 10, mistake: 20, miss: 25, blunder: 30 },
     status: 'done',
     totalMoves: 22,
     analyzedMoves: 22,
     accuracy: 88.5,
     averageCpLoss: 42,
-    counts: { best: 10, good: 7, inaccuracy: 2, mistake: 2, blunder: 1 },
+    counts: {
+      brilliant: 0,
+      great: 0,
+      tricky: 0,
+      best: 10,
+      excellent: 0,
+      good: 7,
+      book: 0,
+      inaccuracy: 2,
+      mistake: 2,
+      miss: 0,
+      blunder: 1,
+    },
     error: null,
     createdAt: 1000,
     updatedAt: 2000,
@@ -236,6 +250,139 @@ describe('schema migration', () => {
       expect(await getMoveEvals(game.id, upgraded)).toEqual([]);
       await saveAnalysis(makeAnalysis({ gameId: game.id }), upgraded);
       expect((await getAnalysis(game.id, upgraded))?.gameId).toBe(game.id);
+    } finally {
+      await upgraded.delete();
+    }
+  });
+
+  it('recomputes stored accuracy and summary from move evaluations on upgrade', async () => {
+    const name = `chess-shinpo-accuracy-migration-${Math.random().toString(36).slice(2)}`;
+    const legacy = new Dexie(name);
+    legacy.version(4).stores({
+      games: 'id, username, endTime, timeClass, userOutcome, [username+endTime]',
+      profile: 'id',
+      syncMonths: 'url, username',
+      analyses: 'gameId, status, updatedAt',
+      moveEvals: '[gameId+ply], gameId, classification',
+      evalCache: 'key, fen, createdAt',
+      puzzles: 'id, gameId, theme, dueAt, [theme+dueAt]',
+      reviewEvents: '++id, puzzleId, gameId, theme, reviewedAt',
+      settings: 'id',
+    });
+    const game = gameFrom(GAME_LOSS);
+    await legacy.table('games').put(game);
+    await legacy.table('settings').put({
+      id: 'local',
+      analysisDepth: 12,
+      thresholds: { inaccuracy: 5, mistake: 15, blunder: 40 },
+      updatedAt: 1,
+    });
+    await legacy.table('analyses').put({
+      ...makeAnalysis({
+        gameId: game.id,
+        accuracy: 97.7,
+        averageCpLoss: 106,
+        counts: {
+          brilliant: 0,
+          great: 0,
+          tricky: 0,
+          best: 14,
+          excellent: 0,
+          good: 17,
+          book: 0,
+          inaccuracy: 2,
+          mistake: 0,
+          miss: 0,
+          blunder: 0,
+        },
+      }),
+      thresholds: { inaccuracy: 5, mistake: 15, blunder: 40 },
+    });
+    const whiteEvals: Array<[MoveEvalEntity['evalBefore'], MoveEvalEntity['evalAfter']]> = [
+      [
+        { type: 'cp', value: 20 },
+        { type: 'cp', value: -20 },
+      ],
+      [
+        { type: 'cp', value: 100 },
+        { type: 'cp', value: -40 },
+      ],
+      [
+        { type: 'cp', value: 40 },
+        { type: 'cp', value: 20 },
+      ],
+    ];
+    const moves = [
+      makeMove({
+        gameId: game.id,
+        ply: 1,
+        color: 'w',
+        classification: 'best',
+        winPercentDrop: 0,
+        cpLoss: 0,
+        evalBefore: whiteEvals[0]![0],
+        evalAfter: whiteEvals[0]![1],
+      }),
+      makeMove({
+        gameId: game.id,
+        ply: 3,
+        color: 'w',
+        classification: 'mistake',
+        winPercentDrop: 24,
+        cpLoss: 220,
+        evalBefore: whiteEvals[1]![0],
+        evalAfter: whiteEvals[1]![1],
+      }),
+      makeMove({
+        gameId: game.id,
+        ply: 5,
+        color: 'w',
+        classification: 'inaccuracy',
+        winPercentDrop: 12,
+        cpLoss: 110,
+        evalBefore: whiteEvals[2]![0],
+        evalAfter: whiteEvals[2]![1],
+      }),
+      makeMove({ gameId: game.id, ply: 2, color: 'b', winPercentDrop: 40, cpLoss: 400 }),
+    ];
+    await legacy.table('moveEvals').bulkPut(moves);
+    legacy.close();
+
+    const upgraded = new ChessShinpoDB(name);
+    try {
+      const expected = accuracyFromMoveAccuracies(
+        whiteEvals.map(([before, after]) => moveAccuracyFromEvals(before, after)),
+      );
+      const analysis = await getAnalysis(game.id, upgraded);
+      expect(analysis?.accuracy).toBeCloseTo(expected ?? Number.NaN, 5);
+      expect(analysis?.averageCpLoss).toBe(110);
+      expect(analysis?.thresholds).toEqual({
+        excellent: 2,
+        inaccuracy: 5,
+        mistake: 15,
+        miss: 28,
+        blunder: 40,
+      });
+      expect((await getSettings(upgraded)).thresholds).toEqual({
+        excellent: 2,
+        inaccuracy: 5,
+        mistake: 15,
+        miss: 28,
+        blunder: 40,
+      });
+      expect(analysis?.counts).toEqual({
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 0,
+        excellent: 0,
+        good: 0,
+        book: 3,
+        inaccuracy: 0,
+        mistake: 0,
+        miss: 0,
+        blunder: 0,
+      });
     } finally {
       await upgraded.delete();
     }

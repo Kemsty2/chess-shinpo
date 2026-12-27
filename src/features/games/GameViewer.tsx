@@ -1,10 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Board, type BoardArrow } from '../../components/chess/Board';
+import {
+  Board,
+  type BoardArrow,
+  type BoardClassificationMarker,
+} from '../../components/chess/Board';
 import { Chip } from '../../components/ui/Chip';
 import { cx } from '../../components/ui/cx';
 import { EmptyState, ErrorState } from '../../components/ui/Feedback';
 import { IconButton } from '../../components/ui/IconButton';
+import { LinkButton } from '../../components/ui/LinkButton';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -21,6 +26,9 @@ import type {
   GamePlayer,
   MoveEvalEntity,
 } from '../../db/database';
+import type { AdjacentGames } from '../../db/repositories';
+import { useI18n, type TranslationKey, type TranslationParams } from '../../i18n';
+import { buildAnalysisHref } from '../analysis/live/liveParams';
 import { isCompleteAnalysis } from '../analysis/status';
 import { parseUciMove } from '../analysis/uci';
 import type { EngineClient } from '../analysis/types';
@@ -38,13 +46,23 @@ import {
 } from '../review/review';
 import { useGameAnalysis } from '../review/useGameAnalysis';
 import { DEFAULT_SETTINGS, type AppSettings } from '../settings/model';
-import { formatGameDate, formatOutcomeLabel, formatTimeClass, formatTimeControl } from './format';
+import {
+  formatGameDate,
+  formatGameSource,
+  formatOutcomeLabel,
+  formatTimeClass,
+  formatTimeControl,
+} from './format';
+import { GameNav } from './GameNav';
 import { MoveList } from './MoveList';
 import { formatPlyLabel, getFenAtPly, parsePgn, type ParsedGame } from './pgn';
+import { PositionExport } from './PositionExport';
+import { gameFileBase, positionFileBase } from './boardExport';
 import styles from './GameViewer.module.css';
 
 const AUTOPLAY_INTERVAL_MS = 700;
 
+type Translate = (key: TranslationKey, params?: TranslationParams) => string;
 type ReviewTab = 'review' | 'moves' | 'mistakes';
 type RunAnalysis = NonNullable<Parameters<typeof useGameAnalysis>[0]['runAnalysis']>;
 
@@ -63,6 +81,7 @@ function PlayerStrip({
   colorLabel: string;
   isUser?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className={styles.playerStrip}>
       <span className={cx(styles.avatar, isUser && styles.avatarUser)} aria-hidden="true">
@@ -70,7 +89,7 @@ function PlayerStrip({
       </span>
       <span className={styles.playerName}>
         {player.username}
-        {isUser && <span className={styles.youTag}>You</span>}
+        {isUser && <span className={styles.youTag}>{t('games.viewer.you')}</span>}
       </span>
       <span className={styles.playerMeta}>
         {colorLabel}
@@ -87,15 +106,21 @@ function statusFor(
   progress: { completedMoves: number; totalMoves: number } | null,
   totalMoves: number,
   failedError: string | null,
+  t: Translate,
 ): { label: string; tone: 'neutral' | 'green' | 'coral' } {
   if (running) {
     const completed = progress?.completedMoves ?? 0;
     const total = progress?.totalMoves ?? totalMoves;
     const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return { label: cancelling ? 'Cancelling…' : `Analyzing ${percent}%`, tone: 'coral' };
+    return {
+      label: cancelling
+        ? t('games.common.cancelling')
+        : t('games.analysisStatus.analyzing', { percent }),
+      tone: 'coral',
+    };
   }
   if (failedError !== null || analysis?.status === 'failed') {
-    return { label: 'Analysis failed', tone: 'neutral' };
+    return { label: t('games.analysisStatus.failed'), tone: 'neutral' };
   }
   if (
     analysis &&
@@ -103,16 +128,19 @@ function statusFor(
     analysis.totalMoves === totalMoves &&
     analysis.analyzedMoves >= analysis.totalMoves
   ) {
-    return { label: `Analyzed · depth ${analysis.depth}`, tone: 'green' };
+    return {
+      label: t('games.analysisStatus.analyzed', { depth: analysis.depth }),
+      tone: 'green',
+    };
   }
   if (analysis) {
     const percent =
       analysis.totalMoves > 0
         ? Math.round((analysis.analyzedMoves / analysis.totalMoves) * 100)
         : 0;
-    return { label: `Paused · ${percent}%`, tone: 'neutral' };
+    return { label: t('games.analysisStatus.paused', { percent }), tone: 'neutral' };
   }
-  return { label: 'Not analyzed', tone: 'neutral' };
+  return { label: t('games.analysisStatus.notAnalyzed'), tone: 'neutral' };
 }
 
 function LoadedViewer({
@@ -124,6 +152,7 @@ function LoadedViewer({
   runAnalysis,
   settings,
   autoAnalyzeDepth,
+  neighbors,
 }: {
   game: GameEntity;
   parsed: ParsedGame;
@@ -133,15 +162,19 @@ function LoadedViewer({
   runAnalysis?: RunAnalysis;
   settings: AppSettings;
   autoAnalyzeDepth?: number;
+  neighbors?: AdjacentGames | null;
 }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const moves = parsed.moves;
   const lastPly = moves.length;
+  const userSide: 'w' | 'b' = game.userColor === 'white' ? 'w' : 'b';
   const [ply, setPly] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeTab, setActiveTab] = useState<ReviewTab>('review');
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const moveListRef = useRef<HTMLDivElement>(null);
+  const tabId = useId();
   const {
     state: runState,
     analyze,
@@ -168,7 +201,7 @@ function LoadedViewer({
     () => new Map(moveEvals.map((row) => [row.ply, row])),
     [moveEvals],
   );
-  const mistakes = useMemo(() => getMistakeMoves(moveEvals), [moveEvals]);
+  const mistakes = useMemo(() => getMistakeMoves(moveEvals, userSide), [moveEvals, userSide]);
   const currentRow = ply > 0 ? moveEvalsByPly.get(ply) : undefined;
   const currentLineUci = useMemo(() => (currentRow ? bestLineUci(currentRow) : []), [currentRow]);
   const currentLine = useMemo(
@@ -246,19 +279,44 @@ function LoadedViewer({
   const goBack = () => navigate('/games');
 
   const currentMove = ply > 0 ? (moves[ply - 1] ?? null) : null;
-  const currentLabel = currentMove ? formatPlyLabel(currentMove) : 'Starting position';
+  const currentLabel = currentMove
+    ? formatPlyLabel(currentMove)
+    : t('games.viewer.startingPosition');
   const displayedFen = previewMove ? previewMove.fenAfter : getFenAtPly(parsed, ply);
-  const displayedLabel = previewMove ? `Best line · ${formatMoveLabel(previewMove)}` : currentLabel;
+  const displayedLabel = previewMove
+    ? t('games.viewer.bestLine', { move: formatMoveLabel(previewMove) })
+    : currentLabel;
   const lastMove = previewMove
     ? { from: previewMove.from, to: previewMove.to }
     : currentMove
       ? { from: currentMove.from, to: currentMove.to }
       : null;
   const orientation = game.userColor === 'black' ? 'black' : 'white';
+  const analysisHref = buildAnalysisHref({
+    fen: displayedFen,
+    orientation,
+    from: 'game',
+    gameId: game.id,
+  });
+  const exportGameBase = gameFileBase(game.white.username, game.black.username);
+  const exportFileBase = positionFileBase({
+    whiteUsername: game.white.username,
+    blackUsername: game.black.username,
+    ply,
+    previewIndex,
+  });
   const topPlayer = orientation === 'white' ? game.black : game.white;
   const bottomPlayer = orientation === 'white' ? game.white : game.black;
-  const topColor = orientation === 'white' ? 'Black' : 'White';
-  const bottomColor = orientation === 'white' ? 'White' : 'Black';
+  const topColor = orientation === 'white' ? t('common.colors.black') : t('common.colors.white');
+  const bottomColor = orientation === 'white' ? t('common.colors.white') : t('common.colors.black');
+  const metaItems = [
+    game.opening ?? t('games.common.openingUnknown'),
+    formatTimeClass(game.timeClass),
+    formatTimeControl(game.timeControl),
+    formatGameDate(game.endTime),
+    game.rated ? t('games.common.rated') : t('games.common.casual'),
+  ].filter((item) => item.length > 0);
+  const tabPanelId = (tab: ReviewTab) => `${tabId}-${tab}-panel`;
 
   const arrows = useMemo<BoardArrow[]>(() => {
     if (previewMove || !currentRow) return [];
@@ -268,12 +326,17 @@ function LoadedViewer({
       list.push({ from: best.from, to: best.to, tone: 'best' });
     }
     if (
+      currentRow.color === userSide &&
       isSevereClassification(currentRow.classification) &&
       currentRow.uci !== currentRow.bestMove
     ) {
       list.push({ from: currentRow.from, to: currentRow.to, tone: 'mistake' });
     }
     return list;
+  }, [currentRow, previewMove, userSide]);
+  const classificationMarker = useMemo<BoardClassificationMarker | null>(() => {
+    if (previewMove || !currentRow) return null;
+    return { square: currentRow.to, classification: currentRow.classification };
   }, [currentRow, previewMove]);
 
   const status = statusFor(
@@ -283,6 +346,7 @@ function LoadedViewer({
     runState.progress,
     lastPly,
     runState.error,
+    t,
   );
   const analysisComplete = isCompleteAnalysis(analysis, lastPly);
 
@@ -290,41 +354,53 @@ function LoadedViewer({
     <div
       className={styles.viewer}
       role="group"
-      aria-label={`Game viewer: ${game.white.username} vs. ${game.black.username}`}
+      aria-label={t('games.viewer.viewerLabel', {
+        white: game.white.username,
+        black: game.black.username,
+      })}
       tabIndex={0}
       onKeyDown={handleKeyDown}
     >
       <header className={styles.topBar}>
-        <IconButton label="Back to games" onClick={goBack}>
+        <IconButton label={t('games.common.backToGames')} onClick={goBack}>
           <ChevronLeftIcon />
         </IconButton>
         <div className={styles.titleBlock}>
-          <span className={styles.overline}>Game review</span>
+          <span className={styles.overline}>{t('common.routes.gameReview.title')}</span>
           <h1 className={styles.title}>
-            {game.white.username} vs. {game.black.username}
+            {t('games.viewer.title', {
+              white: game.white.username,
+              black: game.black.username,
+            })}
           </h1>
-          <p className={styles.meta}>
-            {[
-              game.opening ?? 'Opening unknown',
-              formatTimeClass(game.timeClass),
-              formatTimeControl(game.timeControl),
-              formatGameDate(game.endTime),
-              game.rated ? 'Rated' : 'Casual',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+          <ul className={styles.meta} aria-label={t('games.viewer.metadataLabel')}>
+            {metaItems.map((item, index) => (
+              <li key={`${item}-${index}`} className={styles.metaItem}>
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
         <div className={styles.headerChips}>
           <Chip tone={status.tone}>{status.label}</Chip>
           <span className={cx(styles.resultChip, OUTCOME_CLASS[game.userOutcome])}>
             {formatOutcomeLabel(game.userOutcome)}
           </span>
+          <LinkButton to={analysisHref} variant="secondary" size="sm">
+            {t('common.routes.liveAnalysis.title')}
+          </LinkButton>
         </div>
       </header>
 
+      {neighbors && (
+        <GameNav
+          neighbors={neighbors}
+          onNavigate={(targetId) => navigate(`/games/${encodeURIComponent(targetId)}`)}
+        />
+      )}
+
       <div className={styles.layout}>
-        <section className={styles.boardColumn} aria-label="Board and move controls">
+        <section className={styles.boardColumn} aria-label={t('games.viewer.boardControlsLabel')}>
           <PlayerStrip player={topPlayer} colorLabel={topColor} />
           <div className={styles.boardArea}>
             <EvalBar score={evalInfo?.score ?? null} sideToMove={evalInfo?.sideToMove ?? 'w'} />
@@ -334,7 +410,8 @@ function LoadedViewer({
                 orientation={orientation}
                 lastMove={lastMove}
                 arrows={arrows}
-                ariaLabel={`Chess board at ${displayedLabel}`}
+                classificationMarker={classificationMarker}
+                ariaLabel={t('games.viewer.boardAt', { label: displayedLabel })}
               />
             </div>
           </div>
@@ -343,41 +420,36 @@ function LoadedViewer({
           <div className={styles.controls}>
             <div className={styles.controlButtons}>
               <IconButton
-                label="First move"
-                size="sm"
+                label={t('games.viewer.firstMove')}
                 disabled={ply === 0}
                 onClick={() => jumpTo(0)}
               >
                 <FirstIcon />
               </IconButton>
               <IconButton
-                label="Previous move"
-                size="sm"
+                label={t('games.viewer.previousMove')}
                 disabled={ply === 0}
                 onClick={() => jumpTo(ply - 1)}
               >
                 <ChevronLeftIcon />
               </IconButton>
               <IconButton
-                label={isPlaying ? 'Pause moves' : 'Play moves'}
+                label={isPlaying ? t('games.viewer.pauseMoves') : t('games.viewer.playMoves')}
                 variant="coral"
-                size="sm"
                 disabled={lastPly === 0}
                 onClick={togglePlay}
               >
                 {isPlaying ? <PauseIcon /> : <PlayIcon />}
               </IconButton>
               <IconButton
-                label="Next move"
-                size="sm"
+                label={t('games.viewer.nextMove')}
                 disabled={ply >= lastPly}
                 onClick={() => jumpTo(ply + 1)}
               >
                 <ChevronRightIcon />
               </IconButton>
               <IconButton
-                label="Last move"
-                size="sm"
+                label={t('games.viewer.lastMove')}
                 disabled={ply >= lastPly}
                 onClick={() => jumpTo(lastPly)}
               >
@@ -402,54 +474,80 @@ function LoadedViewer({
             />
           )}
 
-          <p className={styles.keyboardHint}>Use ← → to step through moves, Home / End to jump.</p>
+          <p className={styles.keyboardHint}>{t('games.viewer.keyboardHint')}</p>
         </section>
 
-        <aside className={styles.sidePanel} aria-label="Game review">
-          <div className={styles.tabRow} role="group" aria-label="Review sections">
-            <Pill active={activeTab === 'review'} onClick={() => setActiveTab('review')}>
-              Review
+        <aside className={styles.sidePanel} aria-label={t('common.routes.gameReview.title')}>
+          <div
+            className={styles.tabRow}
+            role="group"
+            aria-label={t('games.viewer.reviewSectionsLabel')}
+          >
+            <Pill
+              className={styles.tabPill}
+              active={activeTab === 'review'}
+              aria-controls={tabPanelId('review')}
+              onClick={() => setActiveTab('review')}
+            >
+              {t('games.viewer.reviewTab')}
             </Pill>
-            <Pill active={activeTab === 'moves'} onClick={() => setActiveTab('moves')}>
-              Moves
+            <Pill
+              className={styles.tabPill}
+              active={activeTab === 'moves'}
+              aria-controls={tabPanelId('moves')}
+              onClick={() => setActiveTab('moves')}
+            >
+              {t('games.viewer.movesTab')}
             </Pill>
-            <Pill active={activeTab === 'mistakes'} onClick={() => setActiveTab('mistakes')}>
-              {mistakes.length > 0 ? `Mistakes · ${mistakes.length}` : 'Mistakes'}
+            <Pill
+              className={styles.tabPill}
+              active={activeTab === 'mistakes'}
+              aria-controls={tabPanelId('mistakes')}
+              onClick={() => setActiveTab('mistakes')}
+            >
+              {mistakes.length > 0
+                ? t('games.viewer.mistakesWithCount', { count: mistakes.length })
+                : t('games.viewer.mistakesTab')}
             </Pill>
           </div>
 
           {activeTab === 'review' && (
-            <ReviewPanel
-              parsed={parsed}
-              userColor={game.userColor === 'white' ? 'w' : 'b'}
-              analysis={analysis}
-              moveEvals={moveEvals}
-              runState={runState}
-              currentPly={ply}
-              onSelectPly={jumpTo}
-              onAnalyze={handleAnalyze}
-              onCancel={cancel}
-              onOpenMistakes={() => setActiveTab('mistakes')}
-              onOpenMoves={() => setActiveTab('moves')}
-              onPractice={() => navigate('/puzzles')}
-              onAnalyzeAnother={() => navigate('/games')}
-              defaultDepth={settings.analysisDepth}
-            />
+            <div id={tabPanelId('review')} className={styles.tabPanel}>
+              <ReviewPanel
+                parsed={parsed}
+                userColor={userSide}
+                analysis={analysis}
+                moveEvals={moveEvals}
+                runState={runState}
+                currentPly={ply}
+                onSelectPly={jumpTo}
+                onAnalyze={handleAnalyze}
+                onCancel={cancel}
+                onOpenMistakes={() => setActiveTab('mistakes')}
+                onOpenMoves={() => setActiveTab('moves')}
+                onPractice={() => navigate('/puzzles/play')}
+                onAnalyzeAnother={() => navigate('/games')}
+                defaultDepth={settings.analysisDepth}
+              />
+            </div>
           )}
 
           {activeTab === 'moves' && (
-            <div className={styles.tabPanel}>
+            <div id={tabPanelId('moves')} className={styles.tabPanel}>
               <div className={styles.panelHeader}>
-                <span className={styles.panelTitle}>Moves</span>
+                <span className={styles.panelTitle}>{t('games.viewer.movesTab')}</span>
                 <span className={styles.panelMeta}>
-                  {Math.ceil(lastPly / 2)} {Math.ceil(lastPly / 2) === 1 ? 'move' : 'moves'} ·{' '}
-                  {lastPly} {lastPly === 1 ? 'ply' : 'plies'}
+                  {t('games.viewer.movesMeta', {
+                    moves: t('games.viewer.movesCount', { count: Math.ceil(lastPly / 2) }),
+                    plies: t('games.viewer.pliesCount', { count: lastPly }),
+                  })}
                 </span>
               </div>
               <MoveList
                 moves={moves}
                 moveEvalsByPly={moveEvalsByPly}
                 currentPly={ply}
+                userColor={userSide}
                 onSelectPly={jumpTo}
                 listRef={moveListRef}
               />
@@ -457,20 +555,26 @@ function LoadedViewer({
           )}
 
           {activeTab === 'mistakes' && (
-            <div className={styles.tabPanel}>
+            <div id={tabPanelId('mistakes')} className={styles.tabPanel}>
               <div className={styles.panelHeader}>
-                <span className={styles.panelTitle}>Mistakes</span>
+                <span className={styles.panelTitle}>{t('games.viewer.yourMistakes')}</span>
                 <span className={styles.panelMeta}>
-                  {mistakes.length} {mistakes.length === 1 ? 'move' : 'moves'} to review
+                  {mistakes.length === 0
+                    ? t('games.viewer.noMistakes')
+                    : t('games.viewer.movesToReview', { count: mistakes.length })}
                 </span>
               </div>
               {mistakes.length === 0 ? (
                 <EmptyState
-                  title={analysisComplete ? 'Clean game — 0 mistakes' : 'No mistakes to show yet'}
+                  title={
+                    analysisComplete
+                      ? t('games.viewer.cleanTitle')
+                      : t('games.viewer.noMistakesTitle')
+                  }
                   description={
                     analysisComplete
-                      ? 'No inaccuracies, mistakes, or blunders at this depth.'
-                      : 'Analyze the game to list inaccuracies, mistakes, and blunders here.'
+                      ? t('games.viewer.cleanDescription')
+                      : t('games.viewer.noMistakesDescription')
                   }
                 />
               ) : (
@@ -488,31 +592,41 @@ function LoadedViewer({
             </div>
           )}
 
-          <div className={styles.infoBox}>
+          <dl className={styles.infoBox}>
             <div className={styles.infoRow}>
-              <span>Result</span>
-              <span>{game.result}</span>
+              <dt>{t('games.viewer.result')}</dt>
+              <dd>{game.result}</dd>
             </div>
             <div className={styles.infoRow}>
-              <span>You played</span>
-              <span>{game.userColor === 'white' ? 'White' : 'Black'}</span>
-            </div>
-            <div className={styles.infoRow}>
-              <span>Opening</span>
-              <span>{game.opening ?? 'Unknown'}</span>
+              <dt>{t('games.viewer.youPlayed')}</dt>
+              <dd>
+                {game.userColor === 'white' ? t('common.colors.white') : t('common.colors.black')}
+              </dd>
             </div>
             {game.eco && (
               <div className={styles.infoRow}>
-                <span>ECO</span>
-                <span>{game.eco}</span>
+                <dt>{t('games.viewer.eco')}</dt>
+                <dd>{game.eco}</dd>
               </div>
             )}
             <div className={styles.infoRow}>
-              <span>Source</span>
-              <span>Chess.com</span>
+              <dt>{t('games.viewer.source')}</dt>
+              <dd>{formatGameSource(game.source)}</dd>
             </div>
-          </div>
+          </dl>
         </aside>
+
+        <div className={styles.exportRow}>
+          <PositionExport
+            fen={displayedFen}
+            pgn={game.pgn}
+            orientation={orientation}
+            lastMove={lastMove}
+            arrows={arrows}
+            fileBase={exportFileBase}
+            gameFileBase={exportGameBase}
+          />
+        </div>
       </div>
     </div>
   );
@@ -526,6 +640,7 @@ export interface GameViewerProps {
   runAnalysis?: RunAnalysis;
   settings?: AppSettings;
   autoAnalyzeDepth?: number;
+  neighbors?: AdjacentGames | null;
 }
 
 export function GameViewer({
@@ -536,7 +651,9 @@ export function GameViewer({
   runAnalysis,
   settings = DEFAULT_SETTINGS,
   autoAnalyzeDepth,
+  neighbors = null,
 }: GameViewerProps) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const parsedResult = useMemo(() => {
     try {
@@ -544,17 +661,19 @@ export function GameViewer({
     } catch (error) {
       return {
         parsed: null,
-        error: error instanceof Error ? error.message : 'Could not read PGN.',
+        error: error instanceof Error ? error.message : t('common.engineErrors.couldNotReadPgn'),
       };
     }
-  }, [game.pgn]);
+  }, [game.pgn, t]);
 
   if (!parsedResult.parsed) {
     return (
       <ErrorState
-        title="Couldn't load this game"
-        description={`The game's PGN could not be read. ${parsedResult.error ?? ''}`.trim()}
-        retryLabel="Back to games"
+        title={t('games.viewer.loadErrorTitle')}
+        description={t('games.viewer.loadErrorDescription', {
+          error: parsedResult.error ?? '',
+        }).trim()}
+        retryLabel={t('games.common.backToGames')}
         onRetry={() => navigate('/games')}
       />
     );
@@ -570,6 +689,7 @@ export function GameViewer({
       runAnalysis={runAnalysis}
       settings={settings}
       autoAnalyzeDepth={autoAnalyzeDepth}
+      neighbors={neighbors}
     />
   );
 }

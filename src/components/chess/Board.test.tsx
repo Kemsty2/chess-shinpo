@@ -99,6 +99,40 @@ describe('Board component', () => {
     expect(square(container, 'a8')).toHaveTextContent('a');
   });
 
+  it('renders a classification icon in the top-right of the marked square', () => {
+    const { container, rerender } = render(
+      <Board
+        fen={START_FEN}
+        classificationMarker={{ square: 'e2', classification: 'brilliant' }}
+      />,
+    );
+
+    const icon = container.querySelector('[data-square="e2"] [data-classification-icon]');
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveAttribute('data-classification-icon', 'brilliant');
+    expect(icon).toHaveTextContent('!!');
+    expect(icon).toHaveClass(styles.iconBrilliant ?? 'iconBrilliant');
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('[data-classification-icon]')).toHaveLength(1);
+
+    rerender(
+      <Board
+        fen={START_FEN}
+        orientation="black"
+        classificationMarker={{ square: 'e2', classification: 'blunder' }}
+      />,
+    );
+    const blunderIcon = container.querySelector(
+      '[data-square="e2"] [data-classification-icon="blunder"]',
+    );
+    expect(blunderIcon).toHaveTextContent('??');
+    expect(blunderIcon).toHaveClass(styles.iconBlunder ?? 'iconBlunder');
+    expect(container.querySelectorAll('[data-classification-icon]')).toHaveLength(1);
+
+    rerender(<Board fen={START_FEN} classificationMarker={null} />);
+    expect(container.querySelector('[data-classification-icon]')).toBeNull();
+  });
+
   it('handles an empty FEN gracefully', () => {
     const { container } = render(<Board fen="8/8/8/8/8/8/8/8" className="extra" />);
     expect(container.querySelectorAll('[data-square]')).toHaveLength(64);
@@ -184,6 +218,144 @@ describe('Board component', () => {
     );
 
     expect(container.querySelectorAll('[data-legal]')).toHaveLength(3);
+  });
+
+  it('uses a roving tabindex and arrow keys to move between squares', () => {
+    render(<Board fen={START_FEN} interactive onSquareClick={vi.fn()} />);
+
+    const a8 = screen.getByRole('button', { name: 'a8, black rook' });
+    const b8 = screen.getByRole('button', { name: 'b8, black knight' });
+    const b7 = screen.getByRole('button', { name: 'b7, black pawn' });
+    expect(a8).toHaveAttribute('tabindex', '0');
+    expect(b8).toHaveAttribute('tabindex', '-1');
+
+    a8.focus();
+    fireEvent.keyDown(a8, { key: 'ArrowRight' });
+    expect(b8).toHaveFocus();
+    expect(b8).toHaveAttribute('tabindex', '0');
+    expect(a8).toHaveAttribute('tabindex', '-1');
+
+    fireEvent.keyDown(b8, { key: 'ArrowDown' });
+    expect(b7).toHaveFocus();
+
+    fireEvent.keyDown(b7, { key: 'ArrowUp' });
+    expect(b8).toHaveFocus();
+
+    fireEvent.keyDown(b8, { key: 'ArrowUp' });
+    expect(b8).toHaveFocus();
+
+    fireEvent.keyDown(b8, { key: 'End' });
+    expect(screen.getByRole('button', { name: 'h1, white rook' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'h1, white rook' }), { key: 'Home' });
+    expect(a8).toHaveFocus();
+  });
+
+  it('supports dragging a piece onto a destination square', () => {
+    const onSquareClick = vi.fn();
+    const onSquareDrop = vi.fn();
+    render(
+      <Board
+        fen={START_FEN}
+        interactive
+        onSquareClick={onSquareClick}
+        onSquareDrop={onSquareDrop}
+      />,
+    );
+
+    const e2 = screen.getByRole('button', { name: 'e2, white pawn' });
+    const e4 = screen.getByRole('button', { name: 'e4, empty' });
+    const originalElementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => e4),
+    });
+
+    fireEvent.pointerDown(e2, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(e2, { pointerId: 1, clientX: 10, clientY: 40 });
+    expect(onSquareClick).toHaveBeenCalledWith('e2');
+    expect(e2).toHaveAttribute('data-dragging', 'true');
+    fireEvent.pointerUp(e2, { pointerId: 1, clientX: 10, clientY: 40 });
+    expect(onSquareDrop).toHaveBeenCalledWith('e2', 'e4');
+    expect(e2).not.toHaveAttribute('data-dragging');
+
+    // The trailing click after a drag must not toggle the selection off.
+    fireEvent.click(e2);
+    expect(onSquareClick).toHaveBeenCalledTimes(1);
+    if (originalElementFromPoint) {
+      Object.defineProperty(document, 'elementFromPoint', originalElementFromPoint);
+    } else {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('supports touch dragging between squares', () => {
+    const onSquareClick = vi.fn();
+    const onSquareDrop = vi.fn();
+    render(
+      <Board
+        fen={START_FEN}
+        interactive
+        onSquareClick={onSquareClick}
+        onSquareDrop={onSquareDrop}
+      />,
+    );
+
+    const e2 = screen.getByRole('button', { name: 'e2, white pawn' });
+    const e4 = screen.getByRole('button', { name: 'e4, empty' });
+    const originalElementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => e4),
+    });
+
+    fireEvent.pointerDown(e2, {
+      pointerId: 3,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(e2, { pointerId: 3, clientX: 10, clientY: 40 });
+    fireEvent.pointerUp(e2, { pointerId: 3, clientX: 10, clientY: 40 });
+    expect(onSquareClick).toHaveBeenCalledWith('e2');
+    expect(onSquareDrop).toHaveBeenCalledWith('e2', 'e4');
+
+    if (originalElementFromPoint) {
+      Object.defineProperty(document, 'elementFromPoint', originalElementFromPoint);
+    } else {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('keeps normal clicks working when the pointer does not drag', () => {
+    const onSquareClick = vi.fn();
+    const onSquareDrop = vi.fn();
+    render(
+      <Board
+        fen={START_FEN}
+        interactive
+        onSquareClick={onSquareClick}
+        onSquareDrop={onSquareDrop}
+      />,
+    );
+
+    const e2 = screen.getByRole('button', { name: 'e2, white pawn' });
+    fireEvent.pointerDown(e2, {
+      pointerId: 2,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerUp(e2, { pointerId: 2, clientX: 11, clientY: 11 });
+    fireEvent.click(e2);
+    expect(onSquareClick).toHaveBeenCalledWith('e2');
+    expect(onSquareDrop).not.toHaveBeenCalled();
   });
 
   it('marks capture destinations with a capture ring', () => {

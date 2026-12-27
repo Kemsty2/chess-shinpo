@@ -1,4 +1,5 @@
 import { db as defaultDb, type ChessShinpoDB } from '../../db/database';
+import { t } from '../../i18n';
 import {
   getLibraryGameCount,
   isValidLichessUsername,
@@ -57,7 +58,7 @@ export async function syncLichessGames(options: LichessSyncOptions): Promise<Lic
 
   const username = normalizeUsername(rawUsername);
   if (!isValidLichessUsername(username)) {
-    throw new Error('Enter a valid Lichess username.');
+    throw new Error(t('import.validation.lichessUsernameShort'));
   }
 
   throwIfAborted(signal);

@@ -6,6 +6,7 @@ import type {
   PuzzleEntity,
   PuzzleReviewEvent,
 } from '../../db/database';
+import { t } from '../../i18n';
 import { DAY_MS } from '../puzzles/srs';
 import { THEME_LABELS } from '../puzzles/types';
 import { userMoveColor } from '../puzzles/generate';
@@ -192,9 +193,12 @@ export function buildRecentActivity(
         kind: 'analysis' as const,
         at: analysisTime(analysis),
         title: game
-          ? `Analyzed ${game.white.username} vs. ${game.black.username}`
-          : 'Analyzed game',
-        detail: `Accuracy ${accuracy}`,
+          ? t('progress.activity.analyzedWithPlayers', {
+              white: game.white.username,
+              black: game.black.username,
+            })
+          : t('progress.activity.analyzedGame'),
+        detail: t('progress.activity.accuracyDetail', { accuracy }),
         href: `/games/${encodeURIComponent(analysis.gameId)}`,
       };
     });
@@ -203,7 +207,10 @@ export function buildRecentActivity(
     id: `review-${event.id ?? `${event.puzzleId}-${event.reviewedAt}-${index}`}`,
     kind: 'review' as const,
     at: event.reviewedAt,
-    title: event.result === 'solved' ? 'Solved puzzle' : 'Missed puzzle',
+    title:
+      event.result === 'solved'
+        ? t('progress.activity.solvedPuzzle')
+        : t('progress.activity.missedPuzzle'),
     detail: THEME_LABELS[event.theme],
     href: '/puzzles',
   }));

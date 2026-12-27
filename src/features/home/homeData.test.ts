@@ -32,7 +32,19 @@ describe('buildRecentGames', () => {
         accuracy: 84.5,
         completedAt: 3000,
         updatedAt: 3000,
-        counts: { best: 20, good: 5, inaccuracy: 1, mistake: 1, blunder: 1 },
+        counts: {
+          brilliant: 0,
+          great: 0,
+          tricky: 0,
+          best: 20,
+          excellent: 0,
+          good: 5,
+          book: 0,
+          inaccuracy: 1,
+          mistake: 1,
+          miss: 0,
+          blunder: 1,
+        },
       }),
       makeAnalysis({
         gameId: oldest.id,
@@ -67,7 +79,19 @@ describe('buildLastGameInsight', () => {
       accuracy: 84.5,
       completedAt: 3000,
       updatedAt: 3000,
-      counts: { best: 20, good: 5, inaccuracy: 1, mistake: 1, blunder: 1 },
+      counts: {
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 20,
+        excellent: 0,
+        good: 5,
+        book: 0,
+        inaccuracy: 1,
+        mistake: 1,
+        miss: 0,
+        blunder: 1,
+      },
     }),
   ];
 
@@ -79,7 +103,7 @@ describe('buildLastGameInsight', () => {
     expect(insight?.game.id).toBe(latest.id);
     expect(insight?.accuracy).toBe(84.5);
     expect(insight?.accuracyDelta).toBeCloseTo(6.5);
-    expect(insight?.mistakeSummary).toBe('1 inaccuracy · 1 mistake · 1 blunder');
+    expect(insight?.mistakeSummary).toBe('1 inaccuracy · 1 mistake · 0 misses · 1 blunder');
     expect(insight?.sparkline.map((point) => point.accuracy)).toEqual([78, 84.5]);
   });
 
@@ -134,15 +158,51 @@ describe('format helpers', () => {
   });
 
   it('formats mistake summaries with clean-game fallback', () => {
-    expect(formatMistakeSummary({ best: 10, good: 5, inaccuracy: 0, mistake: 0, blunder: 0 })).toBe(
-      'Clean game — no mistakes flagged.',
-    );
-    expect(formatMistakeSummary({ best: 10, good: 5, inaccuracy: 2, mistake: 1, blunder: 0 })).toBe(
-      '2 inaccuracies · 1 mistake · 0 blunders',
-    );
-    expect(formatMistakeSummary({ best: 1, good: 1, inaccuracy: 1, mistake: 3, blunder: 2 })).toBe(
-      '1 inaccuracy · 3 mistakes · 2 blunders',
-    );
+    expect(
+      formatMistakeSummary({
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 10,
+        excellent: 0,
+        good: 5,
+        book: 0,
+        inaccuracy: 0,
+        mistake: 0,
+        miss: 0,
+        blunder: 0,
+      }),
+    ).toBe('Clean game — no mistakes flagged.');
+    expect(
+      formatMistakeSummary({
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 10,
+        excellent: 0,
+        good: 5,
+        book: 0,
+        inaccuracy: 2,
+        mistake: 1,
+        miss: 0,
+        blunder: 0,
+      }),
+    ).toBe('2 inaccuracies · 1 mistake · 0 misses · 0 blunders');
+    expect(
+      formatMistakeSummary({
+        brilliant: 0,
+        great: 0,
+        tricky: 0,
+        best: 1,
+        excellent: 0,
+        good: 1,
+        book: 0,
+        inaccuracy: 1,
+        mistake: 3,
+        miss: 0,
+        blunder: 2,
+      }),
+    ).toBe('1 inaccuracy · 3 mistakes · 0 misses · 2 blunders');
   });
 });
 

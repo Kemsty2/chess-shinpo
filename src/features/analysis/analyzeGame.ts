@@ -1,7 +1,9 @@
+import { t } from '../../i18n';
 import {
   db as defaultDb,
   type AnalysisEntity,
   type ChessShinpoDB,
+  type GameEntity,
   type MoveEvalEntity,
 } from '../../db/database';
 import {
@@ -20,10 +22,13 @@ import { isAbortError, throwIfAborted } from '../../lib/abort';
 import { parsePgn, type ParsedGame, type ParsedMove } from '../games/pgn';
 import { computeMoveMetrics } from './eval';
 import { getTerminalEvaluation, normalizeFen, uciToSan } from './fen';
+import { computeBookMoves } from './openingBook';
+import { emptyMoveCounts, summarizeMovesForSide } from './summary';
 import { detectMistakeTags } from './tags';
 import {
   DEFAULT_ANALYSIS_DEPTH,
   DEFAULT_CLASSIFICATION_THRESHOLDS,
+  thresholdsEqual,
   type ClassificationThresholds,
   type EngineClient,
   type EngineEvaluation,
@@ -56,43 +61,9 @@ export interface GameAnalysisResult {
   moves: MoveEvalEntity[];
 }
 
-function emptyCounts(): Record<MoveClassification, number> {
-  return { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
-}
-
-function summarizeMoves(moves: MoveEvalEntity[]): {
-  counts: Record<MoveClassification, number>;
-  accuracy: number | null;
-  averageCpLoss: number | null;
-} {
-  const counts = emptyCounts();
-  if (moves.length === 0) {
-    return { counts, accuracy: null, averageCpLoss: null };
-  }
-  let totalDrop = 0;
-  let totalCpLoss = 0;
-  for (const move of moves) {
-    counts[move.classification] += 1;
-    totalDrop += move.winPercentDrop;
-    totalCpLoss += move.cpLoss;
-  }
-  return {
-    counts,
-    accuracy: Math.min(100, Math.max(0, 100 - totalDrop / moves.length)),
-    averageCpLoss: Math.round(totalCpLoss / moves.length),
-  };
-}
-
-function thresholdsEqual(
-  stored: ClassificationThresholds | undefined,
-  requested: ClassificationThresholds,
-): boolean {
-  if (!stored) return false;
-  return (
-    stored.inaccuracy === requested.inaccuracy &&
-    stored.mistake === requested.mistake &&
-    stored.blunder === requested.blunder
-  );
+function summarizeMoves(moves: MoveEvalEntity[], userSide: 'w' | 'b') {
+  const { counts, accuracy, averageCpLoss } = summarizeMovesForSide(moves, userSide);
+  return { counts, accuracy, averageCpLoss };
 }
 
 function isReusableMove(row: MoveEvalEntity, move: ParsedMove, depth: number): boolean {
@@ -111,6 +82,60 @@ function movesMatchParsed(moves: MoveEvalEntity[], parsed: ParsedGame, depth: nu
     const move = parsed.moves[index];
     return move !== undefined && row.ply === move.ply && isReusableMove(row, move, depth);
   });
+}
+
+function isAnalysisCandidateUpToDate(
+  analysis: AnalysisEntity | null,
+  parsed: ParsedGame,
+  depth: number,
+  thresholds: ClassificationThresholds,
+): boolean {
+  return (
+    analysis !== null &&
+    analysis.status === 'done' &&
+    analysis.depth === depth &&
+    thresholdsEqual(analysis.thresholds, thresholds) &&
+    analysis.totalMoves === parsed.moves.length &&
+    analysis.analyzedMoves === analysis.totalMoves
+  );
+}
+
+export interface GameAnalysisUpToDateInput {
+  game: Pick<GameEntity, 'id' | 'pgn'>;
+  analysis: AnalysisEntity | null;
+  depth: number;
+  thresholds?: ClassificationThresholds;
+  db?: ChessShinpoDB;
+  parsed?: ParsedGame;
+  moves?: MoveEvalEntity[];
+}
+
+/**
+ * Shared "can this analysis be reused as-is?" check: the stored analysis must
+ * be complete for the requested depth and thresholds, and every persisted move
+ * row must still match the parsed PGN at that depth. Used by both `analyzeGame`
+ * and the batch runner so skipping and repair decisions stay aligned.
+ */
+export async function isGameAnalysisUpToDate(input: GameAnalysisUpToDateInput): Promise<boolean> {
+  const {
+    game,
+    analysis,
+    depth,
+    thresholds = DEFAULT_CLASSIFICATION_THRESHOLDS,
+    db = defaultDb,
+    moves,
+  } = input;
+  let parsed = input.parsed;
+  if (!parsed) {
+    try {
+      parsed = parsePgn(game.pgn);
+    } catch {
+      return false;
+    }
+  }
+  if (!isAnalysisCandidateUpToDate(analysis, parsed, depth, thresholds)) return false;
+  const storedMoves = moves ?? (await getMoveEvals(game.id, db));
+  return movesMatchParsed(storedMoves, parsed, depth);
 }
 
 async function syncPuzzlesSafely(gameId: string, db: ChessShinpoDB, now: number): Promise<void> {
@@ -153,17 +178,18 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   } = options;
 
   if (!Number.isInteger(depth) || depth < 1) {
-    throw new Error('Analysis depth must be a positive integer.');
+    throw new Error(t('common.engineErrors.depth'));
   }
   throwIfAborted(signal);
 
   const game = await getGame(gameId, db);
   if (!game) {
-    throw new Error(`Game not found: ${gameId}`);
+    throw new Error(t('common.engineErrors.gameNotFound', { gameId }));
   }
 
   const existing = await getAnalysis(gameId, db);
   const timestamp = now();
+  const userSide: 'w' | 'b' = game.userColor === 'white' ? 'w' : 'b';
 
   let parsed: ParsedGame;
   try {
@@ -178,8 +204,8 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       analyzedMoves: 0,
       accuracy: null,
       averageCpLoss: null,
-      counts: emptyCounts(),
-      error: error instanceof Error ? error.message : 'Could not read PGN.',
+      counts: emptyMoveCounts(),
+      error: error instanceof Error ? error.message : t('common.engineErrors.couldNotReadPgn'),
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
       completedAt: null,
@@ -192,15 +218,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   const totalMoves = parsed.moves.length;
   const sameThresholds = existing !== null && thresholdsEqual(existing.thresholds, thresholds);
 
-  if (
-    !force &&
-    existing &&
-    existing.status === 'done' &&
-    existing.depth === depth &&
-    sameThresholds &&
-    existing.totalMoves === totalMoves &&
-    existing.analyzedMoves === existing.totalMoves
-  ) {
+  if (!force && existing && isAnalysisCandidateUpToDate(existing, parsed, depth, thresholds)) {
     const storedMoves = await getMoveEvals(gameId, db);
     if (movesMatchParsed(storedMoves, parsed, depth)) {
       await setGameAnalysisStatus(gameId, 'done', db);
@@ -234,7 +252,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     analyzedMoves: 0,
     accuracy: null,
     averageCpLoss: null,
-    counts: emptyCounts(),
+    counts: emptyMoveCounts(),
     error: null,
     createdAt: resumingSameRun && existing ? existing.createdAt : timestamp,
     updatedAt: timestamp,
@@ -244,12 +262,16 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   await setGameAnalysisStatus(gameId, 'pending', db);
 
   const positions = [parsed.startFen, ...parsed.moves.map((move) => move.fenAfter)];
+  const bookMoves = computeBookMoves(
+    parsed.moves.map((move) => move.san),
+    parsed.startFen,
+  );
   const evaluationMemo = new Map<string, EngineEvaluation>();
 
   const resolvePosition = async (fen: string): Promise<EngineEvaluation> => {
     const normalized = normalizeFen(fen);
     if (!normalized) {
-      throw new Error('Could not normalize a position from this game.');
+      throw new Error(t('common.engineErrors.couldNotNormalize'));
     }
     const memoKey = `${normalized}|${depth}`;
     const memo = evaluationMemo.get(memoKey);
@@ -285,7 +307,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       const fenBefore = positions[index];
       const fenAfter = positions[index + 1];
       if (!move || !fenBefore || !fenAfter) {
-        throw new Error('Game move data is incomplete.');
+        throw new Error(t('common.engineErrors.incompleteMoveData'));
       }
 
       const reusable = existingByPly.get(move.ply);
@@ -295,7 +317,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
         analysis = {
           ...analysis,
           analyzedMoves: completedMoves,
-          ...summarizeMoves(moves),
+          ...summarizeMoves(moves, userSide),
           updatedAt: now(),
         };
         await saveAnalysis(analysis, db);
@@ -317,6 +339,10 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
         playedUci: move.uci,
         bestMove: evalBefore.bestMove,
         thresholds,
+        fenBefore,
+        fenAfter,
+        replyBestMove: evalAfter.bestMove,
+        isBook: bookMoves[index] === true,
       });
       const row: MoveEvalEntity = {
         gameId,
@@ -365,7 +391,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       analysis = {
         ...analysis,
         analyzedMoves: completedMoves,
-        ...summarizeMoves(moves),
+        ...summarizeMoves(moves, userSide),
         updatedAt: now(),
       };
       await saveAnalysis(analysis, db);
@@ -384,7 +410,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       ...analysis,
       status: 'done',
       analyzedMoves: completedMoves,
-      ...summarizeMoves(moves),
+      ...summarizeMoves(moves, userSide),
       error: null,
       updatedAt: completedAt,
       completedAt,
@@ -395,8 +421,8 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
     return { analysis, moves };
   } catch (error) {
     const savedMoves = await getMoveEvals(gameId, db);
-    const summary = summarizeMoves(savedMoves);
-    if (isAbortError(error)) {
+    const summary = summarizeMoves(savedMoves, userSide);
+    if (isAbortError(error) || signal?.aborted) {
       const stoppedAt = now();
       analysis = {
         ...analysis,
@@ -417,7 +443,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       status: 'failed',
       analyzedMoves: savedMoves.length,
       ...summary,
-      error: error instanceof Error ? error.message : 'Analysis failed.',
+      error: error instanceof Error ? error.message : t('common.engineErrors.analysisFailed'),
       updatedAt: failedAt,
       completedAt: null,
     };
