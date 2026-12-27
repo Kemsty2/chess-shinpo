@@ -10,7 +10,14 @@ import {
   syncPuzzlesFromAnalyses,
 } from '../../db/puzzleRepositories';
 import { upsertGames } from '../../db/repositories';
-import { makeAnalysis, makeGame, makeMove, makePuzzle } from '../../test/fixtures/puzzles';
+import {
+  makeAnalysis,
+  makeCoachLesson,
+  makeGame,
+  makeGeneratedPuzzle,
+  makeMove,
+  makePuzzle,
+} from '../../test/fixtures/puzzles';
 import { PuzzlePlayPage } from './PuzzlePlayPage';
 
 vi.mock('../../db/puzzleRepositories', async (importOriginal) => {
@@ -24,13 +31,14 @@ vi.mock('../../db/puzzleRepositories', async (importOriginal) => {
 async function clearDb() {
   await db.transaction(
     'rw',
-    [db.games, db.analyses, db.moveEvals, db.puzzles, db.reviewEvents, db.profile],
+    [db.games, db.analyses, db.moveEvals, db.puzzles, db.reviewEvents, db.coachLessons, db.profile],
     async () => {
       await db.games.clear();
       await db.analyses.clear();
       await db.moveEvals.clear();
       await db.puzzles.clear();
       await db.reviewEvents.clear();
+      await db.coachLessons.clear();
       await db.profile.clear();
     },
   );
@@ -80,6 +88,7 @@ function renderPlay(path = '/puzzles/play') {
         <Route path="/games" element={<div>Games marker</div>} />
         <Route path="/games/:gameId" element={<div>Game detail marker</div>} />
         <Route path="/lessons" element={<div>Lessons marker</div>} />
+        <Route path="/lessons/ai/:lessonId" element={<LocationMarker />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -490,5 +499,43 @@ describe('PuzzlePlayPage', () => {
     await user.click(screen.getByRole('button', { name: 'Retry refresh' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
+  });
+
+  it('filters puzzles to a generated lesson and records the review', async () => {
+    const user = userEvent.setup();
+    const lesson = makeCoachLesson({ id: 'coach:lesson-1', title: 'Finish the attack' });
+    await db.coachLessons.put(lesson);
+    await db.puzzles.bulkPut([
+      makePuzzle({ id: 'game-due', dueAt: Date.now() - 2000 }),
+      makeGeneratedPuzzle({
+        id: 'generated:lesson-puzzle',
+        dueAt: Date.now() - 1000,
+        lessonId: lesson.id,
+      }),
+    ]);
+    renderPlay('/puzzles/play?lesson=coach%3Alesson-1');
+
+    expect(await screen.findByRole('heading', { name: 'White to play' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Finish the attack' })).toBeInTheDocument();
+    expect(screen.getByText('Puzzle 1 of 1')).toBeInTheDocument();
+    const source = screen.getByRole('link', { name: /AI coach · Missed mate · 1 move/ });
+    expect(source).toHaveAttribute('href', `/lessons/ai/${encodeURIComponent(lesson.id)}`);
+
+    await user.click(screen.getByRole('button', { name: 'a1, white rook' }));
+    await user.click(screen.getByRole('button', { name: 'a8, empty' }));
+    const seeResults = await screen.findByRole('button', { name: 'See results' });
+    await waitFor(() => expect(seeResults).toBeEnabled());
+    expect(screen.getByText('The back rank is weak: Ra8 is checkmate.')).toBeInTheDocument();
+    await waitFor(async () => {
+      expect(await listReviewEvents(db)).toHaveLength(1);
+      expect(await listReviewEvents(db)).toMatchObject([
+        { puzzleId: 'generated:lesson-puzzle', gameId: 'generated', result: 'solved' },
+      ]);
+    });
+
+    await user.click(screen.getByRole('button', { name: /Back to/ }));
+    expect(
+      screen.getByText(`Location: /lessons/ai/${encodeURIComponent(lesson.id)}`),
+    ).toBeInTheDocument();
   });
 });

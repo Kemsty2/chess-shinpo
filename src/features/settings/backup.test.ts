@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChessShinpoDB } from '../../db/database';
 import {
   makeAnalysis,
+  makeCoachLesson,
   makeGame,
+  makeGeneratedPuzzle,
   makeMove,
   makePuzzle,
   makePuzzleEvent,
@@ -137,6 +139,7 @@ describe('createBackup and serializeBackup', () => {
       moveEvals: 0,
       puzzles: 1,
       reviewEvents: 0,
+      coachLessons: 0,
       settings: 0,
     });
     expect(summarizeBackup(validBackup()).games).toBe(0);
@@ -717,7 +720,99 @@ describe('applyBackup and clearAllData', () => {
     expect(await db.evalCache.count()).toBe(0);
     expect(await db.puzzles.count()).toBe(0);
     expect(await db.reviewEvents.count()).toBe(0);
+    expect(await db.coachLessons.count()).toBe(0);
     expect(await db.settings.count()).toBe(0);
+  });
+});
+
+describe('generated coach data', () => {
+  it('round-trips generated puzzles and coach lessons and accepts legacy backups', async () => {
+    const translations = {
+      en: {
+        title: 'Finish the attack',
+        summary: 'You miss forced mates.',
+        concept: 'Check every check first.',
+        tips: ['Scan checks.', 'Verify escapes.'],
+      },
+      fr: {
+        title: 'Terminer l’attaque',
+        summary: 'Vous manquez les mats forcés.',
+        concept: 'Vérifiez d’abord tous les échecs.',
+        tips: ['Passez en revue les échecs.', 'Vérifiez les cases de fuite.'],
+      },
+    };
+    const lesson = makeCoachLesson({ id: 'coach:lesson-1', gameId: 'game-1', translations });
+    const puzzle = makeGeneratedPuzzle({
+      id: 'generated:mate1',
+      lessonId: lesson.id,
+      translations: {
+        en: { title: 'Back rank mate', explanation: 'The back rank is weak: Ra8 is checkmate.' },
+        fr: { title: 'Mat du couloir', explanation: 'La rangée du fond est faible.' },
+      },
+    });
+    await db.coachLessons.put(lesson);
+    await db.puzzles.put(puzzle);
+
+    const backup = await createBackup(db, new Date('2026-12-25T10:00:00.000Z'));
+    expect(backup.data.coachLessons).toEqual([lesson]);
+    const parsed = parseBackup(serializeBackup(backup));
+    expect(parsed.data.puzzles[0]).toMatchObject({
+      id: 'generated:mate1',
+      origin: 'generated',
+      lessonId: lesson.id,
+      title: 'Back rank mate',
+      explanation: 'The back rank is weak: Ra8 is checkmate.',
+      difficulty: 'easy',
+    });
+    expect(parsed.data.coachLessons).toEqual([lesson]);
+    expect(parsed.data.coachLessons?.[0]?.gameId).toBe('game-1');
+    expect(parsed.data.coachLessons?.[0]?.translations?.fr?.title).toBe('Terminer l’attaque');
+    expect(parsed.data.puzzles[0]?.translations?.fr?.title).toBe('Mat du couloir');
+    expect(summarizeBackup(parsed)).toMatchObject({ puzzles: 1, coachLessons: 1 });
+
+    const legacy = validBackup();
+    delete legacy.data.coachLessons;
+    expect(parseBackup(serializeBackup(legacy)).data.coachLessons).toEqual([]);
+
+    const counts = await applyBackup(parsed, db);
+    expect(counts).toMatchObject({ puzzles: 1, coachLessons: 1 });
+    expect(await db.puzzles.get('generated:mate1')).toMatchObject({ origin: 'generated' });
+    expect(await db.coachLessons.get(lesson.id)).toEqual(lesson);
+  });
+
+  it('rejects malformed translation maps', () => {
+    const lesson = makeCoachLesson({
+      id: 'coach:bad',
+      translations: {
+        fr: {
+          title: '',
+          summary: 'Résumé',
+          concept: 'Notion',
+          tips: [],
+        },
+      },
+    });
+    const backup = {
+      app: 'chess-shinpo' as const,
+      schemaVersion: 1,
+      exportedAt: '2026-12-25T10:00:00.000Z',
+      data: { ...validBackup().data, coachLessons: [lesson] },
+    };
+    expect(() => parseBackup(JSON.stringify(backup))).toThrow(BackupError);
+
+    const puzzle = makeGeneratedPuzzle({
+      id: 'generated:bad',
+      translations: {
+        fr: { title: 'Titre', explanation: 42 as unknown as string },
+      },
+    });
+    const puzzleBackup = {
+      app: 'chess-shinpo' as const,
+      schemaVersion: 1,
+      exportedAt: '2026-12-25T10:00:00.000Z',
+      data: { ...validBackup().data, puzzles: [puzzle] },
+    };
+    expect(() => parseBackup(JSON.stringify(puzzleBackup))).toThrow(BackupError);
   });
 });
 

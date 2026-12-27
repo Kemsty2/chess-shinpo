@@ -21,6 +21,7 @@
     backup: 'Backup',
     storage: 'Storage',
     clearData: 'Clear data',
+    about: 'About',
   },
   analysis: {
     title: 'Analysis defaults',
@@ -214,6 +215,20 @@
       reviewEventRow: 'review event row',
       puzzleId: 'puzzle id',
       reviewedTime: 'reviewed time',
+      origin: 'origin',
+      title: 'title',
+      explanation: 'explanation',
+      difficulty: 'difficulty',
+      lessonId: 'lesson id',
+      coachLessonRow: 'coach lesson row',
+      puzzleIds: 'puzzle ids',
+      moveCount: 'move count',
+      locale: 'locale',
+      analyzedGames: 'analyzed games',
+      summary: 'summary',
+      concept: 'concept',
+      tips: 'tips',
+      translations: 'translations',
       settingsRow: 'settings row',
     },
   },
@@ -237,6 +252,13 @@
     errors: {
       request: 'Could not request persistent storage.',
     },
+  },
+  about: {
+    title: 'About',
+    description:
+      'Chess Shinpo runs locally in your browser. Check this version to follow updates or include it when reporting an issue.',
+    versionLabel: 'App version',
+    version: 'Version {version}',
   },
   clearData: {
     title: 'Clear local data',

@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App, { AppRoutes } from './App';
+import { APP_VERSION, APP_VERSION_STORAGE_KEY } from './app/appVersion';
 import { ThemeProvider } from './app/ThemeProvider';
 
 function renderAt(path = '/') {
@@ -47,6 +48,27 @@ describe('App shell', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   });
 
+  it('shows no update notice on a first visit and records the current version', () => {
+    renderAt('/');
+
+    expect(screen.queryByText(/was updated from/)).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(APP_VERSION_STORAGE_KEY)).toBe(APP_VERSION);
+  });
+
+  it('announces and dismisses an update after a version change', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(APP_VERSION_STORAGE_KEY, '0.0.1');
+
+    renderAt('/');
+
+    const notice = screen.getByText(`Chess Shinpo was updated from 0.0.1 to ${APP_VERSION}.`);
+    expect(notice.closest('[role="status"]')).not.toBeNull();
+    expect(window.localStorage.getItem(APP_VERSION_STORAGE_KEY)).toBe(APP_VERSION);
+
+    await user.click(screen.getByRole('button', { name: 'Dismiss update notice' }));
+    expect(screen.queryByText(/was updated from/)).not.toBeInTheDocument();
+  });
+
   it('updates the document title and route announcer when navigating', async () => {
     const user = userEvent.setup();
     const { container } = renderAt('/');
@@ -64,6 +86,49 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(document.title).toBe('Settings · Chess Shinpo');
     expect(announcer).toHaveTextContent('Settings page');
+  });
+
+  it('jumps to the top instantly when the route changes, even with smooth scrolling', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    const root = document.documentElement;
+    root.style.scrollBehavior = 'smooth';
+    const scrollTo = vi.mocked(window.scrollTo);
+    scrollTo.mockClear();
+    let behaviorDuringScroll: string | undefined;
+    scrollTo.mockImplementationOnce(() => {
+      behaviorDuringScroll = root.style.scrollBehavior;
+    });
+
+    try {
+      const primaryNav = screen.getByRole('navigation', { name: 'Primary' });
+      await user.click(within(primaryNav).getByRole('link', { name: 'Games' }));
+
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+      expect(behaviorDuringScroll).toBe('auto');
+      expect(root.style.scrollBehavior).toBe('smooth');
+    } finally {
+      root.style.scrollBehavior = '';
+    }
+  });
+
+  it('takes over history scroll restoration while the shell is mounted', () => {
+    let value: ScrollRestoration = 'auto';
+    Object.defineProperty(window.history, 'scrollRestoration', {
+      configurable: true,
+      get: () => value,
+      set: (next: ScrollRestoration) => {
+        value = next;
+      },
+    });
+    try {
+      const { unmount } = renderAt('/');
+      expect(value).toBe('manual');
+      unmount();
+      expect(value).toBe('auto');
+    } finally {
+      Reflect.deleteProperty(window.history, 'scrollRestoration');
+    }
   });
 
   it('navigates between pages from the top and bottom navigation', async () => {

@@ -3,10 +3,13 @@ import {
   db as defaultDb,
   type AnalysisEntity,
   type ChessShinpoDB,
+  type CoachLessonEntity,
   type GameEntity,
   type MoveEvalEntity,
   type ProfileEntity,
+  type PuzzleDifficulty,
   type PuzzleEntity,
+  type PuzzleOrigin,
   type PuzzleReviewEvent,
   type SettingsEntity,
   type SyncMonthEntity,
@@ -24,6 +27,7 @@ import {
   type MistakeTag,
   type MoveClassification,
 } from '../analysis/types';
+import type { LocalizedLessonMap, LocalizedPuzzleMap } from '../coach/content';
 import { isPuzzleTheme, PUZZLE_THEMES, type PuzzleTheme } from '../puzzles/types';
 import { validateAnalysisDepth, validateThresholds } from './model';
 import { DATA_PROTECTION_DISMISSED_KEY } from './storage';
@@ -40,6 +44,7 @@ export interface BackupData {
   moveEvals: MoveEvalEntity[];
   puzzles: PuzzleEntity[];
   reviewEvents: PuzzleReviewEvent[];
+  coachLessons?: CoachLessonEntity[];
   settings: SettingsEntity[];
 }
 
@@ -58,6 +63,7 @@ export interface BackupCounts {
   moveEvals: number;
   puzzles: number;
   reviewEvents: number;
+  coachLessons: number;
   settings: number;
 }
 
@@ -94,6 +100,9 @@ const GAME_SOURCES = ['chesscom', 'lichess', 'pgn'] as const;
 const ALLOWED_GAME_HOSTS = ['chess.com', 'lichess.org'];
 const SIDES = ['w', 'b'] as const;
 const REVIEW_RESULTS = ['solved', 'failed'] as const;
+const PUZZLE_ORIGINS = ['game', 'generated'] as const;
+const PUZZLE_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+const BACKUP_LOCALES = ['en', 'fr'] as const;
 
 function fail(message: string): never {
   throw new BackupError(message);
@@ -179,6 +188,20 @@ const LABEL_KEYS: Record<string, TranslationKey> = {
   'review event row': 'settings.backup.labels.reviewEventRow',
   'puzzle id': 'settings.backup.labels.puzzleId',
   'reviewed time': 'settings.backup.labels.reviewedTime',
+  origin: 'settings.backup.labels.origin',
+  title: 'settings.backup.labels.title',
+  explanation: 'settings.backup.labels.explanation',
+  difficulty: 'settings.backup.labels.difficulty',
+  lessonId: 'settings.backup.labels.lessonId',
+  'coach lesson row': 'settings.backup.labels.coachLessonRow',
+  puzzleIds: 'settings.backup.labels.puzzleIds',
+  moveCount: 'settings.backup.labels.moveCount',
+  locale: 'settings.backup.labels.locale',
+  analyzedGames: 'settings.backup.labels.analyzedGames',
+  summary: 'settings.backup.labels.summary',
+  concept: 'settings.backup.labels.concept',
+  tips: 'settings.backup.labels.tips',
+  translations: 'settings.backup.labels.translations',
   'settings row': 'settings.backup.labels.settingsRow',
 };
 
@@ -494,7 +517,7 @@ function parsePuzzle(value: unknown, index: number): PuzzleEntity {
     if (!isPuzzleTheme(theme)) failInvalid(ctx, 'themes');
   }
   const theme = expectEnum(record.theme, PUZZLE_THEMES, ctx, 'theme');
-  return {
+  const puzzle: PuzzleEntity = {
     id: expectNonEmptyString(record.id, ctx, 'id'),
     gameId: expectNonEmptyString(record.gameId, ctx, 'game id'),
     ply: expectInteger(record.ply, 1, ctx, 'ply'),
@@ -527,6 +550,94 @@ function parsePuzzle(value: unknown, index: number): PuzzleEntity {
     createdAt: expectNumber(record.createdAt, ctx, 'created at'),
     updatedAt: expectNumber(record.updatedAt, ctx, 'updated at'),
   };
+  if (record.origin !== undefined) {
+    puzzle.origin = expectEnum(record.origin, PUZZLE_ORIGINS, ctx, 'origin') as PuzzleOrigin;
+  }
+  if (record.title !== undefined) puzzle.title = expectString(record.title, ctx, 'title');
+  if (record.explanation !== undefined) {
+    puzzle.explanation = expectString(record.explanation, ctx, 'explanation');
+  }
+  if (record.difficulty !== undefined) {
+    puzzle.difficulty = expectEnum(
+      record.difficulty,
+      PUZZLE_DIFFICULTIES,
+      ctx,
+      'difficulty',
+    ) as PuzzleDifficulty;
+  }
+  if (record.lessonId !== undefined) {
+    puzzle.lessonId = expectString(record.lessonId, ctx, 'lessonId');
+  }
+  if (record.translations !== undefined) {
+    const translations = parsePuzzleTranslations(record.translations, `${ctx}.translations`);
+    if (Object.keys(translations).length > 0) puzzle.translations = translations;
+  }
+  return puzzle;
+}
+
+function parsePuzzleTranslations(value: unknown, ctx: string): LocalizedPuzzleMap {
+  const record = expectRecord(value, ctx, 'translations');
+  const translations: LocalizedPuzzleMap = {};
+  for (const locale of BACKUP_LOCALES) {
+    const raw = record[locale];
+    if (raw === undefined) continue;
+    const entryCtx = `${ctx}.${locale}`;
+    const entry = expectRecord(raw, entryCtx, 'translations');
+    translations[locale] = {
+      title: expectNonEmptyString(entry.title, entryCtx, 'title'),
+      explanation: expectNonEmptyString(entry.explanation, entryCtx, 'explanation'),
+    };
+  }
+  return translations;
+}
+
+function parseLessonTranslations(value: unknown, ctx: string): LocalizedLessonMap {
+  const record = expectRecord(value, ctx, 'translations');
+  const translations: LocalizedLessonMap = {};
+  for (const locale of BACKUP_LOCALES) {
+    const raw = record[locale];
+    if (raw === undefined) continue;
+    const entryCtx = `${ctx}.${locale}`;
+    const entry = expectRecord(raw, entryCtx, 'translations');
+    translations[locale] = {
+      title: expectNonEmptyString(entry.title, entryCtx, 'title'),
+      summary: expectString(entry.summary, entryCtx, 'summary'),
+      concept: expectString(entry.concept, entryCtx, 'concept'),
+      tips: expectStringArray(entry.tips, entryCtx, 'tips'),
+    };
+  }
+  return translations;
+}
+
+function parseCoachLesson(value: unknown, index: number): CoachLessonEntity {
+  const ctx = `coachLessons[${index}]`;
+  const record = expectRecord(value, ctx, 'coach lesson row');
+  const theme = expectEnum(record.theme, PUZZLE_THEMES, ctx, 'theme');
+  const tips = expectStringArray(record.tips, ctx, 'tips');
+  const puzzleIds = expectStringArray(record.puzzleIds, ctx, 'puzzleIds');
+  const moveCount = expectInteger(record.moveCount, 1, ctx, 'moveCount');
+  if (moveCount > 5) failInvalid(ctx, 'moveCount');
+  const lesson: CoachLessonEntity = {
+    id: expectNonEmptyString(record.id, ctx, 'id'),
+    title: expectNonEmptyString(record.title, ctx, 'title'),
+    summary: expectString(record.summary, ctx, 'summary'),
+    concept: expectString(record.concept, ctx, 'concept'),
+    tips,
+    theme,
+    puzzleIds,
+    moveCount,
+    locale: expectString(record.locale, ctx, 'locale'),
+    analyzedGames: expectInteger(record.analyzedGames, 0, ctx, 'analyzedGames'),
+    createdAt: expectNumber(record.createdAt, ctx, 'created at'),
+  };
+  if (record.gameId !== undefined) {
+    lesson.gameId = expectNonEmptyString(record.gameId, ctx, 'game id');
+  }
+  if (record.translations !== undefined) {
+    const translations = parseLessonTranslations(record.translations, `${ctx}.translations`);
+    if (Object.keys(translations).length > 0) lesson.translations = translations;
+  }
+  return lesson;
 }
 
 function parseReviewEvent(value: unknown, index: number): PuzzleReviewEvent {
@@ -600,6 +711,7 @@ function parseBackupValue(value: unknown): BackupFile {
   if (settingsRows.length > 1) {
     fail(t('settings.backup.parseErrors.settingsTooManyRows'));
   }
+  const coachLessonRows = data.coachLessons === undefined ? [] : list('coachLessons');
 
   return {
     app: BACKUP_APP,
@@ -613,6 +725,7 @@ function parseBackupValue(value: unknown): BackupFile {
       moveEvals: list('moveEvals').map(parseMoveEval),
       puzzles: list('puzzles').map(parsePuzzle),
       reviewEvents: list('reviewEvents').map(parseReviewEvent),
+      coachLessons: coachLessonRows.map(parseCoachLesson),
       settings: settingsRows.map(parseSettingsRow),
     },
   };
@@ -627,6 +740,7 @@ export function summarizeBackup(backup: BackupFile): BackupCounts {
     moveEvals: backup.data.moveEvals.length,
     puzzles: backup.data.puzzles.length,
     reviewEvents: backup.data.reviewEvents.length,
+    coachLessons: backup.data.coachLessons?.length ?? 0,
     settings: backup.data.settings.length,
   };
 }
@@ -635,22 +749,42 @@ export async function createBackup(
   db: ChessShinpoDB = defaultDb,
   now: Date = new Date(),
 ): Promise<BackupFile> {
-  const [profile, games, syncMonths, analyses, moveEvals, puzzles, reviewEvents, settings] =
-    await Promise.all([
-      db.profile.toArray(),
-      db.games.toArray(),
-      db.syncMonths.toArray(),
-      db.analyses.toArray(),
-      db.moveEvals.toArray(),
-      db.puzzles.toArray(),
-      db.reviewEvents.toArray(),
-      db.settings.toArray(),
-    ]);
+  const [
+    profile,
+    games,
+    syncMonths,
+    analyses,
+    moveEvals,
+    puzzles,
+    reviewEvents,
+    coachLessons,
+    settings,
+  ] = await Promise.all([
+    db.profile.toArray(),
+    db.games.toArray(),
+    db.syncMonths.toArray(),
+    db.analyses.toArray(),
+    db.moveEvals.toArray(),
+    db.puzzles.toArray(),
+    db.reviewEvents.toArray(),
+    db.coachLessons.toArray(),
+    db.settings.toArray(),
+  ]);
   return {
     app: BACKUP_APP,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
-    data: { profile, games, syncMonths, analyses, moveEvals, puzzles, reviewEvents, settings },
+    data: {
+      profile,
+      games,
+      syncMonths,
+      analyses,
+      moveEvals,
+      puzzles,
+      reviewEvents,
+      coachLessons,
+      settings,
+    },
   };
 }
 
@@ -690,6 +824,7 @@ export async function applyBackup(
       db.evalCache,
       db.puzzles,
       db.reviewEvents,
+      db.coachLessons,
       db.settings,
     ],
     async () => {
@@ -702,6 +837,7 @@ export async function applyBackup(
         db.evalCache.clear(),
         db.puzzles.clear(),
         db.reviewEvents.clear(),
+        db.coachLessons.clear(),
         db.settings.clear(),
       ]);
       if (data.profile.length > 0) await db.profile.bulkPut(data.profile);
@@ -711,6 +847,9 @@ export async function applyBackup(
       if (data.moveEvals.length > 0) await db.moveEvals.bulkPut(data.moveEvals);
       if (data.puzzles.length > 0) await db.puzzles.bulkPut(data.puzzles);
       if (data.reviewEvents.length > 0) await db.reviewEvents.bulkPut(data.reviewEvents);
+      if (data.coachLessons && data.coachLessons.length > 0) {
+        await db.coachLessons.bulkPut(data.coachLessons);
+      }
       if (data.settings.length > 0) await db.settings.bulkPut(data.settings);
     },
   );
@@ -730,6 +869,7 @@ export async function clearAllData(db: ChessShinpoDB = defaultDb): Promise<void>
       db.evalCache,
       db.puzzles,
       db.reviewEvents,
+      db.coachLessons,
       db.settings,
     ],
     async () => {
@@ -742,6 +882,7 @@ export async function clearAllData(db: ChessShinpoDB = defaultDb): Promise<void>
         db.evalCache.clear(),
         db.puzzles.clear(),
         db.reviewEvents.clear(),
+        db.coachLessons.clear(),
         db.settings.clear(),
       ]);
     },

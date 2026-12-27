@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { APP_VERSION } from '../../app/appVersion';
 import { useTheme } from '../../app/useTheme';
 import type { ThemePreference } from '../../app/theme-context';
 import { Button } from '../../components/ui/Button';
@@ -58,6 +59,7 @@ const SECTION_LINKS: Array<{ id: string; labelKey: TranslationKey }> = [
   { id: 'settings-backup', labelKey: 'settings.sectionNav.backup' },
   { id: 'settings-storage', labelKey: 'settings.sectionNav.storage' },
   { id: 'settings-clear', labelKey: 'settings.sectionNav.clearData' },
+  { id: 'settings-about', labelKey: 'settings.sectionNav.about' },
 ];
 
 function valuesFromSettings(settings: AppSettings): ThresholdFormValues {
@@ -364,6 +366,23 @@ export function SettingsPage() {
       <BackupSection />
       <StorageSection />
       <ClearDataSection />
+
+      <Card id="settings-about" className={styles.section} aria-labelledby="about-heading">
+        <div>
+          <h2 id="about-heading" className={styles.sectionTitle}>
+            {t('settings.about.title')}
+          </h2>
+          <p className={styles.sectionText}>{t('settings.about.description')}</p>
+        </div>
+        <dl className={styles.aboutMeta}>
+          <div className={styles.aboutRow}>
+            <dt className={styles.fieldLabel}>{t('settings.about.versionLabel')}</dt>
+            <dd className={styles.aboutValue}>
+              {t('settings.about.version', { version: APP_VERSION })}
+            </dd>
+          </div>
+        </dl>
+      </Card>
     </div>
   );
 }

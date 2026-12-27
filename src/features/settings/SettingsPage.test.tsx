@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { APP_VERSION } from '../../app/appVersion';
 import { THEME_STORAGE_KEY } from '../../app/theme-context';
 import { LOCALE_STORAGE_KEY } from '../../i18n';
 import { ThemeProvider } from '../../app/ThemeProvider';
@@ -142,6 +143,8 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('heading', { name: 'Backup & restore' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Storage & offline' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Clear local data' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
+    expect(screen.getByText(`Version ${APP_VERSION}`)).toBeInTheDocument();
     const sectionNav = screen.getByRole('navigation', { name: 'Settings sections' });
     expect(within(sectionNav).getByRole('link', { name: 'Accounts & import' })).toHaveAttribute(
       'href',
@@ -154,6 +157,10 @@ describe('SettingsPage', () => {
     expect(within(sectionNav).getByRole('link', { name: 'Clear data' })).toHaveAttribute(
       'href',
       '#settings-clear',
+    );
+    expect(within(sectionNav).getByRole('link', { name: 'About' })).toHaveAttribute(
+      'href',
+      '#settings-about',
     );
     expect(await screen.findByLabelText('Chess.com username')).toHaveValue('alexmorgan');
 

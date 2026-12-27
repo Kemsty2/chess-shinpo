@@ -1,0 +1,30 @@
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--gutter-desktop);
+  border-bottom: 1px solid var(--border);
+  background: var(--green-soft);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.text {
+  margin: 0;
+}
+
+@media (max-width: 1023px) {
+  .notice {
+    padding-inline: var(--gutter-tablet);
+  }
+}
+
+@media (max-width: 767px) {
+  .notice {
+    padding-inline: var(--gutter-mobile);
+  }
+}

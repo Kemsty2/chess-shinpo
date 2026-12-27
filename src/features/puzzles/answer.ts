@@ -1,7 +1,8 @@
 import { Chess, type Square } from 'chess.js';
 import type { GameEntity, PuzzleEntity } from '../../db/database';
-import { t } from '../../i18n';
+import { getLocale, t } from '../../i18n';
 import type { PromotionPiece } from '../analysis/uci';
+import { localizedPuzzleContent } from '../coach/content';
 import { parsePgn } from '../games/pgn';
 import { buildBestLine, formatMoveLabel, type LineMove } from '../review/review';
 
@@ -111,7 +112,27 @@ export function puzzlePrompt(puzzle: Pick<PuzzleEntity, 'sideToMove'>): string {
     : t('puzzles.answer.blackToPlay');
 }
 
+/** UCI moves the trainer expects the solver to find, alternating with replies. */
+export function puzzleSolutionUcis(
+  puzzle: Pick<PuzzleEntity, 'origin' | 'bestMove' | 'bestLine'>,
+): string[] {
+  if (puzzle.origin === 'generated' && puzzle.bestLine.length > 0) {
+    return [...puzzle.bestLine];
+  }
+  return [puzzle.bestMove];
+}
+
+export function puzzleSolutionMoves(
+  puzzle: Pick<PuzzleEntity, 'origin' | 'fen' | 'bestMove' | 'bestLine'>,
+): LineMove[] {
+  return buildBestLine(puzzle.fen, puzzleSolutionUcis(puzzle));
+}
+
 export function explainPuzzle(puzzle: PuzzleEntity): string {
+  const explanation = localizedPuzzleContent(puzzle, getLocale()).explanation;
+  if (puzzle.origin === 'generated' && explanation && explanation.trim() !== '') {
+    return explanation;
+  }
   const best = formatMoveLabel({
     color: puzzle.sideToMove,
     moveNumber: puzzle.moveNumber,
