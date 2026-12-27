@@ -416,8 +416,10 @@ describe('PuzzleTrainer', () => {
     expect(feedbackHeading).toHaveFocus();
     expect(screen.getByText('You played 5. c4. That is not the best move.')).toBeInTheDocument();
     const failedBoard = screen.getByRole('img', { name: 'Puzzle board after your move' });
+    // Feedback follows the board in flow so mobile layouts never push the
+    // interactive board under fixed controls when feedback appears.
     expect(
-      feedbackHeading.compareDocumentPosition(failedBoard) & Node.DOCUMENT_POSITION_FOLLOWING,
+      failedBoard.compareDocumentPosition(feedbackHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(onReview).not.toHaveBeenCalled();
 
