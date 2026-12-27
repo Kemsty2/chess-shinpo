@@ -6,23 +6,49 @@ export interface TrendChartProps {
   points: AccuracyTrendPoint[];
 }
 
-const WIDTH = 340;
-const HEIGHT = 132;
-const PAD_X = 14;
-const PAD_Y = 14;
+const WIDTH = 360;
+const HEIGHT = 170;
+const PAD_LEFT = 38;
+const PAD_RIGHT = 16;
+const PAD_TOP = 24;
+const PAD_BOTTOM = 26;
+const PLOT_WIDTH = WIDTH - PAD_LEFT - PAD_RIGHT;
+const PLOT_HEIGHT = HEIGHT - PAD_TOP - PAD_BOTTOM;
+const Y_TICKS = [100, 50, 0];
 
 function xFor(index: number, count: number): number {
-  if (count <= 1) return WIDTH / 2;
-  return PAD_X + (index / (count - 1)) * (WIDTH - PAD_X * 2);
+  if (count <= 1) return PAD_LEFT + PLOT_WIDTH / 2;
+  return PAD_LEFT + (index / (count - 1)) * PLOT_WIDTH;
 }
 
 function yFor(accuracy: number): number {
   const clamped = Math.min(100, Math.max(0, accuracy));
-  return PAD_Y + (1 - clamped / 100) * (HEIGHT - PAD_Y * 2);
+  return PAD_TOP + (1 - clamped / 100) * PLOT_HEIGHT;
 }
 
 function formatAccuracy(accuracy: number): string {
   return `${accuracy.toFixed(1)}%`;
+}
+
+function formatShortDate(timestamp: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale === 'fr' ? 'fr-FR' : 'en', {
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(timestamp));
+}
+
+function formatFullDate(timestamp: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale === 'fr' ? 'fr-FR' : 'en', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(timestamp));
+}
+
+function xTickIndices(count: number): number[] {
+  if (count <= 1) return count === 1 ? [0] : [];
+  if (count === 2) return [0, 1];
+  return [...new Set([0, Math.floor((count - 1) / 2), count - 1])];
 }
 
 export function TrendChart({ points }: TrendChartProps) {
@@ -33,10 +59,14 @@ export function TrendChart({ points }: TrendChartProps) {
     y: yFor(point.accuracy),
   }));
   const line = coordinates.map(({ x, y }) => `${x},${y}`).join(' ');
+  const baseline = HEIGHT - PAD_BOTTOM;
   const area = coordinates.length
-    ? `${PAD_X},${HEIGHT - PAD_Y} ${line} ${WIDTH - PAD_X},${HEIGHT - PAD_Y}`
+    ? `${PAD_LEFT},${baseline} ${line} ${WIDTH - PAD_RIGHT},${baseline}`
     : '';
   const latest = points[points.length - 1];
+  const latestCoordinate = coordinates[coordinates.length - 1];
+  const latestAnchor =
+    latestCoordinate && latestCoordinate.x > WIDTH - PAD_RIGHT - 24 ? 'end' : 'middle';
 
   return (
     <figure className={styles.chartFigure}>
@@ -54,28 +84,76 @@ export function TrendChart({ points }: TrendChartProps) {
         role="img"
         aria-label={t('progress.trend.chartLabel', { count: points.length })}
       >
-        <line className={styles.chartGuide} x1={PAD_X} y1={PAD_Y} x2={WIDTH - PAD_X} y2={PAD_Y} />
-        <line
-          className={styles.chartGuide}
-          x1={PAD_X}
-          y1={HEIGHT / 2}
-          x2={WIDTH - PAD_X}
-          y2={HEIGHT / 2}
-        />
-        <line
-          className={styles.chartGuide}
-          x1={PAD_X}
-          y1={HEIGHT - PAD_Y}
-          x2={WIDTH - PAD_X}
-          y2={HEIGHT - PAD_Y}
-        />
+        {Y_TICKS.map((tick) => {
+          const y = yFor(tick);
+          return (
+            <g key={tick}>
+              <line
+                className={styles.chartGuide}
+                x1={PAD_LEFT}
+                y1={y}
+                x2={WIDTH - PAD_RIGHT}
+                y2={y}
+              />
+              <text
+                className={styles.chartAxisLabel}
+                x={PAD_LEFT - 8}
+                y={y}
+                textAnchor="end"
+                dominantBaseline="middle"
+              >
+                {tick}%
+              </text>
+            </g>
+          );
+        })}
+        {xTickIndices(points.length).map((index) => {
+          const coordinate = coordinates[index];
+          if (!coordinate) return null;
+          const anchor =
+            points.length === 1
+              ? 'middle'
+              : index === 0
+                ? 'start'
+                : index === points.length - 1
+                  ? 'end'
+                  : 'middle';
+          return (
+            <text
+              key={`${coordinate.point.gameId}-x`}
+              className={styles.chartAxisLabel}
+              x={coordinate.x}
+              y={HEIGHT - 7}
+              textAnchor={anchor}
+            >
+              {formatShortDate(coordinate.point.completedAt, locale)}
+            </text>
+          );
+        })}
         {coordinates.length > 1 && <polygon className={styles.chartArea} points={area} />}
         {coordinates.length > 1 && (
           <polyline className={styles.chartLine} points={line} fill="none" />
         )}
         {coordinates.map(({ point, x, y }) => (
-          <circle key={point.gameId} className={styles.chartPoint} cx={x} cy={y} r={3.5} />
+          <circle key={point.gameId} className={styles.chartPoint} cx={x} cy={y} r={3.5}>
+            <title>
+              {t('progress.trend.pointTooltip', {
+                date: formatFullDate(point.completedAt, locale),
+                accuracy: formatAccuracy(point.accuracy),
+              })}
+            </title>
+          </circle>
         ))}
+        {latest && latestCoordinate && (
+          <text
+            className={styles.chartCurrentLabel}
+            x={latestAnchor === 'end' ? latestCoordinate.x - 2 : latestCoordinate.x}
+            y={Math.max(PAD_TOP + 10, latestCoordinate.y - 10)}
+            textAnchor={latestAnchor}
+          >
+            {formatAccuracy(latest.accuracy)}
+          </text>
+        )}
       </svg>
       <table className="sr-only" aria-label={t('progress.trend.tableLabel')}>
         <thead>

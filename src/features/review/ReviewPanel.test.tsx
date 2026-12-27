@@ -314,11 +314,12 @@ describe('ReviewPanel', () => {
     expect(within(summary).getByText('2')).toBeInTheDocument();
     expect(within(summary).getByText('Your blunders')).toBeInTheDocument();
     expect(within(summary).getByText('0')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /Your moves at depth 12 · 0 brilliants · 0 greats · 0 tricky moves · 1 best · 0 excellent · 0 good · 0 book moves · 1 inaccuracy · 1 mistake · 0 misses · 0 blunders/,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Your moves at depth 12')).toBeInTheDocument();
+    const breakdown = screen.getByRole('list', { name: 'Move classification breakdown' });
+    expect(within(breakdown).getByText('1 best')).toBeInTheDocument();
+    expect(within(breakdown).getByText('1 inaccuracy')).toBeInTheDocument();
+    expect(within(breakdown).getByText('1 mistake')).toBeInTheDocument();
+    expect(within(breakdown).getByText('0 blunders')).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Evaluation chart across 5 plies' }),
     ).toBeInTheDocument();

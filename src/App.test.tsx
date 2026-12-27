@@ -116,6 +116,7 @@ describe('App shell', () => {
     renderAt('/does-not-exist');
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Nothing here' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
   });
 
   it('toggles the theme from the app header', async () => {

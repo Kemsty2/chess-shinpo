@@ -147,7 +147,7 @@ export default {
     failureLine: '{label} — {error}',
     title: 'Analyse par lot',
     description:
-      'Sélectionnez des parties ci-dessous, puis analysez-les une par une. La progression est enregistrée après chaque coup, vous pouvez donc arrêter et reprendre.',
+      'Sélectionnez des parties ci-dessous, puis analysez-les. Les parties s’exécutent en parallèle et la progression est enregistrée après chaque coup, vous pouvez donc arrêter et reprendre.',
     selectThisPage: 'Sélectionner cette page',
     selectUnanalyzed: 'Sélectionner les non analysées ({count})',
     clearSelection: 'Effacer la sélection',

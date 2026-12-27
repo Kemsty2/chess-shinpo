@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -142,6 +142,19 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('heading', { name: 'Backup & restore' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Storage & offline' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Clear local data' })).toBeInTheDocument();
+    const sectionNav = screen.getByRole('navigation', { name: 'Settings sections' });
+    expect(within(sectionNav).getByRole('link', { name: 'Accounts & import' })).toHaveAttribute(
+      'href',
+      '#settings-accounts',
+    );
+    expect(within(sectionNav).getByRole('link', { name: 'Analysis' })).toHaveAttribute(
+      'href',
+      '#settings-analysis',
+    );
+    expect(within(sectionNav).getByRole('link', { name: 'Clear data' })).toHaveAttribute(
+      'href',
+      '#settings-clear',
+    );
     expect(await screen.findByLabelText('Chess.com username')).toHaveValue('alexmorgan');
 
     expect(screen.getByRole('button', { name: 'Quick · depth 12' })).toHaveAttribute(
@@ -163,7 +176,7 @@ describe('SettingsPage', () => {
   it('tells the user when no account is linked yet', async () => {
     renderSettings();
     await waitForReady();
-    expect(screen.getByText(/No account linked yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No chess.com or Lichess account linked yet/)).toBeInTheDocument();
   });
 
   it('shows both linked account handles and prefills the Lichess tab', async () => {
@@ -266,7 +279,7 @@ describe('SettingsPage', () => {
         name: undefined,
       }),
     ).toHaveTextContent(
-      'Thresholds must increase: excellent <= inaccuracy < mistake < blunder, with miss between mistake and blunder.',
+      'Thresholds must increase: Excellent must be at most Inaccuracy, Mistake and Blunder must increase above it, with Miss between Mistake and Blunder.',
     );
     expect((await getSettings()).thresholds).toEqual({
       excellent: 1,

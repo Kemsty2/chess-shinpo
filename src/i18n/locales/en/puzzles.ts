@@ -133,6 +133,7 @@
     masteryLabel: '{theme} mastery',
     lastDrilled: 'Last drilled {date}',
     notDrilled: 'Not drilled yet',
+    openLesson: 'Open lesson',
   },
   lessonDetail: {
     backToLessons: 'Back to lessons',
@@ -162,7 +163,7 @@
     blackToPlay: 'Black to play',
     explain: {
       missed_mate: 'A forced mate was available. Best was {best}.',
-      allowed_mate: 'This move allowed a forced mate. Best was {best}.',
+      allowed_mate: 'Your move allowed a forced mate. The best move was {best}.',
       missed_capture: 'A capture was available. Best was {best}.',
       allowed_capture: 'Your move left a capture for your opponent. Best was {best}.',
       missed_fork: 'A fork was available. Best was {best}.',

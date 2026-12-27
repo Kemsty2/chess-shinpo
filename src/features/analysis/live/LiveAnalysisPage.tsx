@@ -51,12 +51,12 @@ interface TimelineEntry {
   evaluation: EngineEvaluation | null;
 }
 
-function initialTimeline(fen: string): TimelineEntry[] {
+function initialTimeline(fen: string, label: string): TimelineEntry[] {
   return [
     {
       fen,
       lastMove: null,
-      label: '',
+      label,
       move: null,
       evalBefore: null,
       evaluation: getTerminalEvaluation(fen),
@@ -82,7 +82,7 @@ function LiveAnalysisBoard({
   const depth = depthChoice ?? settings.analysisDepth;
 
   const [timeline, setTimeline] = useState<TimelineEntry[]>(() =>
-    initialTimeline(location.initialFen),
+    initialTimeline(location.initialFen, location.initialLabel),
   );
   const [cursor, setCursor] = useState(0);
   const [orientation, setOrientation] = useState<Orientation>(location.orientation);
@@ -94,7 +94,7 @@ function LiveAnalysisBoard({
     timeline[timeline.length - 1] ?? {
       fen: location.initialFen,
       lastMove: null,
-      label: '',
+      label: location.initialLabel,
       move: null,
       evalBefore: null,
       evaluation: null,
@@ -102,8 +102,7 @@ function LiveAnalysisBoard({
   const fen = current.fen;
   const positionStatus = getLivePositionStatus(fen);
   const moveNumber = getLiveMoveNumber(fen);
-  const startingLabel = t('review.live.startingPosition');
-  const labelFor = (entry: TimelineEntry) => (entry.move ? entry.label : startingLabel);
+  const labelFor = (entry: TimelineEntry) => entry.label || location.initialLabel;
   const handleEvaluation = useCallback(
     (evaluatedFen: string, _depth: number, evaluated: EngineEvaluation) => {
       setTimeline((previous) => {
@@ -223,7 +222,7 @@ function LiveAnalysisBoard({
   };
 
   const resetPosition = () => {
-    setTimeline(initialTimeline(location.initialFen));
+    setTimeline(initialTimeline(location.initialFen, location.initialLabel));
     setCursor(0);
     setSelected(null);
     setPreviewIndex(null);

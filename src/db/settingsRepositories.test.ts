@@ -51,7 +51,7 @@ describe('settings repository', () => {
         db,
       ),
     ).rejects.toThrow(
-      'Thresholds must increase: excellent <= inaccuracy < mistake < blunder, with miss between mistake and blunder.',
+      'Thresholds must increase: Excellent must be at most Inaccuracy, Mistake and Blunder must increase above it, with Miss between Mistake and Blunder.',
     );
     expect(await db.settings.count()).toBe(0);
   });

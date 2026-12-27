@@ -100,7 +100,7 @@ export function BackupSection() {
   };
 
   return (
-    <Card className={styles.section} aria-labelledby="backup-heading">
+    <Card id="settings-backup" className={styles.section} aria-labelledby="backup-heading">
       <div>
         <h2 id="backup-heading" className={styles.sectionTitle}>
           {t('settings.backup.title')}

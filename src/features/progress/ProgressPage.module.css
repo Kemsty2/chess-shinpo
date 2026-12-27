@@ -28,7 +28,7 @@
 
 .statLabel {
   font-family: var(--font-score);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -133,6 +133,19 @@
   stroke-dasharray: 3 4;
 }
 
+.chartAxisLabel {
+  fill: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.chartCurrentLabel {
+  fill: var(--green);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
 .chartArea {
   fill: var(--green-soft);
   opacity: 0.6;
@@ -149,6 +162,12 @@
   fill: var(--green);
   stroke: var(--surface);
   stroke-width: 1.4;
+  cursor: default;
+  transition: stroke-width var(--dur-fast) var(--ease-standard);
+}
+
+.chartPoint:hover {
+  stroke-width: 2.4;
 }
 
 /* ---------- Phase and mastery rows ---------- */
@@ -221,7 +240,7 @@
   background: var(--surface-2);
   color: var(--text-2);
   font-family: var(--font-score);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -251,7 +270,7 @@
 .activityDate {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-3);
   white-space: nowrap;
 }

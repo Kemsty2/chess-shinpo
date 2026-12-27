@@ -50,6 +50,16 @@ const THEME_OPTIONS: Array<{ value: ThemePreference; labelKey: TranslationKey }>
   { value: 'dark', labelKey: 'settings.appearance.theme.dark' },
 ];
 
+const SECTION_LINKS: Array<{ id: string; labelKey: TranslationKey }> = [
+  { id: 'settings-accounts', labelKey: 'settings.sectionNav.accounts' },
+  { id: 'settings-analysis', labelKey: 'settings.sectionNav.analysis' },
+  { id: 'settings-appearance', labelKey: 'settings.sectionNav.appearance' },
+  { id: 'settings-language', labelKey: 'settings.sectionNav.language' },
+  { id: 'settings-backup', labelKey: 'settings.sectionNav.backup' },
+  { id: 'settings-storage', labelKey: 'settings.sectionNav.storage' },
+  { id: 'settings-clear', labelKey: 'settings.sectionNav.clearData' },
+];
+
 function valuesFromSettings(settings: AppSettings): ThresholdFormValues {
   return {
     excellent: String(settings.thresholds.excellent),
@@ -171,7 +181,19 @@ export function SettingsPage() {
         description={t('settings.page.description')}
       />
 
-      <section className={styles.accountSection} aria-labelledby="account-heading">
+      <nav className={styles.sectionNav} aria-label={t('settings.sectionNav.label')}>
+        {SECTION_LINKS.map((link) => (
+          <a key={link.id} href={`#${link.id}`} className={styles.sectionNavLink}>
+            {t(link.labelKey)}
+          </a>
+        ))}
+      </nav>
+
+      <section
+        id="settings-accounts"
+        className={styles.accountSection}
+        aria-labelledby="account-heading"
+      >
         <div>
           <h2 id="account-heading" className={styles.sectionTitle}>
             {t('settings.accounts.title')}
@@ -190,7 +212,7 @@ export function SettingsPage() {
         />
       </section>
 
-      <Card className={styles.section} aria-labelledby="analysis-heading">
+      <Card id="settings-analysis" className={styles.section} aria-labelledby="analysis-heading">
         <div>
           <h2 id="analysis-heading" className={styles.sectionTitle}>
             {t('settings.analysis.title')}
@@ -283,7 +305,11 @@ export function SettingsPage() {
         )}
       </Card>
 
-      <Card className={styles.section} aria-labelledby="appearance-heading">
+      <Card
+        id="settings-appearance"
+        className={styles.section}
+        aria-labelledby="appearance-heading"
+      >
         <div>
           <h2 id="appearance-heading" className={styles.sectionTitle}>
             {t('settings.appearance.title')}
@@ -312,7 +338,7 @@ export function SettingsPage() {
         </p>
       </Card>
 
-      <Card className={styles.section} aria-labelledby="language-heading">
+      <Card id="settings-language" className={styles.section} aria-labelledby="language-heading">
         <div>
           <h2 id="language-heading" className={styles.sectionTitle}>
             {t('common.language.label')}

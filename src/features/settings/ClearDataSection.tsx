@@ -47,7 +47,11 @@ export function ClearDataSection() {
   };
 
   return (
-    <Card className={cx(styles.section, styles.dangerSection)} aria-labelledby="clear-heading">
+    <Card
+      id="settings-clear"
+      className={cx(styles.section, styles.dangerSection)}
+      aria-labelledby="clear-heading"
+    >
       <div>
         <h2 id="clear-heading" className={styles.sectionTitle}>
           {t('settings.clearData.title')}

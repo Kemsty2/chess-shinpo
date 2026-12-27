@@ -120,13 +120,16 @@ export function LessonsPage() {
                   value={summary.mastery}
                   label={t('puzzles.lessonsPage.masteryLabel', { theme: label })}
                 />
-                <span className={styles.lessonFoot}>
-                  {summary.lastDrilledAt !== null
-                    ? t('puzzles.lessonsPage.lastDrilled', {
-                        date: formatDateTime(summary.lastDrilledAt),
-                      })
-                    : t('puzzles.lessonsPage.notDrilled')}
-                </span>
+                <div className={styles.lessonFootRow}>
+                  <span className={styles.lessonFoot}>
+                    {summary.lastDrilledAt !== null
+                      ? t('puzzles.lessonsPage.lastDrilled', {
+                          date: formatDateTime(summary.lastDrilledAt),
+                        })
+                      : t('puzzles.lessonsPage.notDrilled')}
+                  </span>
+                  <span className={styles.lessonCta}>{t('puzzles.lessonsPage.openLesson')} →</span>
+                </div>
               </Link>
             </li>
           );

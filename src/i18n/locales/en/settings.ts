@@ -10,7 +10,17 @@
     title: 'Accounts & import',
     linked: 'Linked as {handles}. Sync public games or import a PGN export below.',
     unlinked:
-      'No account linked yet. Sync a public chess.com or Lichess username, or import a PGN file.',
+      'No chess.com or Lichess account linked yet. Sync a public username, or import PGN games below.',
+  },
+  sectionNav: {
+    label: 'Settings sections',
+    accounts: 'Accounts & import',
+    analysis: 'Analysis',
+    appearance: 'Appearance',
+    language: 'Language',
+    backup: 'Backup',
+    storage: 'Storage',
+    clearData: 'Clear data',
   },
   analysis: {
     title: 'Analysis defaults',
@@ -27,7 +37,7 @@
     },
     thresholdsLegend: 'Classification thresholds (win % drop)',
     thresholdsHint:
-      'Win-percentage drop thresholds separate Excellent, Good, Inaccuracy, Mistake, Miss and Blunder. Brilliant, Great, Tricky, Best and Book are also detected from tactics and opening theory. Thresholds must increase: excellent <= inaccuracy < mistake < blunder, with miss between mistake and blunder.',
+      'Win-percentage drop thresholds separate Excellent, Good, Inaccuracy, Mistake, Miss and Blunder. Brilliant, Great, Tricky, Best and Book are also detected from tactics and opening theory. Excellent must be at most Inaccuracy; Mistake and Blunder must increase above it, with Miss between Mistake and Blunder.',
     saveThresholds: 'Save thresholds',
     restoreDefaults: 'Restore defaults',
     notices: {
@@ -53,7 +63,7 @@
     thresholdsBounds: 'Thresholds must be whole numbers between {min} and {max}.',
     thresholdEntry: '{label} must be a whole number between {min} and {max}.',
     thresholdOrder:
-      'Thresholds must increase: excellent <= inaccuracy < mistake < blunder, with miss between mistake and blunder.',
+      'Thresholds must increase: Excellent must be at most Inaccuracy, Mistake and Blunder must increase above it, with Miss between Mistake and Blunder.',
     invalidSettings: 'Settings are invalid.',
     enterWholeNumber: 'Enter a whole number between 1 and 100.',
   },

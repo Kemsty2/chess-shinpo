@@ -140,6 +140,7 @@
     masteryLabel: 'Maîtrise : {theme}',
     lastDrilled: 'Dernière révision : {date}',
     notDrilled: 'Pas encore révisé',
+    openLesson: 'Ouvrir la leçon',
   },
   lessonDetail: {
     backToLessons: 'Retour aux leçons',
@@ -169,7 +170,7 @@
     blackToPlay: 'Trait aux Noirs',
     explain: {
       missed_mate: 'Un mat forcé était disponible. Le meilleur coup était {best}.',
-      allowed_mate: 'Ce coup a permis un mat forcé. Le meilleur coup était {best}.',
+      allowed_mate: 'Votre coup a permis un mat forcé. Le meilleur coup était {best}.',
       missed_capture: 'Une capture était disponible. Le meilleur coup était {best}.',
       allowed_capture:
         'Votre coup a laissé une capture à votre adversaire. Le meilleur coup était {best}.',
