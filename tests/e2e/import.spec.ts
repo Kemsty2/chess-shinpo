@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectReadableBoardSquares } from './boardSize';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -54,6 +55,14 @@ test('imports a PGN export from En Croissant', async ({ page }) => {
   await gameLink.click();
   await expect(page).toHaveURL(/\/games\/pgn%3A[0-9a-f]{16}$/);
   await expect(page.getByRole('heading', { name: 'testuser vs. rival' })).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('[data-square]').first().waitFor();
+  await expectReadableBoardSquares(page);
+  const hasHorizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(hasHorizontalOverflow).toBe(false);
 });
 
 test('keeps the PGN username input compact across viewports', async ({ page }) => {

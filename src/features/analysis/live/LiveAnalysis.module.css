@@ -418,3 +418,14 @@
     padding: var(--space-3);
   }
 }
+
+@media (max-width: 360px) {
+  .boardFrame {
+    width: calc(100% + 2 * var(--gutter-mobile));
+    margin-inline: calc(-1 * var(--gutter-mobile));
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

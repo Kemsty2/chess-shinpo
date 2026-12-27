@@ -94,10 +94,9 @@ npm run e2e        # Playwright smoke tests (uses installed Chrome)
 ## Deploy to Vercel
 
 The repository is ready for Vercel (zero environment variables required). Vercel detects Vite,
-builds with `npm run build`, serves `dist/`, and runs `api/[...path].ts` as a serverless function
-for the same-origin `/api/chesscom/*` and `/api/lichess/*` proxies. `vercel.json` configures SPA
-deep-link fallback, immutable hashed assets, no-cache service-worker files and baseline security
-headers.
+builds with `npm run build`, serves `dist/`, and runs the `api/` serverless functions for the
+same-origin `/api/chesscom/*` and `/api/lichess/*` proxies. `vercel.json` configures SPA deep-link
+fallback, immutable hashed assets, no-cache service-worker files and baseline security headers.
 
 **Git integration (recommended):**
 
@@ -130,7 +129,11 @@ handler forwards to chess.com with a server User-Agent:
 - `server/lichess-proxy.ts` — shared allowlisted Lichess handler (`games/user/{username}` only,
   numeric `since`/`until`/`max`, GET, 15s timeout, 10 MB cap, no-store).
 - `vite.config.ts` — mounts both handlers in dev and preview servers.
-- `api/[...path].ts` + `server/vercel-api.ts` — Vercel Function adapter for production.
+- `api/chesscom/player/[username]/games/archives.ts`,
+  `api/chesscom/player/[username]/games/[year]/[month].ts` and
+  `api/lichess/games/user/[username].ts` — Vercel Function adapters for production (the
+  `server/vercel-request.ts` helper strips Vercel's internal route parameter from Lichess
+  requests).
 - `functions/api/chesscom/[[path]].ts` and `functions/api/lichess/[[path]].ts` — Cloudflare Pages
   Function adapters for production. Deploying to another host requires an equivalent serverless
   function for `/api/chesscom/*` and `/api/lichess/*`.

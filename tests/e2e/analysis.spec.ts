@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectReadableBoardSquares } from './boardSize';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -30,4 +31,11 @@ test('live analysis suggests a move and updates after a free move', async ({ pag
     page.getByRole('group', { name: 'Chess analysis board at Starting position' }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo move' })).toBeDisabled();
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expectReadableBoardSquares(page);
+  const hasHorizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(hasHorizontalOverflow).toBe(false);
 });

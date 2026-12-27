@@ -503,6 +503,18 @@
   }
 }
 
+@media (max-width: 360px) {
+  .boardFrame {
+    width: calc(100% + 2 * var(--gutter-mobile));
+    max-width: none;
+    margin-inline: calc(-1 * var(--gutter-mobile));
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
 @media (min-width: 1024px) {
   .trainer {
     display: grid;

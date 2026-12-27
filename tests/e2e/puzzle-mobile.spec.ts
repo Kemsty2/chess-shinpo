@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectReadableBoardSquares } from './boardSize';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -155,6 +156,7 @@ test('keeps the mobile puzzle trainer board clear of fixed controls', async ({ p
   const narrow = await measureTrainer(page);
   expect(narrow.actionsPosition).not.toBe('fixed');
   expect(narrow.boardActionsOverlap).toBe(false);
+  await expectReadableBoardSquares(page);
 
   await page.evaluate(() => {
     document
