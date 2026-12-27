@@ -19,6 +19,7 @@ import {
 } from '../components/ui/icons';
 import { useBatchAnalysis } from '../features/analysis/batchAnalysisContext';
 import { useI18n, type TranslationKey } from '../i18n';
+import { LanguageToggle } from './LanguageToggle';
 import { ThemeToggle } from './ThemeToggle';
 import { UpdateNotice } from './UpdateNotice';
 import { readVersionChange, recordVersionSeen, type VersionChange } from './appVersion';
@@ -170,6 +171,7 @@ export function AppShell() {
             >
               <SettingsIcon />
             </NavLink>
+            <LanguageToggle />
             <ThemeToggle />
           </div>
         </div>

@@ -134,5 +134,7 @@ export default {
     description: 'Choose the language used across the app.',
     english: 'English',
     french: 'Français',
+    switchToEnglish: 'Switch to English',
+    switchToFrench: 'Switch to French',
   },
 };

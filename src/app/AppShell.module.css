@@ -268,3 +268,9 @@
     box-shadow: 0 6px 14px color-mix(in srgb, var(--coral) 42%, transparent);
   }
 }
+
+@media (max-width: 359px) {
+  .statusChip {
+    display: none;
+  }
+}
