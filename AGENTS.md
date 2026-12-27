@@ -62,6 +62,7 @@ functions/api/chesscom/[[path]].ts   Cloudflare Pages Function adapter for chess
 functions/api/lichess/[[path]].ts    Cloudflare Pages Function adapter for Lichess proxy
 vercel.json            Vercel build/output, SPA fallback, cache and security headers
 .vercelignore          Files excluded from Vercel CLI uploads
+.github/workflows/ci.yml   GitHub Actions CI on main (format, verify, build, Playwright E2E)
 src/
   app/                 AppShell, theme provider/toggle, routing shell styles
   components/

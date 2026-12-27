@@ -91,6 +91,10 @@ npm run verify     # typecheck + lint + tests with coverage
 npm run e2e        # Playwright smoke tests (uses installed Chrome)
 ```
 
+GitHub Actions runs the same checks on pushes to `main` and pull requests targeting `main`
+(`.github/workflows/ci.yml`): formatting, typecheck, lint, unit/coverage tests, production build
+and Playwright E2E tests.
+
 ## Deploy to Vercel
 
 The repository is ready for Vercel (zero environment variables required). Vercel detects Vite,
