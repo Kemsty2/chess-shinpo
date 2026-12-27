@@ -15,6 +15,7 @@ function meta(
     | 'common.routes.puzzles'
     | 'common.routes.lessons'
     | 'common.routes.lesson'
+    | 'common.routes.aiLesson'
     | 'common.routes.progress'
     | 'common.routes.settings'
     | 'common.routes.notFound',
@@ -35,6 +36,7 @@ export function routeMeta(pathname: string): RouteMeta {
   if (path === '/puzzles/play') return meta('common.routes.puzzlePractice');
   if (path === '/puzzles') return meta('common.routes.puzzles');
   if (path === '/lessons') return meta('common.routes.lessons');
+  if (path.startsWith('/lessons/ai/')) return meta('common.routes.aiLesson');
   if (path.startsWith('/lessons/')) return meta('common.routes.lesson');
   if (path === '/progress') return meta('common.routes.progress');
   if (path === '/settings') return meta('common.routes.settings');

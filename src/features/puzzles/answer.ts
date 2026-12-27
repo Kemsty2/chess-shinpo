@@ -111,7 +111,26 @@ export function puzzlePrompt(puzzle: Pick<PuzzleEntity, 'sideToMove'>): string {
     : t('puzzles.answer.blackToPlay');
 }
 
+/** UCI moves the trainer expects the solver to find, alternating with replies. */
+export function puzzleSolutionUcis(
+  puzzle: Pick<PuzzleEntity, 'origin' | 'bestMove' | 'bestLine'>,
+): string[] {
+  if (puzzle.origin === 'generated' && puzzle.bestLine.length > 0) {
+    return [...puzzle.bestLine];
+  }
+  return [puzzle.bestMove];
+}
+
+export function puzzleSolutionMoves(
+  puzzle: Pick<PuzzleEntity, 'origin' | 'fen' | 'bestMove' | 'bestLine'>,
+): LineMove[] {
+  return buildBestLine(puzzle.fen, puzzleSolutionUcis(puzzle));
+}
+
 export function explainPuzzle(puzzle: PuzzleEntity): string {
+  if (puzzle.origin === 'generated' && puzzle.explanation && puzzle.explanation.trim() !== '') {
+    return puzzle.explanation;
+  }
   const best = formatMoveLabel({
     color: puzzle.sideToMove,
     moveNumber: puzzle.moveNumber,

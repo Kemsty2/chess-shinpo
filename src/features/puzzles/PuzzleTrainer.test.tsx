@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { parsePgn } from '../games/pgn';
-import { makeGame, makePuzzle } from '../../test/fixtures/puzzles';
+import { makeGame, makeGeneratedPuzzle, makePuzzle, START_FEN } from '../../test/fixtures/puzzles';
 import { PuzzleTrainer } from './PuzzleTrainer';
 
 describe('PuzzleTrainer', () => {
@@ -685,5 +685,114 @@ describe('PuzzleTrainer', () => {
       />,
     );
     expect(screen.getByRole('heading', { name: 'White to play' })).toHaveFocus();
+  });
+
+  it('plays a multi-move generated puzzle with automatic opponent replies', async () => {
+    const user = userEvent.setup();
+    const onReview = vi.fn().mockResolvedValue(undefined);
+    const onAnswer = vi.fn();
+    const puzzle = makeGeneratedPuzzle({
+      id: 'generated:multi',
+      fen: START_FEN,
+      bestMove: 'e2e4',
+      bestMoveSan: 'e4',
+      bestLine: ['e2e4', 'e7e5', 'd1h5'],
+      theme: 'positional',
+      themes: ['positional'],
+      tags: [],
+      title: 'Open and attack',
+      explanation: 'Play e4, then Qh5.',
+    });
+    const { container } = render(
+      <PuzzleTrainer
+        puzzle={puzzle}
+        index={0}
+        total={1}
+        onAnswer={onAnswer}
+        onReview={onReview}
+        onNext={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('AI coach')).toBeInTheDocument();
+    expect(screen.getByText('Find move 1 of 2. Tap or drag a piece.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'e2, white pawn' }));
+    await user.click(screen.getByRole('button', { name: 'e4, empty' }));
+
+    expect(onReview).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Next puzzle' })).not.toBeInTheDocument();
+    expect(screen.getByText('Opponent replied 1... e5. Find move 2 of 2.')).toBeInTheDocument();
+    expect(container.querySelector('[data-square="e5"]')?.textContent).not.toBe('');
+    const moves = screen.getByRole('group', { name: 'Puzzle moves' });
+    expect(within(moves).getByText('1... e5')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'd1, white queen' }));
+    await user.click(screen.getByRole('button', { name: 'h5, empty' }));
+
+    expect(screen.getByRole('heading', { name: 'Correct!' })).toBeInTheDocument();
+    expect(screen.getByText('Play e4, then Qh5.')).toBeInTheDocument();
+    expect(within(moves).getByText('2. Qh5')).toBeInTheDocument();
+    expect(screen.getByText('Best line: e4 e5 Qh5')).toBeInTheDocument();
+    await waitFor(() => expect(onReview).toHaveBeenCalledWith('solved'));
+    expect(onReview).toHaveBeenCalledTimes(1);
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps progress on retry after a wrong second move', async () => {
+    const user = userEvent.setup();
+    const onReview = vi.fn().mockResolvedValue(undefined);
+    const puzzle = makeGeneratedPuzzle({
+      id: 'generated:multi-retry',
+      fen: START_FEN,
+      bestMove: 'e2e4',
+      bestMoveSan: 'e4',
+      bestLine: ['e2e4', 'e7e5', 'd1h5'],
+      theme: 'positional',
+      themes: ['positional'],
+      tags: [],
+    });
+    render(
+      <PuzzleTrainer puzzle={puzzle} index={0} total={1} onReview={onReview} onNext={vi.fn()} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'e2, white pawn' }));
+    await user.click(screen.getByRole('button', { name: 'e4, empty' }));
+    await user.click(screen.getByRole('button', { name: 'g1, white knight' }));
+    await user.click(screen.getByRole('button', { name: 'f3, empty' }));
+
+    expect(screen.getByRole('heading', { name: 'Not quite — try again' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry puzzle' }));
+    expect(screen.getByText('Opponent replied 1... e5. Find move 2 of 2.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'd1, white queen' }));
+    await user.click(screen.getByRole('button', { name: 'h5, empty' }));
+    await waitFor(() => expect(onReview).toHaveBeenCalledWith('solved'));
+  });
+
+  it('reveals a five-move solution, then restarts from the first move on retry', async () => {
+    const user = userEvent.setup();
+    const onReview = vi.fn().mockResolvedValue(undefined);
+    const puzzle = makeGeneratedPuzzle({
+      id: 'generated:five',
+      fen: START_FEN,
+      bestMove: 'e2e4',
+      bestMoveSan: 'e4',
+      bestLine: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6', 'b5c6', 'd7c6', 'e1g1'],
+      theme: 'positional',
+      themes: ['positional'],
+      tags: [],
+    });
+    render(
+      <PuzzleTrainer puzzle={puzzle} index={0} total={1} onReview={onReview} onNext={vi.fn()} />,
+    );
+
+    expect(screen.getByText('Find move 1 of 5. Tap or drag a piece.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show solution' }));
+    expect(screen.getByRole('heading', { name: 'Solution revealed' })).toBeInTheDocument();
+    expect(screen.getByText('Best line: e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O')).toBeInTheDocument();
+    await waitFor(() => expect(onReview).toHaveBeenCalledWith('failed'));
+    expect(onReview).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Retry puzzle' }));
+    expect(screen.getByText('Find move 1 of 5. Tap or drag a piece.')).toBeInTheDocument();
   });
 });

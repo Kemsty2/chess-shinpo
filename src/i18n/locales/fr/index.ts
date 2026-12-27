@@ -6,6 +6,7 @@ import games from './games';
 import review from './review';
 import importNs from './import';
 import puzzles from './puzzles';
+import coach from './coach';
 import progress from './progress';
 import settings from './settings';
 
@@ -16,6 +17,7 @@ const fr = {
   review,
   import: importNs,
   puzzles,
+  coach,
   progress,
   settings,
 } satisfies CatalogShape<typeof en>;

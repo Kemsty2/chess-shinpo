@@ -20,6 +20,7 @@ import {
   puzzleBestLineSan,
   puzzlePreviousMove,
   puzzlePrompt,
+  puzzleSolutionMoves,
   type PuzzleMove,
 } from './answer';
 import { THEME_LABELS } from './types';
@@ -93,6 +94,9 @@ export function PuzzleTrainer({
     moveNumber: puzzle.moveNumber,
     san: puzzle.bestMoveSan,
   });
+  const solutionMoves = useMemo(() => puzzleSolutionMoves(puzzle), [puzzle]);
+  const solverMoveTotal = Math.max(1, Math.ceil(solutionMoves.length / 2));
+  const multiStep = puzzle.origin === 'generated' && solutionMoves.length > 1;
   const previousMove = useMemo(() => puzzlePreviousMove(puzzle, game), [puzzle, game]);
   const baseTimeline = useMemo<PuzzleTimelineEntry[]>(() => {
     if (previousMove) {
@@ -117,6 +121,8 @@ export function PuzzleTrainer({
 
   const [selected, setSelected] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<PuzzleTimelineEntry[]>(initialTimeline);
+  const [expectedStep, setExpectedStep] = useState(0);
+  const [lastReplyLabel, setLastReplyLabel] = useState<string | null>(null);
   const [viewIndex, setViewIndex] = useState(() =>
     initialAnswer ? initialTimeline.length - 1 : previousMove ? initialTimeline.length - 1 : 0,
   );
@@ -223,17 +229,28 @@ export function PuzzleTrainer({
 
   const submitMove = (move: PuzzleMove) => {
     if (!canInteract) return;
-    const correct = move.uci === puzzle.bestMove;
-    const moveLabel = formatMoveLabel({
-      color: puzzle.sideToMove,
-      moveNumber: puzzle.moveNumber,
-      san: move.san,
-    });
+    const expectedLineMove = solutionMoves[expectedStep];
+    const expectedUci = expectedLineMove?.uci ?? puzzle.bestMove;
+    const correct = move.uci === expectedUci;
+    const moveLabel = formatMoveLabel(
+      puzzle.origin === 'generated' && expectedLineMove
+        ? {
+            color: expectedLineMove.color,
+            moveNumber: expectedLineMove.moveNumber,
+            san: expectedLineMove.san,
+          }
+        : {
+            color: puzzle.sideToMove,
+            moveNumber: puzzle.moveNumber,
+            san: move.san,
+          },
+    );
     setSelected(null);
     setWrongDisplay(null);
 
     if (correct) {
-      const nextTimeline = [
+      const reply = solutionMoves[expectedStep + 1];
+      const nextTimeline: PuzzleTimelineEntry[] = [
         ...timeline.slice(0, viewIndex + 1),
         {
           fen: move.fenAfter,
@@ -241,8 +258,35 @@ export function PuzzleTrainer({
           label: moveLabel,
         },
       ];
+      if (reply) {
+        nextTimeline.push({
+          fen: reply.fenAfter,
+          lastMove: { from: reply.from, to: reply.to },
+          label: formatMoveLabel({
+            color: reply.color,
+            moveNumber: reply.moveNumber,
+            san: reply.san,
+          }),
+        });
+      }
       setTimeline(nextTimeline);
       setViewIndex(nextTimeline.length - 1);
+      const nextStep = expectedStep + (reply ? 2 : 1);
+      const solved = nextStep >= solutionMoves.length;
+      setExpectedStep(nextStep);
+      if (!solved) {
+        setLastReplyLabel(
+          reply
+            ? formatMoveLabel({
+                color: reply.color,
+                moveNumber: reply.moveNumber,
+                san: reply.san,
+              })
+            : null,
+        );
+        return;
+      }
+      setLastReplyLabel(null);
       const firstTry = recordedOutcome === null;
       setFeedback({ type: 'success', firstTry });
       setPhase('success');
@@ -309,9 +353,13 @@ export function PuzzleTrainer({
   };
 
   const retryPuzzle = () => {
-    setTimeline(baseTimeline);
+    if (phase === 'revealed') {
+      setTimeline(baseTimeline);
+      setExpectedStep(0);
+      setLastReplyLabel(null);
+      setViewIndex(baseTimeline.length - 1);
+    }
     setIntroDone(true);
-    setViewIndex(baseTimeline.length - 1);
     setPhase('solving');
     setFeedback(null);
     setSelected(null);
@@ -342,34 +390,34 @@ export function PuzzleTrainer({
 
   const revealSolution = () => {
     if (introPlaying || phase === 'success' || phase === 'revealed') return;
-    const best = parseUciMove(puzzle.bestMove);
-    const solutionMove = best ? findPuzzleMove(puzzle.fen, best.from, best.to) : null;
-    const solutionLabel = solutionMove
-      ? formatMoveLabel({
-          color: puzzle.sideToMove,
-          moveNumber: puzzle.moveNumber,
-          san: solutionMove.san,
-        })
-      : bestLabel;
-    const nextTimeline = solutionMove
-      ? [
-          ...baseTimeline,
-          {
-            fen: solutionMove.fenAfter,
-            lastMove: { from: solutionMove.from, to: solutionMove.to },
-            label: solutionLabel,
-          },
-        ]
-      : baseTimeline;
+    const remaining = solutionMoves.slice(Math.min(expectedStep, solutionMoves.length));
+    const solutionEntries: PuzzleTimelineEntry[] = remaining.map((lineMove) => ({
+      fen: lineMove.fenAfter,
+      lastMove: { from: lineMove.from, to: lineMove.to },
+      label: formatMoveLabel({
+        color: lineMove.color,
+        moveNumber: lineMove.moveNumber,
+        san: lineMove.san,
+      }),
+    }));
+    const nextTimeline =
+      solutionEntries.length > 0 ? [...timeline, ...solutionEntries] : baseTimeline;
+    const firstSolutionMove = solutionMoves[0];
     setTimeline(nextTimeline);
     setViewIndex(nextTimeline.length - 1);
+    setExpectedStep(solutionMoves.length);
+    setLastReplyLabel(null);
     setSelected(null);
     setWrongDisplay(null);
     setFeedback({ type: 'revealed', bestLabel });
     setPhase('revealed');
     if (recordedOutcome === null) {
       setRecordedOutcome('failed');
-      onAnswer?.({ correct: false, moveUci: solutionMove?.uci ?? null, timeline: nextTimeline });
+      onAnswer?.({
+        correct: false,
+        moveUci: firstSolutionMove?.uci ?? null,
+        timeline: nextTimeline,
+      });
       void persist('failed');
     }
   };
@@ -389,6 +437,22 @@ export function PuzzleTrainer({
       : phase === 'revealed'
         ? t('puzzles.trainer.solutionRevealed')
         : puzzlePrompt(puzzle);
+  const solverStepNumber = Math.min(
+    solverMoveTotal,
+    Math.floor(Math.min(expectedStep, solutionMoves.length - 1) / 2) + 1,
+  );
+  const solvingHint = multiStep
+    ? lastReplyLabel
+      ? t('puzzles.trainer.afterOpponentHint', {
+          move: lastReplyLabel,
+          current: solverStepNumber,
+          total: solverMoveTotal,
+        })
+      : t('puzzles.trainer.findBestMultiHint', {
+          current: solverStepNumber,
+          total: solverMoveTotal,
+        })
+    : t('puzzles.trainer.findBestHint');
   const promptHint = introPlaying
     ? previousMove
       ? t('puzzles.trainer.opponentPlays', { move: previousMove.label })
@@ -401,7 +465,7 @@ export function PuzzleTrainer({
           : t('puzzles.trainer.foundBestHint')
         : phase === 'revealed'
           ? t('puzzles.trainer.reviewBestHint')
-          : t('puzzles.trainer.findBestHint');
+          : solvingHint;
   const boardLabel = introPlaying
     ? t('puzzles.trainer.boardBeforePrevious')
     : phase === 'wrong'
@@ -482,6 +546,9 @@ export function PuzzleTrainer({
           <div className={styles.trainerTopline}>
             <span className={styles.kicker}>{t('puzzles.trainer.dueReview')}</span>
             <Chip>{THEME_LABELS[puzzle.theme]}</Chip>
+            {puzzle.origin === 'generated' && (
+              <Chip tone="coral">{t('puzzles.trainer.aiGenerated')}</Chip>
+            )}
             <span className={styles.counter}>
               {t('puzzles.trainer.counter', { current: index + 1, total })}
             </span>

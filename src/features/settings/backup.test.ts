@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChessShinpoDB } from '../../db/database';
 import {
   makeAnalysis,
+  makeCoachLesson,
   makeGame,
+  makeGeneratedPuzzle,
   makeMove,
   makePuzzle,
   makePuzzleEvent,
@@ -137,6 +139,7 @@ describe('createBackup and serializeBackup', () => {
       moveEvals: 0,
       puzzles: 1,
       reviewEvents: 0,
+      coachLessons: 0,
       settings: 0,
     });
     expect(summarizeBackup(validBackup()).games).toBe(0);
@@ -717,7 +720,40 @@ describe('applyBackup and clearAllData', () => {
     expect(await db.evalCache.count()).toBe(0);
     expect(await db.puzzles.count()).toBe(0);
     expect(await db.reviewEvents.count()).toBe(0);
+    expect(await db.coachLessons.count()).toBe(0);
     expect(await db.settings.count()).toBe(0);
+  });
+});
+
+describe('generated coach data', () => {
+  it('round-trips generated puzzles and coach lessons and accepts legacy backups', async () => {
+    const lesson = makeCoachLesson({ id: 'coach:lesson-1' });
+    const puzzle = makeGeneratedPuzzle({ id: 'generated:mate1', lessonId: lesson.id });
+    await db.coachLessons.put(lesson);
+    await db.puzzles.put(puzzle);
+
+    const backup = await createBackup(db, new Date('2026-12-25T10:00:00.000Z'));
+    expect(backup.data.coachLessons).toEqual([lesson]);
+    const parsed = parseBackup(serializeBackup(backup));
+    expect(parsed.data.puzzles[0]).toMatchObject({
+      id: 'generated:mate1',
+      origin: 'generated',
+      lessonId: lesson.id,
+      title: 'Back rank mate',
+      explanation: 'The back rank is weak: Ra8 is checkmate.',
+      difficulty: 'easy',
+    });
+    expect(parsed.data.coachLessons).toEqual([lesson]);
+    expect(summarizeBackup(parsed)).toMatchObject({ puzzles: 1, coachLessons: 1 });
+
+    const legacy = validBackup();
+    delete legacy.data.coachLessons;
+    expect(parseBackup(serializeBackup(legacy)).data.coachLessons).toEqual([]);
+
+    const counts = await applyBackup(parsed, db);
+    expect(counts).toMatchObject({ puzzles: 1, coachLessons: 1 });
+    expect(await db.puzzles.get('generated:mate1')).toMatchObject({ origin: 'generated' });
+    expect(await db.coachLessons.get(lesson.id)).toEqual(lesson);
   });
 });
 

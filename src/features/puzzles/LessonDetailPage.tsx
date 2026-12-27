@@ -75,7 +75,7 @@ export function LessonDetailPage() {
     );
   }
 
-  const allPuzzles = puzzles ?? [];
+  const allPuzzles = (puzzles ?? []).filter((puzzle) => puzzle.origin !== 'generated');
   const summary = summarizeThemes(allPuzzles, now).find((entry) => entry.theme === theme);
   const examples = getThemeExamples(allPuzzles, theme, 4);
 

@@ -125,18 +125,34 @@ export function PuzzleSession({
   const currentPuzzle =
     session && !session.finished ? puzzlesById.get(session.ids[session.index] ?? '') : undefined;
   const currentAnswer = currentPuzzle ? (session?.answers[currentPuzzle.id] ?? null) : null;
-  const currentGame = currentPuzzle && games ? games.get(currentPuzzle.gameId) : undefined;
+  const currentGenerated = currentPuzzle?.origin === 'generated';
+  const currentGame =
+    currentPuzzle && !currentGenerated && games ? games.get(currentPuzzle.gameId) : undefined;
   const opponent = currentGame
     ? currentGame.userColor === 'white'
       ? currentGame.black.username
       : currentGame.white.username
     : null;
+  const generatedMoves = currentPuzzle
+    ? Math.max(1, Math.ceil(currentPuzzle.bestLine.length / 2))
+    : 1;
   const sourceLabel = currentPuzzle
-    ? opponent
-      ? t('puzzles.session.sourceVs', { opponent, move: currentPuzzle.moveNumber })
-      : t('puzzles.session.sourceMove', { move: currentPuzzle.moveNumber })
+    ? currentGenerated
+      ? t('puzzles.session.sourceGenerated', {
+          theme: THEME_LABELS[currentPuzzle.theme],
+          count: generatedMoves,
+        })
+      : opponent
+        ? t('puzzles.session.sourceVs', { opponent, move: currentPuzzle.moveNumber })
+        : t('puzzles.session.sourceMove', { move: currentPuzzle.moveNumber })
     : undefined;
-  const sourceHref = currentGame ? `/games/${encodeURIComponent(currentGame.id)}` : undefined;
+  const sourceHref = currentGenerated
+    ? currentPuzzle?.lessonId
+      ? `/lessons/ai/${encodeURIComponent(currentPuzzle.lessonId)}`
+      : undefined
+    : currentGame
+      ? `/games/${encodeURIComponent(currentGame.id)}`
+      : undefined;
   const relearnMinutes = Math.max(1, Math.round(RELEARN_DELAY_MS / 60_000));
 
   if (session?.finished) {

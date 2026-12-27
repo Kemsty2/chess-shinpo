@@ -1,5 +1,6 @@
 import type {
   AnalysisEntity,
+  CoachLessonEntity,
   GameEntity,
   MoveEvalEntity,
   PuzzleEntity,
@@ -41,6 +42,55 @@ export function makePuzzle(overrides: Partial<PuzzleEntity> = {}): PuzzleEntity 
     timesFailed: 0,
     createdAt: 1000,
     updatedAt: 1000,
+    ...overrides,
+  };
+}
+
+export const MATE_IN_ONE_FEN = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1';
+
+export function makeGeneratedPuzzle(overrides: Partial<PuzzleEntity> = {}): PuzzleEntity {
+  return {
+    ...makePuzzle({
+      id: 'generated:mate1',
+      origin: 'generated',
+      gameId: 'generated',
+      ply: 1,
+      moveNumber: 1,
+      sideToMove: 'w',
+      fen: MATE_IN_ONE_FEN,
+      bestMove: 'a1a8',
+      bestMoveSan: 'Ra8#',
+      bestLine: ['a1a8'],
+      playedMove: '',
+      playedMoveSan: '',
+      classification: 'best',
+      tags: ['missed_mate'],
+      themes: ['missed_mate'],
+      theme: 'missed_mate',
+      winPercentDrop: 0,
+      cpLoss: 0,
+      title: 'Back rank mate',
+      explanation: 'The back rank is weak: Ra8 is checkmate.',
+      difficulty: 'easy',
+      lessonId: 'coach:lesson-1',
+    }),
+    ...overrides,
+  };
+}
+
+export function makeCoachLesson(overrides: Partial<CoachLessonEntity> = {}): CoachLessonEntity {
+  return {
+    id: 'coach:lesson-1',
+    title: 'Finish the attack',
+    summary: 'You miss forced mates.',
+    concept: 'Check every check first.',
+    tips: ['Scan checks.', 'Verify escape squares.'],
+    theme: 'missed_mate',
+    puzzleIds: ['generated:mate1'],
+    moveCount: 1,
+    locale: 'en',
+    analyzedGames: 2,
+    createdAt: 1000,
     ...overrides,
   };
 }

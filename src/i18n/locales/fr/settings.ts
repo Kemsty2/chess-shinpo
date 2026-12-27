@@ -22,6 +22,7 @@
     backup: 'Sauvegarde',
     storage: 'Stockage',
     clearData: 'Effacer les données',
+    about: 'À propos',
   },
   analysis: {
     title: 'Paramètres d’analyse par défaut',
@@ -217,6 +218,19 @@
       reviewEventRow: 'ligne d’événement de révision',
       puzzleId: 'identifiant de puzzle',
       reviewedTime: 'date de révision',
+      origin: 'origine',
+      title: 'titre',
+      explanation: 'explication',
+      difficulty: 'difficulté',
+      lessonId: 'identifiant de leçon',
+      coachLessonRow: 'ligne de leçon du coach',
+      puzzleIds: 'identifiants de puzzles',
+      moveCount: 'nombre de coups',
+      locale: 'langue',
+      analyzedGames: 'parties analysées',
+      summary: 'résumé',
+      concept: 'notion',
+      tips: 'conseils',
       settingsRow: 'ligne de paramètres',
     },
   },
@@ -244,6 +258,13 @@
     errors: {
       request: 'Impossible de demander le stockage persistant.',
     },
+  },
+  about: {
+    title: 'À propos',
+    description:
+      'Chess Shinpo fonctionne localement dans votre navigateur. Consultez cette version pour suivre les mises à jour ou l’indiquer lors d’un signalement.',
+    versionLabel: 'Version de l’application',
+    version: 'Version {version}',
   },
   clearData: {
     title: 'Effacer les données locales',

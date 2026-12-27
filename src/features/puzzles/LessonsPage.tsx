@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Chip } from '../../components/ui/Chip';
@@ -6,6 +7,7 @@ import { PuzzleIcon } from '../../components/ui/icons';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { useI18n } from '../../i18n';
+import { CoachPanel } from '../coach/CoachPanel';
 import { formatDateTime } from '../games/format';
 import { useNextStep } from '../games/useNextStep';
 import { THEME_LESSONS } from './lessonContent';
@@ -19,7 +21,13 @@ export function LessonsPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { puzzles, now, loading, error, retry } = usePuzzleLibrary();
-  const summaries = puzzles ? summarizeThemes(puzzles, now) : [];
+  // Theme lessons describe the user's own recurring mistakes; generated
+  // coach puzzles are shown in the AI lessons section instead.
+  const gamePuzzles = useMemo(
+    () => (puzzles ? puzzles.filter((puzzle) => puzzle.origin !== 'generated') : []),
+    [puzzles],
+  );
+  const summaries = useMemo(() => summarizeThemes(gamePuzzles, now), [gamePuzzles, now]);
   // Only read the library for the empty-state CTA; skip the live query when
   // lesson themes already exist.
   const { step: nextStep, error: nextStepError } = useNextStep(
@@ -84,6 +92,7 @@ export function LessonsPage() {
             ) : undefined
           }
         />
+        <CoachPanel />
       </div>
     );
   }
@@ -135,6 +144,7 @@ export function LessonsPage() {
           );
         })}
       </ul>
+      <CoachPanel />
     </div>
   );
 }

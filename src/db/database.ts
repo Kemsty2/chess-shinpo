@@ -131,10 +131,15 @@ export interface EvalCacheEntity {
 }
 
 export type PuzzleReviewResult = 'solved' | 'failed';
+export type PuzzleOrigin = 'game' | 'generated';
+export type PuzzleDifficulty = 'easy' | 'medium' | 'hard';
 
 export interface PuzzleEntity {
-  /** Stable identifier: `${gameId}:${ply}`. */
+  /** Stable identifier: `${gameId}:${ply}` for game puzzles, `generated:<hash>` otherwise. */
   id: string;
+  /** Where the puzzle came from. Legacy rows without a value are game puzzles. */
+  origin?: PuzzleOrigin;
+  /** Game puzzles point at their source game; generated puzzles use `'generated'`. */
   gameId: string;
   ply: number;
   moveNumber: number;
@@ -143,7 +148,16 @@ export interface PuzzleEntity {
   fen: string;
   bestMove: string;
   bestMoveSan: string;
+  /** Game puzzles store the engine PV; generated puzzles store the full solution line. */
   bestLine: string[];
+  /** Generated puzzle title, in the catalogue locale at generation time. */
+  title?: string;
+  /** Generated puzzle explanation, in the catalogue locale at generation time. */
+  explanation?: string;
+  /** Generated puzzle difficulty hint. */
+  difficulty?: PuzzleDifficulty;
+  /** Generated lesson this puzzle belongs to. */
+  lessonId?: string;
   playedMove: string;
   playedMoveSan: string;
   classification: MoveClassification;
@@ -172,6 +186,20 @@ export interface PuzzleReviewEvent {
   theme: PuzzleTheme;
   result: PuzzleReviewResult;
   reviewedAt: number;
+}
+
+export interface CoachLessonEntity {
+  id: string;
+  title: string;
+  summary: string;
+  concept: string;
+  tips: string[];
+  theme: PuzzleTheme;
+  puzzleIds: string[];
+  moveCount: number;
+  locale: string;
+  analyzedGames: number;
+  createdAt: number;
 }
 
 export interface SettingsEntity {
@@ -279,6 +307,7 @@ export class ChessShinpoDB extends Dexie {
   evalCache!: EntityTable<EvalCacheEntity, 'key'>;
   puzzles!: EntityTable<PuzzleEntity, 'id'>;
   reviewEvents!: EntityTable<PuzzleReviewEvent, 'id'>;
+  coachLessons!: EntityTable<CoachLessonEntity, 'id'>;
   settings!: EntityTable<SettingsEntity, 'id'>;
 
   constructor(name = 'chess-shinpo') {
@@ -377,6 +406,18 @@ export class ChessShinpoDB extends Dexie {
         await reclassifyStoredMoves(tx);
         await recomputeStoredSummaries(tx);
       });
+    this.version(8).stores({
+      games: 'id, username, endTime, timeClass, userOutcome, [username+endTime]',
+      profile: 'id',
+      syncMonths: 'url, username',
+      analyses: 'gameId, status, updatedAt',
+      moveEvals: '[gameId+ply], gameId, classification',
+      evalCache: 'key, fen, createdAt',
+      puzzles: 'id, gameId, theme, dueAt, [theme+dueAt], lessonId',
+      reviewEvents: '++id, puzzleId, gameId, theme, reviewedAt',
+      coachLessons: 'id, createdAt, theme',
+      settings: 'id',
+    });
   }
 }
 

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type SVGProps,
+} from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Logo } from '../components/brand/Logo';
 import { Chip } from '../components/ui/Chip';
@@ -13,6 +20,8 @@ import {
 import { useBatchAnalysis } from '../features/analysis/batchAnalysisContext';
 import { useI18n, type TranslationKey } from '../i18n';
 import { ThemeToggle } from './ThemeToggle';
+import { UpdateNotice } from './UpdateNotice';
+import { readVersionChange, recordVersionSeen, type VersionChange } from './appVersion';
 import { routeMeta } from './routes';
 import styles from './AppShell.module.css';
 
@@ -42,8 +51,22 @@ function isNavActive(to: string, pathname: string, end?: boolean): boolean {
   return end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`);
 }
 
+/**
+ * Jump the window to the top without animating. Global CSS enables smooth
+ * scrolling, and `ScrollBehavior: 'instant'` is not supported by every
+ * browser, so temporarily force `auto` around a plain two-argument scrollTo.
+ */
+function resetScrollInstant() {
+  const root = document.documentElement;
+  const previousBehavior = root.style.scrollBehavior;
+  root.style.scrollBehavior = 'auto';
+  window.scrollTo(0, 0);
+  root.style.scrollBehavior = previousBehavior;
+}
+
 export function AppShell() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const { t, locale } = useI18n();
   const { state: batchState } = useBatchAnalysis();
   const { title, announcement } = routeMeta(pathname);
@@ -52,9 +75,32 @@ export function AppShell() {
   const batchTotal = batchProgress?.total ?? 0;
   const lastAnnouncedPath = useRef(pathname);
   const [routeAnnouncement, setRouteAnnouncement] = useState('');
+  const [versionChange, setVersionChange] = useState<VersionChange | null>(() =>
+    readVersionChange(),
+  );
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    recordVersionSeen();
+  }, []);
+
+  useLayoutEffect(() => {
+    // Route changes must jump to the top before the browser paints so async
+    // pages (such as AI lessons) do not stay scrolled at the old position.
+    resetScrollInstant();
+  }, [location.key, pathname]);
+
+  useLayoutEffect(() => {
+    // Stop the browser from restoring a previous scroll offset on reload or
+    // history traversal after we have reset the position for the new route.
+    if (!('scrollRestoration' in window.history)) return undefined;
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => {
+      window.history.scrollRestoration = previous;
+    };
+  }, []);
+
+  useEffect(() => {
     document.title = title;
     if (lastAnnouncedPath.current === pathname) return;
     lastAnnouncedPath.current = pathname;
@@ -128,6 +174,10 @@ export function AppShell() {
           </div>
         </div>
       </header>
+
+      {versionChange && (
+        <UpdateNotice change={versionChange} onDismiss={() => setVersionChange(null)} />
+      )}
 
       <main id="main-content" className={styles.main} tabIndex={-1}>
         <Outlet />

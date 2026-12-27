@@ -55,6 +55,13 @@ validated JSON backup export/import and clear-local-data, plus accessibility and
   - Lessons grouped by theme (Missed mate, Allowed mate, Missed capture, Allowed capture,
     Missed fork, Positional play) with concept notes, tips, your example positions, and a
     “Drill this theme” action.
+  - AI coach (IndexedDB schema v8 with `coachLessons` and generated puzzle fields): aggregates
+    your analyzed games into a weakness profile (themes, phases, openings, accuracy), sends only
+    those aggregate stats to a server-side LLM proxy, validates every returned puzzle with
+    chess.js (legal FEN, legal solution line, random 1-5 move length, checkmate for mate
+    themes), rejects duplicates, and stores the puzzles and a generated lesson in your local
+    library. Multi-move puzzles auto-play the opponent's replies and can be drilled from the AI
+    lesson, the puzzle queue, or by theme.
   - Progress dashboard with average accuracy (last 10), blunder rate, puzzle solve stats,
     activity streak, accuracy trend chart, blunder rate by phase, theme mastery, and recent
     activity.
@@ -95,12 +102,41 @@ GitHub Actions runs the same checks on pushes to `main` and pull requests target
 (`.github/workflows/ci.yml`): formatting, typecheck, lint, unit/coverage tests, production build
 and Playwright E2E tests.
 
+## AI coach configuration
+
+The AI coach calls a server-side proxy at `/api/llm/generate-puzzles`, which forwards to any
+OpenAI-compatible chat completions API. Set these server-side environment variables (for example
+in `.env.local` for local dev or in your hosting dashboard for production; see `.env.example`):
+
+| Variable               | Purpose                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `LLM_API_KEY`          | API key (falls back to `OPENAI_API_KEY`, then `GEMINI_API_KEY`).                                |
+| `LLM_BASE_URL`         | Base URL (falls back to `OPENAI_BASE_URL`, default OpenAI v1).                                  |
+| `LLM_MODEL`            | Model name (falls back to `OPENAI_MODEL`, default `gpt-4o-mini`).                               |
+| `LLM_MAX_TOKENS`       | Optional output budget, thinking tokens included (default `16384`, max `32768`).                |
+| `LLM_TIMEOUT_MS`       | Optional request timeout in milliseconds (default `180000`, max `600000`).                      |
+| `LLM_REASONING_EFFORT` | Optional `low`/`medium`/`high`; Gemini 3 models default to `low` to avoid long thinking delays. |
+| `GEMINI_API_KEY`       | Shortcut: with no generic key, uses Gemini's OpenAI-compatible endpoint and `gemini-2.5-flash`. |
+
+**Using Gemini:** either set only `GEMINI_API_KEY=...`, or configure explicitly:
+
+```bash
+LLM_API_KEY=your-gemini-api-key
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+LLM_MODEL=gemini-2.5-flash
+```
+
+Without a key the app still works; the coach panel shows a configuration error. The client never
+receives the key and only sends aggregate weakness statistics, never raw games or positions.
+
 ## Deploy to Vercel
 
-The repository is ready for Vercel (zero environment variables required). Vercel detects Vite,
-builds with `npm run build`, serves `dist/`, and runs the `api/` serverless functions for the
-same-origin `/api/chesscom/*` and `/api/lichess/*` proxies. `vercel.json` configures SPA deep-link
-fallback, immutable hashed assets, no-cache service-worker files and baseline security headers.
+The repository is ready for Vercel (zero environment variables required for sync/analysis; add the
+`LLM_*` variables above to enable AI coach generation). Vercel detects Vite, builds with
+`npm run build`, serves `dist/`, and runs the `api/` serverless functions for the same-origin
+`/api/chesscom/*`, `/api/lichess/*` and `/api/llm/*` routes. `vercel.json` configures SPA
+deep-link fallback, immutable hashed assets, no-cache service-worker files and baseline security
+headers.
 
 **Git integration (recommended):**
 
@@ -132,15 +168,19 @@ handler forwards to chess.com with a server User-Agent:
   10s timeout, 404/429 pass-through).
 - `server/lichess-proxy.ts` — shared allowlisted Lichess handler (`games/user/{username}` only,
   numeric `since`/`until`/`max`, GET, 15s timeout, 10 MB cap, no-store).
-- `vite.config.ts` — mounts both handlers in dev and preview servers.
+- `server/llm-proxy.ts` — server-side AI coach handler: validates the aggregate payload, calls an
+  OpenAI-compatible chat completions endpoint with `LLM_API_KEY`/`LLM_MODEL`/`LLM_BASE_URL`,
+  caps sizes, maps errors and normalizes the JSON response (no open proxy, no client secrets).
+- `vite.config.ts` — mounts all handlers in dev and preview servers.
 - `api/chesscom/player/[username]/games/archives.ts`,
-  `api/chesscom/player/[username]/games/[year]/[month].ts` and
-  `api/lichess/games/user/[username].ts` — Vercel Function adapters for production (the
-  `server/vercel-request.ts` helper strips Vercel's internal route parameter from Lichess
-  requests).
-- `functions/api/chesscom/[[path]].ts` and `functions/api/lichess/[[path]].ts` — Cloudflare Pages
-  Function adapters for production. Deploying to another host requires an equivalent serverless
-  function for `/api/chesscom/*` and `/api/lichess/*`.
+  `api/chesscom/player/[username]/games/[year]/[month].ts`,
+  `api/lichess/games/user/[username].ts` and `api/llm/generate-puzzles.ts` — Vercel Function
+  adapters for production (the `server/vercel-request.ts` helper strips Vercel's internal route
+  parameter from Lichess requests).
+- `functions/api/chesscom/[[path]].ts`, `functions/api/lichess/[[path]].ts` and
+  `functions/api/llm/[[path]].ts` — Cloudflare Pages Function adapters for production. Deploying
+  to another host requires an equivalent serverless function for `/api/chesscom/*`,
+  `/api/lichess/*` and `/api/llm/*`.
 
 **Engine & license:** `public/engine/` contains the unmodified Stockfish.js `19.0.2`
 “lite single-threaded” WASM build (`stockfish-19-lite-single.js` + `.wasm`). It needs no
@@ -167,5 +207,9 @@ Preview: open `docs/design/design-preview.html` in a browser (`?theme=dark` for 
 
 ## Privacy
 
-Game data and analysis stay on your device. The proxy is stateless and only fetches public
-chess.com API responses; it stores nothing.
+Game data and analysis stay on your device. The sync proxies are stateless and only fetch public
+chess.com / Lichess API responses; they store nothing. AI coach generation is opt-in: when you
+click Generate, the browser sends only aggregate weakness statistics (theme/mistake counts, phase
+blunder rates, opening accuracy) to `/api/llm/generate-puzzles`, which forwards them to the
+configured LLM provider. Raw PGNs, moves and board positions never leave the device. Generated
+puzzles are validated locally and stored in IndexedDB like any other puzzle.

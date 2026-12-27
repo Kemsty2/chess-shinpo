@@ -53,13 +53,15 @@ Notes:
 docs/design/           DESIGN.md, design-tokens.json, tokens.css, design-preview.html
 public/                favicon.svg, icons/ (192, 512, maskable 512, apple-touch 180),
                        engine/ (Stockfish 19 lite single-threaded WASM + GPLv3 notice)
-server/                chesscom-proxy.ts, lichess-proxy.ts, vercel-request.ts + tests
-                       (allowlisted fetch proxies and Vercel request normalization)
+server/                chesscom-proxy.ts, lichess-proxy.ts, llm-proxy.ts, vercel-request.ts + tests
+                       (allowlisted fetch proxies, server-side LLM proxy, Vercel request normalization)
 api/chesscom/player/[username]/games/archives.ts
 api/chesscom/player/[username]/games/[year]/[month].ts
 api/lichess/games/user/[username].ts   Vercel Function route adapters for the proxies
+api/llm/generate-puzzles.ts          Vercel Function adapter for AI coach generation
 functions/api/chesscom/[[path]].ts   Cloudflare Pages Function adapter for chess.com proxy
 functions/api/lichess/[[path]].ts    Cloudflare Pages Function adapter for Lichess proxy
+functions/api/llm/[[path]].ts        Cloudflare Pages Function adapter for LLM proxy
 vercel.json            Vercel build/output, SPA fallback, cache and security headers
 .vercelignore          Files excluded from Vercel CLI uploads
 .github/workflows/ci.yml   GitHub Actions CI on main (format, verify, build, Playwright E2E)
@@ -88,7 +90,11 @@ src/
                        chart), EvalBar, EvalChart, MistakeCard, LineViewer
     puzzles/           puzzle types/themes, generation, answer/legal-move helpers, SM-2
                        schedule, theme summaries, lesson content, usePuzzleLibrary,
-                       PracticeTabs, PuzzlesPage/PuzzleTrainer, LessonsPage/LessonDetailPage
+                       PracticeTabs, PuzzlesPage/PuzzleTrainer (single- and multi-move),
+                       LessonsPage/LessonDetailPage
+    coach/             weakness profile builder, generation client, chess.js puzzle
+                       validation, generated lesson repositories, CoachPanel,
+                       GeneratedLessonPage (AI lesson route)
     progress/          stats helpers (accuracy trend, blunder rate by phase, streak,
                        recent activity), ProgressPage, TrendChart
     settings/          settings model/validation, useSettings, SettingsPage,
@@ -214,6 +220,30 @@ tests/e2e/             Playwright shell, games, review, practice, settings and r
   backfills puzzles from completed analyses and live-queries the library. The trainer board is
   interactive (click a piece, then a legal destination; auto-queen promotion); never expose
   arrows before an answer.
+- **AI coach generation:** `features/coach/weaknessProfile.ts` builds an aggregate profile from
+  done analyses + user move evals + game openings; raw PGNs/positions are never sent.
+  `CoachPanel` posts the aggregate profile to `/api/llm/generate-puzzles`
+  (`server/llm-proxy.ts`, OpenAI-compatible chat completions configured by server env
+  `LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL` plus optional
+  `LLM_MAX_TOKENS`/`LLM_TIMEOUT_MS`/`LLM_REASONING_EFFORT` (`LLM_MAX_TOKENS` defaults to 16384
+  because Gemini 3 thinking tokens count toward it; Gemini 3 models default to
+  `reasoning_effort: low` to avoid ~8192-token medium thinking delays), or `GEMINI_API_KEY` which
+  defaults to Gemini's OpenAI-compatible endpoint and `gemini-2.5-flash`;
+  never put API keys in the client). The proxy caps
+  sizes, validates request/response shapes and caches nothing. The client strictly validates every
+  returned puzzle with chess.js (`validate.ts`: legal FEN, no pawns on rank 1/8, kings present,
+  side not to move not in check, legal solution line, per-puzzle random 1-5 move length sent in
+  `moveCounts` and respected by the prompt/normalizer, mate themes end in checkmate), dedupes
+  positions against existing puzzles, stores generated rows in
+  `puzzles` (`origin: 'generated'`, `gameId: 'generated'`, `bestLine` is the full solution line,
+  optional `title`/`explanation`/`difficulty`/`lessonId`) and a `coachLessons` row (DB v8). AI
+  lesson route is `/lessons/ai/:lessonId`; its “Practice these puzzles” link uses
+  `/puzzles/play?lesson=<id>`. `PuzzleTrainer` supports multi-move generated puzzles by
+  accepting solver moves on even plies and auto-playing opponent replies from `bestLine`; game
+  puzzles remain single-move. Generated puzzles participate in the same SRS queue/theme filters;
+  existing theme lesson cards/examples on `LessonsPage`/`LessonDetailPage` filter out
+  `origin === 'generated'` so “your mistakes” stats stay game-based. Backups include
+  `coachLessons` (optional section for older files) and generated puzzle fields.
 - **Lessons & progress:** lesson themes aggregate puzzles by weighted win% loss with mastery,
   due count and up to four example boards; lesson content lives in `lessonContent.ts`.
   Progress stats (`features/progress/stats.ts`) are pure helpers over analyses/games/moveEvals/

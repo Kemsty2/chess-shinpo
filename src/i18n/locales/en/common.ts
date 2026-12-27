@@ -24,6 +24,7 @@ export default {
     puzzles: { title: 'Puzzles', announcement: 'Puzzles page' },
     lessons: { title: 'Lessons', announcement: 'Lessons page' },
     lesson: { title: 'Lesson', announcement: 'Lesson detail' },
+    aiLesson: { title: 'AI lesson', announcement: 'AI lesson detail' },
     progress: { title: 'Progress', announcement: 'Progress page' },
     settings: { title: 'Settings', announcement: 'Settings page' },
     notFound: { title: 'Page not found', announcement: 'Page not found' },
@@ -34,6 +35,10 @@ export default {
   },
   dialog: {
     close: 'Close dialog',
+  },
+  version: {
+    updated: 'Chess Shinpo was updated from {previous} to {version}.',
+    dismiss: 'Dismiss update notice',
   },
   feedback: {
     somethingWentWrong: 'Something went wrong',
