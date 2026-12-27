@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import App, { AppRoutes } from './App';
 import { APP_VERSION, APP_VERSION_STORAGE_KEY } from './app/appVersion';
 import { ThemeProvider } from './app/ThemeProvider';
+import { LOCALE_STORAGE_KEY } from './i18n';
 
 function renderAt(path = '/') {
   return render(
@@ -193,6 +194,24 @@ describe('App shell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+  });
+
+  it('switches language from the header on any page and persists it', async () => {
+    const user = userEvent.setup();
+    renderAt('/games');
+    expect(await screen.findByRole('heading', { name: 'Your games' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Switch to French' }));
+
+    expect(await screen.findByRole('heading', { name: 'Vos parties' })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe('fr');
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('fr');
+
+    await user.click(screen.getByRole('button', { name: 'Passer en anglais' }));
+
+    expect(await screen.findByRole('heading', { name: 'Your games' })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe('en');
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('en');
   });
 
   it('renders through the default App entry with BrowserRouter', () => {

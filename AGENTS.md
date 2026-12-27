@@ -279,7 +279,8 @@ reviewEvents, settings`; `evalCache` is excluded and cleared on import. New opti
   Export/import goes through `downloadTextFile` (Blob + anchor) and a hidden file input.
 - **Localization:** all user-facing copy goes through `src/i18n` (`useI18n()` in components,
   non-hook `t()` in pure helpers). English (`en`) is the source catalog; French (`fr`) is
-  type-checked against its shape. The language selector lives in Settings and persists under
+  type-checked against its shape. The language selector is available in the app header on every
+  page and in Settings, and persists under
   `chess-shinpo:locale`, updating `<html lang>`. To add a language, create
   `src/i18n/locales/<code>/`, register it in `src/i18n/runtime.ts` (`LOCALES`, `Locale`) and
   the fr/en catalog index.

@@ -39,6 +39,22 @@ test('theme toggle switches between light and dark', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
+test('language toggle switches language from the header on any page', async ({ page }) => {
+  await page.goto('/games');
+  await expect(page.getByRole('heading', { name: 'Your games' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Switch to French' }).click();
+  await expect(page.getByRole('heading', { name: 'Vos parties' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Vos parties' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Passer en anglais' }).click();
+  await expect(page.getByRole('heading', { name: 'Your games' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
 test('mobile viewport uses the bottom navigation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
