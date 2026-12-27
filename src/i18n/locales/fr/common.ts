@@ -1,6 +1,6 @@
 export default {
   brand: {
-    home: 'Shinpo — accueil',
+    home: 'Chess Shinpo — accueil',
   },
   nav: {
     primary: 'Principale',
@@ -37,7 +37,7 @@ export default {
     close: 'Fermer la fenêtre',
   },
   version: {
-    updated: 'Shinpo a été mis à jour de {previous} vers {version}.',
+    updated: 'Chess Shinpo a été mis à jour de {previous} vers {version}.',
     dismiss: 'Fermer l’avis de mise à jour',
   },
   feedback: {

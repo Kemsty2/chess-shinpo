@@ -1,10 +1,10 @@
-export default {
+﻿export default {
   page: {
     overline: 'Chess study',
     title: {
       welcomeBack: 'Welcome back',
       welcomeBackWithHandle: 'Welcome back, {handle}',
-      welcome: 'Welcome to Shinpo',
+      welcome: 'Welcome to Chess Shinpo',
     },
     description: {
       returning:
@@ -91,7 +91,7 @@ export default {
   keepData: {
     kicker: 'Keep your data',
     title: 'Protect your local library',
-    text: 'Shinpo keeps your games, analyses and puzzles in this browser on this device. Request persistent storage so the browser is less likely to clear it, and export a backup you can restore anytime.',
+    text: 'Chess Shinpo keeps your games, analyses and puzzles in this browser on this device. Request persistent storage so the browser is less likely to clear it, and export a backup you can restore anytime.',
     persisted: 'Persistent storage is on for this device.',
     protected: 'Storage protected',
     keep: 'Keep data on this device',
@@ -117,7 +117,7 @@ export default {
     analyze: 'Analyze last game',
   },
   features: {
-    kicker: 'Inside Shinpo',
+    kicker: 'Inside Chess Shinpo',
     title: 'Everything you need to improve',
     listLabel: 'Feature highlights',
     review: {

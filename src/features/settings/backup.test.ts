@@ -156,16 +156,16 @@ describe('parseBackup validation', () => {
   it('rejects invalid JSON and non-backup documents', () => {
     expect(() => parseBackup('{not json')).toThrow(BackupError);
     expect(() => parseBackup('{not json')).toThrow('That file is not valid JSON.');
-    expect(() => parseBackup('null')).toThrow('This file is not a Shinpo backup.');
-    expect(() => parseBackup('[]')).toThrow('This file is not a Shinpo backup.');
+    expect(() => parseBackup('null')).toThrow('This file is not a Chess Shinpo backup.');
+    expect(() => parseBackup('[]')).toThrow('This file is not a Chess Shinpo backup.');
     expect(() => parseBackup(JSON.stringify({ ...validBackup(), app: 'other' }))).toThrow(
-      'This file is not a Shinpo backup.',
+      'This file is not a Chess Shinpo backup.',
     );
   });
 
   it('rejects unsupported backup versions and invalid export dates', () => {
     expect(() => parseBackup(JSON.stringify({ ...validBackup(), schemaVersion: 2 }))).toThrow(
-      'This backup was created by a newer version of Shinpo.',
+      'This backup was created by a newer version of Chess Shinpo.',
     );
     expect(() => parseBackup(JSON.stringify({ ...validBackup(), schemaVersion: 0 }))).toThrow(
       'Unsupported backup version.',

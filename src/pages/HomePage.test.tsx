@@ -79,7 +79,7 @@ afterEach(async () => {
 describe('HomePage', () => {
   it('guides a new user with the onboarding hero and how it works steps', async () => {
     renderHome();
-    expect(screen.getByRole('heading', { name: 'Welcome to Shinpo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { name: 'Turn your last game into your next lesson.' }),
     ).toBeInTheDocument();
@@ -282,7 +282,9 @@ describe('HomePage', () => {
     await saveUsername('alexmorgan');
     renderHome();
 
-    expect(await screen.findByRole('heading', { name: 'Welcome to Shinpo' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome to Chess Shinpo' }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: 'Welcome back, @alexmorgan' }),
     ).not.toBeInTheDocument();

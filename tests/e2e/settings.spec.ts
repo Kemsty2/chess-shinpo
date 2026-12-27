@@ -5,7 +5,7 @@ test('settings page saves analysis defaults and appearance preferences', async (
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(page).toHaveTitle('Settings · Shinpo');
+  await expect(page).toHaveTitle('Settings · Chess Shinpo');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Analysis defaults' })).toBeVisible();
 

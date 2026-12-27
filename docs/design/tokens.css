@@ -1,4 +1,4 @@
-/* Shinpo — design tokens
+/* Chess Shinpo — design tokens
  * Canonical source: design-tokens.json. Copy into src/styles/tokens.css at scaffold time.
  * Light ("Clubhouse") is the default. Dark ("Night Club") applies via [data-theme="dark"]
  * or via prefers-color-scheme when no explicit theme is set.

@@ -1,6 +1,6 @@
 {
   "$schema": "https://design-tokens.github.io/community-group/format/",
-  "name": "Shinpo",
+  "name": "Chess Shinpo",
   "version": "0.1.0",
   "direction": "Clubhouse Editorial",
   "description": "Cream + forest green + coral clubhouse UI with condensed scoreboard typography. Light is the default; dark is the Night Club variant.",

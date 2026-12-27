@@ -1,4 +1,4 @@
-# Shinpo — Design System
+# Chess Shinpo — Design System
 
 **Direction:** Clubhouse Editorial — a warm cream/forest-green chess club UI with coral active
 states and condensed scoreboard typography. Light theme is the default; dark theme is the
@@ -43,7 +43,7 @@ progress.
 
 ## 3. Brand
 
-- **Name:** Shinpo — always set in Fraunces semibold, tight leading; not all-caps in the wordmark.
+- **Name:** Chess Shinpo — always set in Fraunces semibold, tight leading; not all-caps in the wordmark.
 - **Mark:** stacked-piece SVG — three stacked rhombi (progress stack) inside a rounded square or circle. Works at 24px in one color; coral/accent fill for the active/positive variant. No external image assets required.
 - **Do not:** use 3D chess renders, stock photos, mascot characters, or purple/blue gradients in v1. Board positions are the only chess imagery.
 
@@ -189,7 +189,7 @@ Long usernames/opening names wrap; never clip or ellipsize essential context.
 
 ### Logo mark
 
-Inline SVG: three stacked diamonds/rhombi forming a small tower (progress stack), 24px and 32px sizes. Used in top bar, loading state, and app icon (with cream/green tile). Wordmark "Shinpo" in Fraunces 600 next to mark.
+Inline SVG: three stacked diamonds/rhombi forming a small tower (progress stack), 24px and 32px sizes. Used in top bar, loading state, and app icon (with cream/green tile). Wordmark "Chess Shinpo" in Fraunces 600 next to mark.
 
 ---
 
