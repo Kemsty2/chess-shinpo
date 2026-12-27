@@ -28,7 +28,7 @@ SHA-256 checksums of the bundled files:
 Stockfish and Stockfish.js engine code are licensed under the **GNU General
 Public License v3** (see `Copying.txt` in this directory). The engine files are
 redistributed unmodified; the corresponding source is available at the upstream
-links above. Chess Shinpo's own source code is separate from these engine files.
+links above. Shinpo's own source code is separate from these engine files.
 
 The engine is loaded only in a Web Worker from the same origin. All analysis
 runs locally in the browser; no game positions leave the device.

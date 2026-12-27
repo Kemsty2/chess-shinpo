@@ -3,46 +3,46 @@ import { routeMeta } from './routes';
 
 describe('routeMeta', () => {
   it('maps every app route to a document title and announcement', () => {
-    expect(routeMeta('')).toEqual({ title: 'Home · Chess Shinpo', announcement: 'Home page' });
-    expect(routeMeta('/')).toEqual({ title: 'Home · Chess Shinpo', announcement: 'Home page' });
+    expect(routeMeta('')).toEqual({ title: 'Home · Shinpo', announcement: 'Home page' });
+    expect(routeMeta('/')).toEqual({ title: 'Home · Shinpo', announcement: 'Home page' });
     expect(routeMeta('/games/')).toEqual({
-      title: 'Games · Chess Shinpo',
+      title: 'Games · Shinpo',
       announcement: 'Games page',
     });
     expect(routeMeta('/games/abc')).toEqual({
-      title: 'Game review · Chess Shinpo',
+      title: 'Game review · Shinpo',
       announcement: 'Game review',
     });
     expect(routeMeta('/puzzles')).toEqual({
-      title: 'Puzzles · Chess Shinpo',
+      title: 'Puzzles · Shinpo',
       announcement: 'Puzzles page',
     });
     expect(routeMeta('/analysis')).toEqual({
-      title: 'Live analysis · Chess Shinpo',
+      title: 'Live analysis · Shinpo',
       announcement: 'Live analysis',
     });
     expect(routeMeta('/puzzles/play')).toEqual({
-      title: 'Puzzle practice · Chess Shinpo',
+      title: 'Puzzle practice · Shinpo',
       announcement: 'Puzzle practice',
     });
     expect(routeMeta('/lessons')).toEqual({
-      title: 'Lessons · Chess Shinpo',
+      title: 'Lessons · Shinpo',
       announcement: 'Lessons page',
     });
     expect(routeMeta('/lessons/missed_capture')).toEqual({
-      title: 'Lesson · Chess Shinpo',
+      title: 'Lesson · Shinpo',
       announcement: 'Lesson detail',
     });
     expect(routeMeta('/progress')).toEqual({
-      title: 'Progress · Chess Shinpo',
+      title: 'Progress · Shinpo',
       announcement: 'Progress page',
     });
     expect(routeMeta('/settings')).toEqual({
-      title: 'Settings · Chess Shinpo',
+      title: 'Settings · Shinpo',
       announcement: 'Settings page',
     });
     expect(routeMeta('/unknown/path')).toEqual({
-      title: 'Page not found · Chess Shinpo',
+      title: 'Page not found · Shinpo',
       announcement: 'Page not found',
     });
   });

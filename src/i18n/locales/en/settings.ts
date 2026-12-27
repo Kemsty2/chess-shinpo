@@ -1,4 +1,4 @@
-﻿export default {
+export default {
   page: {
     overline: 'Preferences',
     title: 'Settings',
@@ -123,9 +123,9 @@
       invalidLichessUsername: '{ctx} does not have a valid Lichess username.',
       invalidThresholds: '{ctx} has invalid thresholds.',
       invalidAnalysisDepth: '{ctx} has an invalid analysis depth.',
-      notBackup: 'This file is not a Chess Shinpo backup.',
+      notBackup: 'This file is not a Shinpo backup.',
       unsupportedVersion: 'Unsupported backup version.',
-      newerVersion: 'This backup was created by a newer version of Chess Shinpo.',
+      newerVersion: 'This backup was created by a newer version of Shinpo.',
       invalidExportDate: 'This backup has an invalid export date.',
       missingData: 'This backup is missing its data section.',
       sectionMustBeList: '{section} must be a list in this backup.',
@@ -235,7 +235,7 @@
   storage: {
     title: 'Storage & offline',
     description:
-      'Chess Shinpo keeps your library on this device and caches the app for offline use. Requesting persistent storage helps the browser keep your data when space runs low.',
+      'Shinpo keeps your library on this device and caches the app for offline use. Requesting persistent storage helps the browser keep your data when space runs low.',
     checking: 'Checking storage…',
     unsupported: 'This browser manages storage automatically. Nothing extra to set up.',
     usage: 'Using {usage} of {quota} available on this device.',
@@ -256,7 +256,7 @@
   about: {
     title: 'About',
     description:
-      'Chess Shinpo runs locally in your browser. Check this version to follow updates or include it when reporting an issue.',
+      'Shinpo runs locally in your browser. Check this version to follow updates or include it when reporting an issue.',
     versionLabel: 'App version',
     version: 'Version {version}',
   },
