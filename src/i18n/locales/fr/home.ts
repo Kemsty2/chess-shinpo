@@ -1,10 +1,10 @@
-﻿export default {
+export default {
   page: {
     overline: 'Étude des échecs',
     title: {
       welcomeBack: 'Bon retour',
       welcomeBackWithHandle: 'Bon retour, {handle}',
-      welcome: 'Bienvenue sur Chess Shinpo',
+      welcome: 'Bienvenue sur Shinpo',
     },
     description: {
       returning:
@@ -92,7 +92,7 @@
   keepData: {
     kicker: 'Gardez vos données',
     title: 'Protégez votre bibliothèque locale',
-    text: 'Chess Shinpo conserve vos parties, analyses et puzzles dans ce navigateur, sur cet appareil. Demandez un stockage persistant pour limiter le risque d’effacement par le navigateur, et exportez une sauvegarde que vous pourrez restaurer à tout moment.',
+    text: 'Shinpo conserve vos parties, analyses et puzzles dans ce navigateur, sur cet appareil. Demandez un stockage persistant pour limiter le risque d’effacement par le navigateur, et exportez une sauvegarde que vous pourrez restaurer à tout moment.',
     persisted: 'Le stockage persistant est activé pour cet appareil.',
     protected: 'Stockage protégé',
     keep: 'Conserver les données sur cet appareil',
@@ -118,7 +118,7 @@
     analyze: 'Analyser la dernière partie',
   },
   features: {
-    kicker: 'Dans Chess Shinpo',
+    kicker: 'Dans Shinpo',
     title: 'Tout ce qu’il faut pour progresser',
     listLabel: 'Points forts',
     review: {

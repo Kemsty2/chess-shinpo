@@ -21,7 +21,7 @@ function meta(
     | 'common.routes.notFound',
 ): RouteMeta {
   return {
-    title: `${t(`${titleKey}.title`)} · Chess Shinpo`,
+    title: `${t(`${titleKey}.title`)} · Shinpo`,
     announcement: t(`${titleKey}.announcement`),
   };
 }

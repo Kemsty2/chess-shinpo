@@ -1,4 +1,4 @@
-﻿export default {
+export default {
   page: {
     overline: 'Préférences',
     title: 'Paramètres',
@@ -126,9 +126,9 @@
       invalidLichessUsername: '{ctx} ne contient pas de nom d’utilisateur Lichess valide.',
       invalidThresholds: '{ctx} contient des seuils invalides.',
       invalidAnalysisDepth: '{ctx} contient une profondeur d’analyse invalide.',
-      notBackup: 'Ce fichier n’est pas une sauvegarde Chess Shinpo.',
+      notBackup: 'Ce fichier n’est pas une sauvegarde Shinpo.',
       unsupportedVersion: 'Version de sauvegarde non prise en charge.',
-      newerVersion: 'Cette sauvegarde a été créée par une version plus récente de Chess Shinpo.',
+      newerVersion: 'Cette sauvegarde a été créée par une version plus récente de Shinpo.',
       invalidExportDate: 'Cette sauvegarde contient une date d’export invalide.',
       missingData: 'Cette sauvegarde ne contient pas de section de données.',
       sectionMustBeList: '{section} doit être une liste dans cette sauvegarde.',
@@ -238,7 +238,7 @@
   storage: {
     title: 'Stockage et hors ligne',
     description:
-      'Chess Shinpo conserve votre bibliothèque sur cet appareil et met l’application en cache pour une utilisation hors ligne. Demander un stockage persistant aide le navigateur à conserver vos données lorsque l’espace disque est faible.',
+      'Shinpo conserve votre bibliothèque sur cet appareil et met l’application en cache pour une utilisation hors ligne. Demander un stockage persistant aide le navigateur à conserver vos données lorsque l’espace disque est faible.',
     checking: 'Vérification du stockage…',
     unsupported:
       'Ce navigateur gère le stockage automatiquement. Aucun réglage supplémentaire n’est nécessaire.',
@@ -263,7 +263,7 @@
   about: {
     title: 'À propos',
     description:
-      'Chess Shinpo fonctionne localement dans votre navigateur. Consultez cette version pour suivre les mises à jour ou l’indiquer lors d’un signalement.',
+      'Shinpo fonctionne localement dans votre navigateur. Consultez cette version pour suivre les mises à jour ou l’indiquer lors d’un signalement.',
     versionLabel: 'Version de l’application',
     version: 'Version {version}',
   },

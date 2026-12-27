@@ -142,7 +142,7 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: 'Chess Shinpo',
+        name: 'Shinpo',
         short_name: 'Shinpo',
         description:
           'Review your chess.com, Lichess or PGN games, turn your mistakes into lessons and puzzles, and practice the positions you got wrong.',

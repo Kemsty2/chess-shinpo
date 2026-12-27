@@ -16,7 +16,7 @@ export function Logo() {
   return (
     <span className={styles.logo}>
       <LogoMark />
-      <span className={styles.wordmark}>Chess Shinpo</span>
+      <span className={styles.wordmark}>Shinpo</span>
     </span>
   );
 }

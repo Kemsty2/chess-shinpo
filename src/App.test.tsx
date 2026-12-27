@@ -20,7 +20,7 @@ describe('App shell', () => {
   it('renders the home dashboard and both navigations', async () => {
     renderAt('/');
 
-    expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome to Shinpo' })).toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { name: 'Turn your last game into your next lesson.' }),
     ).toBeInTheDocument();
@@ -44,7 +44,7 @@ describe('App shell', () => {
       'href',
       '#main-content',
     );
-    expect(screen.getByRole('link', { name: /Chess Shinpo/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Shinpo/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   });
 
@@ -61,7 +61,7 @@ describe('App shell', () => {
 
     renderAt('/');
 
-    const notice = screen.getByText(`Chess Shinpo was updated from 0.0.1 to ${APP_VERSION}.`);
+    const notice = screen.getByText(`Shinpo was updated from 0.0.1 to ${APP_VERSION}.`);
     expect(notice.closest('[role="status"]')).not.toBeNull();
     expect(window.localStorage.getItem(APP_VERSION_STORAGE_KEY)).toBe(APP_VERSION);
 
@@ -73,18 +73,18 @@ describe('App shell', () => {
     const user = userEvent.setup();
     const { container } = renderAt('/');
 
-    expect(document.title).toBe('Home · Chess Shinpo');
+    expect(document.title).toBe('Home · Shinpo');
     const announcer = container.querySelector<HTMLElement>('[data-route-announcer]');
     expect(announcer).toHaveTextContent('');
 
     const primaryNav = screen.getByRole('navigation', { name: 'Primary' });
     await user.click(within(primaryNav).getByRole('link', { name: 'Games' }));
-    expect(document.title).toBe('Games · Chess Shinpo');
+    expect(document.title).toBe('Games · Shinpo');
     expect(announcer).toHaveTextContent('Games page');
 
     await user.click(screen.getByRole('link', { name: 'Settings' }));
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
-    expect(document.title).toBe('Settings · Chess Shinpo');
+    expect(document.title).toBe('Settings · Shinpo');
     expect(announcer).toHaveTextContent('Settings page');
   });
 
@@ -152,11 +152,11 @@ describe('App shell', () => {
     ).toBeInTheDocument();
 
     await user.click(within(primaryNav).getByRole('link', { name: 'Home' }));
-    expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome to Shinpo' })).toBeInTheDocument();
     expect(await screen.findByLabelText('Chess.com username')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: /Chess Shinpo/ }));
-    expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /Shinpo/ }));
+    expect(screen.getByRole('heading', { name: 'Welcome to Shinpo' })).toBeInTheDocument();
   });
 
   it('marks Practice as current on lessons routes in both navigations', () => {
@@ -197,6 +197,6 @@ describe('App shell', () => {
 
   it('renders through the default App entry with BrowserRouter', () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome to Shinpo' })).toBeInTheDocument();
   });
 });

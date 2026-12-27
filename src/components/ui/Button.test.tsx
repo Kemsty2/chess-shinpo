@@ -243,7 +243,7 @@ describe('Feedback and layout primitives', () => {
         <LogoMark size={48} />
       </>,
     );
-    expect(screen.getByText('Chess Shinpo')).toBeInTheDocument();
+    expect(screen.getByText('Shinpo')).toBeInTheDocument();
     const mark = container.querySelector('[style*="48px"]');
     expect(mark).not.toBeNull();
   });
