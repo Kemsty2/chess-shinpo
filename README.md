@@ -1,15 +1,15 @@
-# Shinpo
+# Chess Shinpo
 
 **Turn your chess mistakes into a personal training plan.**
 
-Shinpo is a phone-first, offline-capable chess improvement app. Import your games from
+Chess Shinpo is a phone-first, offline-capable chess improvement app. Import your games from
 chess.com, Lichess or a PGN file, let Stockfish analyze them locally in your browser, then
 review your mistakes and practice them as puzzles and lessons built from your own positions.
 
 No account. No upload of your games. No generic puzzle mill — just the exact moments you got
 wrong.
 
-## Why Shinpo
+## Why Chess Shinpo
 
 - **Your games, not someone else's.** Every puzzle and lesson comes from positions you actually
   played.
@@ -28,7 +28,7 @@ wrong.
    or a whole batch.
 3. **Understand your mistakes** — review accuracy, evaluation swings, blunder cards, best lines
    and board arrows that show what you played and what you should have played.
-4. **Practice what you missed** — Shinpo turns your inaccuracies, mistakes, misses and blunders
+4. **Practice what you missed** — Chess Shinpo turns your inaccuracies, mistakes, misses and blunders
    into a personal puzzle bank with spaced repetition, theme lessons and optional AI-generated
    lessons.
 5. **Watch improvement add up** — track accuracy trends, blunder rates by game phase, puzzle
@@ -84,7 +84,7 @@ wrong.
 
 ## Privacy
 
-Shinpo is local-first:
+Chess Shinpo is local-first:
 
 - Your profile, games, analyses, puzzles, review history and settings live in your browser's
   IndexedDB.
