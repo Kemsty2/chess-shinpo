@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { subscribeLocale, t } from '../../i18n';
 import { errorMessage } from './errorMessage';
 import { getStorageStatus, requestPersistentStorage, type StorageStatus } from './storage';
 
-export const PERSIST_GRANTED_NOTICE =
-  'Persistent storage is on. Your data is less likely to be cleared automatically.';
-export const PERSIST_DECLINED_NOTICE =
-  'The browser declined persistent storage. Export a backup to keep your data safe.';
+export let PERSIST_GRANTED_NOTICE = t('settings.storage.notices.granted');
+export let PERSIST_DECLINED_NOTICE = t('settings.storage.notices.declined');
+subscribeLocale(() => {
+  PERSIST_GRANTED_NOTICE = t('settings.storage.notices.granted');
+  PERSIST_DECLINED_NOTICE = t('settings.storage.notices.declined');
+});
 
 export interface PersistentStorageState {
   status: StorageStatus | null;
@@ -49,10 +52,12 @@ export function usePersistentStorage(): PersistentStorageState {
       const next = await getStorageStatus();
       if (!mountedRef.current) return;
       setStatus(next);
-      setNotice(granted ? PERSIST_GRANTED_NOTICE : PERSIST_DECLINED_NOTICE);
+      setNotice(
+        granted ? t('settings.storage.notices.granted') : t('settings.storage.notices.declined'),
+      );
     } catch (persistError) {
       if (mountedRef.current) {
-        setError(errorMessage(persistError, 'Could not request persistent storage.'));
+        setError(errorMessage(persistError, t('settings.storage.errors.request')));
       }
     } finally {
       if (mountedRef.current) setBusy(false);

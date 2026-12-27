@@ -1,4 +1,5 @@
 import type { AnalysisEntity } from '../../db/database';
+import { t } from '../../i18n';
 import { thresholdsEqual, type ClassificationThresholds } from './types';
 
 /**
@@ -45,18 +46,18 @@ export function analysisStatusLabel(
   analysis: AnalysisEntity | null | undefined,
   options: AnalysisStatusLabelOptions = {},
 ): string {
-  if (!analysis) return 'Not analyzed';
+  if (!analysis) return t('games.analysisStatus.notAnalyzed');
   if (isCompleteAnalysis(analysis, analysis.totalMoves)) {
-    return `Analyzed · depth ${analysis.depth}`;
+    return t('games.analysisStatus.analyzed', { depth: analysis.depth });
   }
   const percent =
     analysis.totalMoves > 0 ? Math.round((analysis.analyzedMoves / analysis.totalMoves) * 100) : 0;
-  if (analysis.status === 'failed') return 'Analysis failed';
+  if (analysis.status === 'failed') return t('games.analysisStatus.failed');
   if (analysis.status === 'running' && options.active === true) {
-    return `Analyzing ${percent}%`;
+    return t('games.analysisStatus.analyzing', { percent });
   }
   if (analysis.status === 'running' || analysis.analyzedMoves > 0) {
-    return `Paused · ${percent}%`;
+    return t('games.analysisStatus.paused', { percent });
   }
-  return 'Not analyzed';
+  return t('games.analysisStatus.notAnalyzed');
 }

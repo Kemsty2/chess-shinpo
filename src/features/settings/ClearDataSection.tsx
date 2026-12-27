@@ -5,15 +5,14 @@ import { Card } from '../../components/ui/Card';
 import { cx } from '../../components/ui/cx';
 import { Dialog } from '../../components/ui/Dialog';
 import { db } from '../../db/database';
+import { useI18n } from '../../i18n';
 import { clearAllData } from './backup';
+import { countLabel } from './countLabel';
 import { errorMessage } from './errorMessage';
 import styles from './Settings.module.css';
 
-function countLabel(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
 export function ClearDataSection() {
+  const { t } = useI18n();
   const counts = useLiveQuery(
     async () => ({
       games: await db.games.count(),
@@ -35,9 +34,9 @@ export function ClearDataSection() {
     try {
       await clearAllData();
       setDialogOpen(false);
-      setNotice('All local data cleared.');
+      setNotice(t('settings.clearData.notice'));
     } catch (clearError) {
-      setError(errorMessage(clearError, 'Could not clear local data.'));
+      setError(errorMessage(clearError, t('settings.clearData.error')));
     } finally {
       setClearing(false);
     }
@@ -51,12 +50,9 @@ export function ClearDataSection() {
     <Card className={cx(styles.section, styles.dangerSection)} aria-labelledby="clear-heading">
       <div>
         <h2 id="clear-heading" className={styles.sectionTitle}>
-          Clear local data
+          {t('settings.clearData.title')}
         </h2>
-        <p className={styles.sectionText}>
-          Remove every game, analysis, puzzle, review event and saved setting from this browser.
-          Your theme preference stays. Export a backup first if you might want your data back.
-        </p>
+        <p className={styles.sectionText}>{t('settings.clearData.description')}</p>
       </div>
 
       <div className={styles.actions}>
@@ -68,7 +64,7 @@ export function ClearDataSection() {
             setDialogOpen(true);
           }}
         >
-          Clear all local data
+          {t('settings.clearData.button')}
         </Button>
       </div>
 
@@ -85,25 +81,27 @@ export function ClearDataSection() {
 
       <Dialog
         open={dialogOpen}
-        title="Clear all local data?"
+        title={t('settings.clearData.dialog.title')}
         onClose={closeDialog}
         footer={
           <>
             <Button variant="ghost" disabled={clearing} onClick={closeDialog}>
-              Cancel
+              {t('settings.actions.cancel')}
             </Button>
             <Button variant="danger" loading={clearing} onClick={() => void handleClear()}>
-              Delete everything
+              {t('settings.clearData.dialog.confirm')}
             </Button>
           </>
         }
       >
         <p>
-          This permanently removes {countLabel(stored.games, 'game')},{' '}
-          {countLabel(stored.analyses, 'analysis', 'analyses')},{' '}
-          {countLabel(stored.puzzles, 'puzzle')} and your review history from this browser.
+          {t('settings.clearData.dialog.summary', {
+            games: countLabel(t, stored.games, 'game'),
+            analyses: countLabel(t, stored.analyses, 'analysis'),
+            puzzles: countLabel(t, stored.puzzles, 'puzzle'),
+          })}
         </p>
-        <p>This cannot be undone.</p>
+        <p>{t('settings.clearData.dialog.warning')}</p>
       </Dialog>
     </Card>
   );

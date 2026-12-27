@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import {
   db as defaultDb,
   type AnalysisEntity,
@@ -177,13 +178,13 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   } = options;
 
   if (!Number.isInteger(depth) || depth < 1) {
-    throw new Error('Analysis depth must be a positive integer.');
+    throw new Error(t('common.engineErrors.depth'));
   }
   throwIfAborted(signal);
 
   const game = await getGame(gameId, db);
   if (!game) {
-    throw new Error(`Game not found: ${gameId}`);
+    throw new Error(t('common.engineErrors.gameNotFound', { gameId }));
   }
 
   const existing = await getAnalysis(gameId, db);
@@ -204,7 +205,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       accuracy: null,
       averageCpLoss: null,
       counts: emptyMoveCounts(),
-      error: error instanceof Error ? error.message : 'Could not read PGN.',
+      error: error instanceof Error ? error.message : t('common.engineErrors.couldNotReadPgn'),
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
       completedAt: null,
@@ -270,7 +271,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
   const resolvePosition = async (fen: string): Promise<EngineEvaluation> => {
     const normalized = normalizeFen(fen);
     if (!normalized) {
-      throw new Error('Could not normalize a position from this game.');
+      throw new Error(t('common.engineErrors.couldNotNormalize'));
     }
     const memoKey = `${normalized}|${depth}`;
     const memo = evaluationMemo.get(memoKey);
@@ -306,7 +307,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       const fenBefore = positions[index];
       const fenAfter = positions[index + 1];
       if (!move || !fenBefore || !fenAfter) {
-        throw new Error('Game move data is incomplete.');
+        throw new Error(t('common.engineErrors.incompleteMoveData'));
       }
 
       const reusable = existingByPly.get(move.ply);
@@ -442,7 +443,7 @@ export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameAnal
       status: 'failed',
       analyzedMoves: savedMoves.length,
       ...summary,
-      error: error instanceof Error ? error.message : 'Analysis failed.',
+      error: error instanceof Error ? error.message : t('common.engineErrors.analysisFailed'),
       updatedAt: failedAt,
       completedAt: null,
     };

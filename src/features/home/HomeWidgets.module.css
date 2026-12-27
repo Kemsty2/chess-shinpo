@@ -314,23 +314,26 @@
   color: var(--text);
 }
 
-.activityBody {
+.activityLink {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
   min-width: 0;
+  min-height: var(--touch-target);
+  color: var(--text);
+  text-decoration: none;
 }
 
-.activityLink {
+.activityTitle {
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.4;
-  color: var(--text);
-  text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.activityLink:hover {
+.activityLink:hover .activityTitle {
   color: var(--green);
   text-decoration: underline;
   text-underline-offset: 2px;

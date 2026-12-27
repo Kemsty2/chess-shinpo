@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { listAnalyses } from '../../db/analysisRepositories';
 import { getProfile, listLibraryGames } from '../../db/repositories';
+import { t } from '../../i18n';
 import { pickNextStep, type NextStep } from './nextStep';
 
 export async function loadNextStep(): Promise<NextStep> {
@@ -32,7 +33,7 @@ export function useNextStep(enabled = true): NextStepState {
       console.error('Could not load next step:', error);
       return {
         step: undefined,
-        error: error instanceof Error ? error.message : 'Could not load your next step.',
+        error: error instanceof Error ? error.message : t('games.nextStep.error'),
       };
     }
   }, [enabled]);

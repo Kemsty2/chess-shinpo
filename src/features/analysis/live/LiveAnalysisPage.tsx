@@ -13,6 +13,7 @@ import {
 } from '../../../components/ui/icons';
 import { Pill } from '../../../components/ui/Pill';
 import { SeverityBadge } from '../../../components/ui/SeverityBadge';
+import { useI18n } from '../../../i18n';
 import { EvalBar } from '../../review/EvalBar';
 import { LineViewer } from '../../review/LineViewer';
 import { buildBestLine, formatMoveLabel } from '../../review/review';
@@ -55,7 +56,7 @@ function initialTimeline(fen: string): TimelineEntry[] {
     {
       fen,
       lastMove: null,
-      label: 'Starting position',
+      label: '',
       move: null,
       evalBefore: null,
       evaluation: getTerminalEvaluation(fen),
@@ -75,6 +76,7 @@ function LiveAnalysisBoard({
   createEngine?: () => EngineClient;
 }) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const { settings } = useSettings();
   const [depthChoice, setDepthChoice] = useState<number | null>(null);
   const depth = depthChoice ?? settings.analysisDepth;
@@ -92,14 +94,16 @@ function LiveAnalysisBoard({
     timeline[timeline.length - 1] ?? {
       fen: location.initialFen,
       lastMove: null,
-      label: 'Starting position',
+      label: '',
       move: null,
       evalBefore: null,
       evaluation: null,
     };
   const fen = current.fen;
-  const positionStatus = useMemo(() => getLivePositionStatus(fen), [fen]);
+  const positionStatus = getLivePositionStatus(fen);
   const moveNumber = getLiveMoveNumber(fen);
+  const startingLabel = t('review.live.startingPosition');
+  const labelFor = (entry: TimelineEntry) => (entry.move ? entry.label : startingLabel);
   const handleEvaluation = useCallback(
     (evaluatedFen: string, _depth: number, evaluated: EngineEvaluation) => {
       setTimeline((previous) => {
@@ -140,8 +144,8 @@ function LiveAnalysisBoard({
     ? { from: previewMove.from, to: previewMove.to }
     : current.lastMove;
   const displayedLabel = previewMove
-    ? `Best line · ${formatMoveLabel(previewMove)}`
-    : current.label;
+    ? t('review.live.bestLinePreview', { move: formatMoveLabel(previewMove) })
+    : labelFor(current);
 
   const legalSquares = useMemo(
     () => (selected && !positionStatus.isOver ? legalLiveDestinations(fen, selected) : []),
@@ -293,7 +297,7 @@ function LiveAnalysisBoard({
     dismissedToastKey !== toastKey;
 
   const playedCount = timeline.length - 1;
-  const boardLabel = `Chess analysis board at ${displayedLabel}`;
+  const boardLabel = t('review.live.boardLabel', { label: displayedLabel });
   const canUndo = timeline.length > 1;
   const canReset = timeline.length > 1;
   const atStart = cursor <= 0;
@@ -306,11 +310,9 @@ function LiveAnalysisBoard({
           <ChevronLeftIcon />
         </IconButton>
         <div className={styles.titleBlock}>
-          <span className={styles.overline}>Analysis board</span>
-          <h1 className={styles.title}>Live analysis</h1>
-          <p className={styles.subtitle}>
-            Play moves for either side and see Stockfish&apos;s best move, ideas, and main line.
-          </p>
+          <span className={styles.overline}>{t('review.live.overline')}</span>
+          <h1 className={styles.title}>{t('common.routes.liveAnalysis.title')}</h1>
+          <p className={styles.subtitle}>{t('review.live.subtitle')}</p>
         </div>
         <div className={styles.headerChips}>
           <Chip tone={positionStatus.isOver || positionStatus.inCheck ? 'coral' : 'green'}>
@@ -321,12 +323,12 @@ function LiveAnalysisBoard({
 
       {location.fenWasInvalid && (
         <p className={styles.invalidNotice} role="status">
-          That position could not be read. Showing the starting position instead.
+          {t('review.live.invalidPosition')}
         </p>
       )}
 
       <div className={styles.layout}>
-        <section className={styles.boardColumn} aria-label="Analysis board and controls">
+        <section className={styles.boardColumn} aria-label={t('review.live.boardAndControls')}>
           <div className={styles.boardArea}>
             <EvalBar score={evaluation?.score ?? null} sideToMove={positionStatus.sideToMove} />
             <div className={styles.boardFrame}>
@@ -359,37 +361,53 @@ function LiveAnalysisBoard({
           </div>
 
           <div className={styles.controls}>
-            <div className={styles.controlButtons} role="group" aria-label="Move navigation">
-              <IconButton label="First move" disabled={atStart} onClick={() => goToMove(0)}>
+            <div
+              className={styles.controlButtons}
+              role="group"
+              aria-label={t('review.live.moveNavigation')}
+            >
+              <IconButton
+                label={t('review.live.firstMove')}
+                disabled={atStart}
+                onClick={() => goToMove(0)}
+              >
                 <FirstIcon />
               </IconButton>
               <IconButton
-                label="Previous move"
+                label={t('review.live.previousMove')}
                 disabled={atStart}
                 onClick={() => goToMove(cursor - 1)}
               >
                 <ChevronLeftIcon />
               </IconButton>
-              <IconButton label="Next move" disabled={atEnd} onClick={() => goToMove(cursor + 1)}>
+              <IconButton
+                label={t('review.live.nextMove')}
+                disabled={atEnd}
+                onClick={() => goToMove(cursor + 1)}
+              >
                 <ChevronRightIcon />
               </IconButton>
               <IconButton
-                label="Last move"
+                label={t('review.live.lastMove')}
                 disabled={atEnd}
                 onClick={() => goToMove(timeline.length - 1)}
               >
                 <LastIcon />
               </IconButton>
             </div>
-            <div className={styles.controlButtons} role="group" aria-label="Board controls">
+            <div
+              className={styles.controlButtons}
+              role="group"
+              aria-label={t('review.live.boardControls')}
+            >
               <Button variant="secondary" size="sm" disabled={!canUndo} onClick={undoMove}>
-                Undo move
+                {t('review.live.undoMove')}
               </Button>
               <Button variant="secondary" size="sm" onClick={flipBoard}>
-                Flip board
+                {t('review.live.flipBoard')}
               </Button>
               <Button variant="secondary" size="sm" disabled={!canReset} onClick={resetPosition}>
-                Reset position
+                {t('review.live.resetPosition')}
               </Button>
             </div>
             <span className={styles.currentMove} aria-live="polite">
@@ -397,33 +415,31 @@ function LiveAnalysisBoard({
             </span>
           </div>
 
-          <p className={styles.keyboardHint}>
-            Tap or drag a piece to play a move for either side. The engine updates as you explore.
-          </p>
+          <p className={styles.keyboardHint}>{t('review.live.keyboardHint')}</p>
         </section>
 
-        <aside className={styles.sidePanel} aria-label="Live analysis suggestions">
+        <aside className={styles.sidePanel} aria-label={t('review.live.suggestionsLabel')}>
           <div className={styles.panelHeader}>
-            <h2 className={styles.panelTitle}>Suggestions</h2>
+            <h2 className={styles.panelTitle}>{t('review.live.suggestionsTitle')}</h2>
             <span className={styles.panelMeta}>
               {playedCount === 0
-                ? 'No moves'
-                : `${playedCount} ${playedCount === 1 ? 'move' : 'moves'}`}
+                ? t('review.live.noMoves')
+                : t('review.live.moveCount', { count: playedCount })}
             </span>
           </div>
 
-          <div className={styles.depthGroup} role="group" aria-label="Analysis depth">
+          <div className={styles.depthGroup} role="group" aria-label={t('review.depth.groupLabel')}>
             <Pill
               active={depth === ANALYSIS_DEPTH_QUICK}
               onClick={() => chooseDepth(ANALYSIS_DEPTH_QUICK)}
             >
-              Quick · depth {ANALYSIS_DEPTH_QUICK}
+              {t('review.depth.quickLabel', { depth: ANALYSIS_DEPTH_QUICK })}
             </Pill>
             <Pill
               active={depth === ANALYSIS_DEPTH_DEEP}
               onClick={() => chooseDepth(ANALYSIS_DEPTH_DEEP)}
             >
-              Deep · depth {ANALYSIS_DEPTH_DEEP}
+              {t('review.depth.deepLabel', { depth: ANALYSIS_DEPTH_DEEP })}
             </Pill>
           </div>
 
@@ -446,21 +462,19 @@ function LiveAnalysisBoard({
               activeIndex={previewIndex}
               onSelect={(index) => setPreviewIndex(index)}
               onClear={() => setPreviewIndex(null)}
-              clearLabel="Back to position"
+              clearLabel={t('review.live.backToPosition')}
             />
           )}
 
-          <section className={styles.historySection} aria-label="Move history">
+          <section className={styles.historySection} aria-label={t('review.live.moveHistory')}>
             <div className={styles.panelHeader}>
-              <h2 className={styles.panelTitle}>Moves</h2>
+              <h2 className={styles.panelTitle}>{t('review.live.movesTitle')}</h2>
               <span className={styles.panelMeta}>
-                {playedCount} {playedCount === 1 ? 'move' : 'moves'}
+                {t('review.live.moveCount', { count: playedCount })}
               </span>
             </div>
             {playedCount === 0 ? (
-              <p className={styles.historyEmpty}>
-                No moves played yet. Play a move on the board to explore a line.
-              </p>
+              <p className={styles.historyEmpty}>{t('review.live.historyEmpty')}</p>
             ) : (
               <ol className={styles.historyList}>
                 {timeline.slice(1).map((entry, index) => {
@@ -479,15 +493,18 @@ function LiveAnalysisBoard({
                       aria-current={timelineIndex === cursor ? 'step' : undefined}
                       data-classification={result?.classification}
                     >
-                      <span className={styles.historyMove}>{entry.label}</span>
+                      <span className={styles.historyMove}>{labelFor(entry)}</span>
                       {result ? (
                         <SeverityBadge severity={result.classification} />
                       ) : pending ? (
                         <span className={styles.historyPending} role="status">
-                          Classifying…
+                          {t('review.live.classifying')}
                         </span>
                       ) : (
-                        <span className={styles.historyPending} title="Classification unavailable">
+                        <span
+                          className={styles.historyPending}
+                          title={t('review.live.classificationUnavailable')}
+                        >
                           —
                         </span>
                       )}

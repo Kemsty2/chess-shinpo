@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
+import { useI18n } from '../../i18n';
 import { downloadTextFile } from '../../lib/download';
 import { backupFileName, createBackup, serializeBackup, summarizeBackup } from '../settings/backup';
 import { errorMessage } from '../settings/errorMessage';
@@ -18,11 +19,8 @@ function wasDismissed(): boolean {
   }
 }
 
-function countLabel(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
 export function KeepDataCard() {
+  const { t } = useI18n();
   const [dismissed, setDismissed] = useState(wasDismissed);
   const {
     status,
@@ -66,12 +64,15 @@ export function KeepDataCard() {
       const counts = summarizeBackup(backup);
       if (mountedRef.current) {
         setNotice(
-          `Backup exported — ${countLabel(counts.games, 'game')}, ${countLabel(counts.puzzles, 'puzzle')}.`,
+          t('home.keepData.exportNotice', {
+            games: t('common.units.gameCount', { count: counts.games }),
+            puzzles: t('home.keepData.puzzleCount', { count: counts.puzzles }),
+          }),
         );
       }
     } catch (exportError) {
       if (mountedRef.current) {
-        setError(errorMessage(exportError, 'Could not export your backup.'));
+        setError(errorMessage(exportError, t('home.keepData.exportError')));
       }
     } finally {
       if (mountedRef.current) setExporting(false);
@@ -84,18 +85,12 @@ export function KeepDataCard() {
   return (
     <Card className={styles.keepCard} aria-labelledby="keep-data-heading">
       <div className={styles.keepCopy}>
-        <span className={styles.kicker}>Keep your data</span>
+        <span className={styles.kicker}>{t('home.keepData.kicker')}</span>
         <h2 id="keep-data-heading" className={styles.sectionTitle}>
-          Protect your local library
+          {t('home.keepData.title')}
         </h2>
-        <p className={styles.sectionText}>
-          Chess Shinpo keeps your games, analyses and puzzles in this browser on this device.
-          Request persistent storage so the browser is less likely to clear it, and export a backup
-          you can restore anytime.
-        </p>
-        {persisted && (
-          <p className={styles.keepStatus}>Persistent storage is on for this device.</p>
-        )}
+        <p className={styles.sectionText}>{t('home.keepData.text')}</p>
+        {persisted && <p className={styles.keepStatus}>{t('home.keepData.persisted')}</p>}
       </div>
 
       <div className={styles.keepActions}>
@@ -105,7 +100,7 @@ export function KeepDataCard() {
           disabled={busy || !storageReady || persisted}
           onClick={() => void requestPersist()}
         >
-          {persisted ? 'Storage protected' : 'Keep data on this device'}
+          {persisted ? t('home.keepData.protected') : t('home.keepData.keep')}
         </Button>
         <Button
           variant="secondary"
@@ -113,10 +108,10 @@ export function KeepDataCard() {
           disabled={busy}
           onClick={() => void handleExport()}
         >
-          Export backup
+          {t('home.keepData.export')}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={dismiss}>
-          Don&apos;t show again
+          {t('home.keepData.dontShowAgain')}
         </Button>
       </div>
 

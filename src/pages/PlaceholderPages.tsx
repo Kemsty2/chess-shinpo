@@ -1,14 +1,20 @@
+import { useI18n } from '../i18n';
 import { EmptyState } from '../components/ui/Feedback';
 import { PageHeader } from '../components/ui/PageHeader';
 import styles from './pages.module.css';
 
 export function NotFoundPage() {
+  const { t } = useI18n();
   return (
     <div className={styles.page}>
-      <PageHeader overline="404" title="Page not found" description="That page does not exist." />
+      <PageHeader
+        overline={t('common.notFound.overline')}
+        title={t('common.notFound.title')}
+        description={t('common.notFound.description')}
+      />
       <EmptyState
-        title="Nothing here"
-        description="Use the navigation to return to the study dashboard."
+        title={t('common.notFound.emptyTitle')}
+        description={t('common.notFound.emptyDescription')}
       />
     </div>
   );

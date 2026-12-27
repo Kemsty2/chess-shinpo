@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useI18n } from '../../i18n';
 import { IconButton } from './IconButton';
 import { CloseIcon } from './icons';
 import styles from './ui.module.css';
@@ -29,6 +30,7 @@ function getFocusable(container: HTMLElement | null): HTMLElement[] {
 }
 
 export function Dialog({ open, title, onClose, children, footer }: DialogProps) {
+  const { t } = useI18n();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -111,7 +113,7 @@ export function Dialog({ open, title, onClose, children, footer }: DialogProps) 
             {title}
           </h2>
           <IconButton
-            label="Close dialog"
+            label={t('common.dialog.close')}
             variant="soft"
             size="sm"
             onClick={() => onCloseRef.current()}

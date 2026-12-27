@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import {
   db as defaultDb,
   type ChessShinpoDB,
@@ -32,7 +33,7 @@ export async function saveUsername(
 ): Promise<ProfileEntity> {
   const username = normalizeUsername(rawUsername);
   if (!isValidChesscomUsername(username)) {
-    throw new Error('Invalid chess.com username');
+    throw new Error(t('common.errors.invalidChesscomUsername'));
   }
 
   const existing = await db.profile.get('local');
@@ -54,7 +55,7 @@ export async function saveLichessUsername(
 ): Promise<ProfileEntity> {
   const username = normalizeUsername(rawUsername);
   if (!isValidLichessUsername(username)) {
-    throw new Error('Invalid Lichess username');
+    throw new Error(t('common.errors.invalidLichessUsername'));
   }
 
   const existing = await db.profile.get('local');

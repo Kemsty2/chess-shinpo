@@ -1,5 +1,6 @@
 import { Fragment, useMemo } from 'react';
 import { cx } from '../../components/ui/cx';
+import { useI18n } from '../../i18n';
 import { buildBestLine, type LineMove } from './review';
 import styles from './Review.module.css';
 
@@ -18,18 +19,21 @@ export function LineViewer({
   activeIndex = null,
   onSelect,
   onClear,
-  clearLabel = 'Back to game',
+  clearLabel,
 }: LineViewerProps) {
+  const { t } = useI18n();
   const moves = useMemo(() => buildBestLine(fenBefore, line), [fenBefore, line]);
   if (moves.length === 0) return null;
 
+  const bestLineLabel = t('review.lineViewer.bestLine');
+
   return (
-    <div className={styles.lineViewer} aria-label="Best line" role="group">
+    <div className={styles.lineViewer} aria-label={bestLineLabel} role="group">
       <div className={styles.lineHead}>
-        <span className={styles.lineLabel}>Best line</span>
+        <span className={styles.lineLabel}>{bestLineLabel}</span>
         {activeIndex !== null && onClear && (
           <button type="button" className={styles.lineClear} onClick={onClear}>
-            {clearLabel}
+            {clearLabel ?? t('review.back.backToGame')}
           </button>
         )}
       </div>

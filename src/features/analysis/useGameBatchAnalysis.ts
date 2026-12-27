@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '../../i18n';
 import {
   analyzeGameBatch,
   type BatchAnalysisProgress,
@@ -114,7 +115,7 @@ export function useGameBatchAnalysis(options: UseGameBatchAnalysisOptions = {}) 
           depth,
           progress: null,
           result: null,
-          error: error instanceof Error ? error.message : 'Batch analysis failed.',
+          error: error instanceof Error ? error.message : t('games.batch.errorFallback'),
         });
       } finally {
         if (controllerRef.current === controller) {

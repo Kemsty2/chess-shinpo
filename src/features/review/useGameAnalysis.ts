@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '../../i18n';
 import { isAbortError } from '../../lib/abort';
 import { analyzeGame, type AnalysisProgress } from '../analysis/analyzeGame';
 import { StockfishEngine } from '../analysis/stockfishEngine';
@@ -89,7 +90,7 @@ export function useGameAnalysis(options: UseGameAnalysisOptions) {
             cancelling: false,
             depth,
             progress: null,
-            error: error instanceof Error ? error.message : 'Analysis failed.',
+            error: error instanceof Error ? error.message : t('review.error.failed'),
           });
         }
       } finally {

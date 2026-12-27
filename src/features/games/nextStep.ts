@@ -1,4 +1,5 @@
 import type { AnalysisEntity, GameEntity } from '../../db/database';
+import { t } from '../../i18n';
 
 export type NextStepStatus = 'connect' | 'sync' | 'analyze' | 'review';
 
@@ -56,7 +57,7 @@ export function pickAnalyzeTarget({
   return {
     gameId: unanalyzed.id,
     href: analyzeLatestHref(unanalyzed.id),
-    actionLabel: 'Analyze next game',
+    actionLabel: t('games.nextStep.analyze'),
   };
 }
 
@@ -68,8 +69,18 @@ export function pickAnalyzeTarget({
 export function pickNextStep({ hasProfile, games, analyses }: NextStepInput): NextStep {
   if (games.length === 0) {
     return hasProfile
-      ? { status: 'sync', gameId: null, href: '/games', actionLabel: 'Import games' }
-      : { status: 'connect', gameId: null, href: '/', actionLabel: 'Import games' };
+      ? {
+          status: 'sync',
+          gameId: null,
+          href: '/games',
+          actionLabel: t('games.nextStep.importGames'),
+        }
+      : {
+          status: 'connect',
+          gameId: null,
+          href: '/',
+          actionLabel: t('games.nextStep.importGames'),
+        };
   }
 
   const target = pickAnalyzeTarget({ games, analyses });
@@ -82,6 +93,6 @@ export function pickNextStep({ hasProfile, games, analyses }: NextStepInput): Ne
     status: 'review',
     gameId: latest.id,
     href: gameEntryHref(latest.id, true),
-    actionLabel: 'Open latest game',
+    actionLabel: t('games.nextStep.openLatest'),
   };
 }

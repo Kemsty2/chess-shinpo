@@ -1,4 +1,5 @@
 import type { BoardArrow } from '../../components/chess/Board';
+import { t } from '../../i18n';
 import {
   arrowSvgGeometry,
   fenToSquares,
@@ -221,7 +222,7 @@ export function renderBoardCanvas(options: PositionExportOptions): HTMLCanvasEle
   canvas.height = size;
   const context = canvas.getContext('2d');
   if (!context) {
-    throw new Error('PNG export is not supported in this browser.');
+    throw new Error(t('games.export.pngUnsupported'));
   }
   drawBoard(context, size, options);
   return canvas;
@@ -231,12 +232,12 @@ export async function boardPngBlob(options: PositionExportOptions): Promise<Blob
   const canvas = renderBoardCanvas(options);
   return new Promise<Blob>((resolve, reject) => {
     if (typeof canvas.toBlob !== 'function') {
-      reject(new Error('PNG export is not supported in this browser.'));
+      reject(new Error(t('games.export.pngUnsupported')));
       return;
     }
     canvas.toBlob((blob) => {
       if (!blob) {
-        reject(new Error('Could not create the PNG image.'));
+        reject(new Error(t('games.export.pngCreateError')));
         return;
       }
       resolve(blob);

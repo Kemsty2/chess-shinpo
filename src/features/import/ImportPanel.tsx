@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { cx } from '../../components/ui/cx';
 import type { ProfileEntity } from '../../db/database';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { LichessSyncPanel } from './LichessSyncPanel';
 import { PgnImportPanel } from './PgnImportPanel';
 import { SyncPanel } from './SyncPanel';
@@ -9,10 +10,10 @@ import styles from './SyncPanel.module.css';
 
 type ImportTab = 'chesscom' | 'lichess' | 'pgn';
 
-const TABS: Array<{ id: ImportTab; label: string }> = [
-  { id: 'chesscom', label: 'Chess.com' },
-  { id: 'lichess', label: 'Lichess' },
-  { id: 'pgn', label: 'PGN file' },
+const TABS: Array<{ id: ImportTab; labelKey: TranslationKey }> = [
+  { id: 'chesscom', labelKey: 'import.tabs.chesscom' },
+  { id: 'lichess', labelKey: 'import.tabs.lichess' },
+  { id: 'pgn', labelKey: 'import.tabs.pgn' },
 ];
 
 export interface ImportPanelProps extends ImportActionProps {
@@ -28,12 +29,13 @@ export function ImportPanel({
   profile,
   variant = 'default',
   analyzeGameId = null,
-  browseLabel = 'View library',
+  browseLabel,
   onOpenGame,
   onBrowseLibrary,
   onImported,
   onBusyChange,
 }: ImportPanelProps) {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<ImportTab>('chesscom');
   const tabRefs = useRef<Partial<Record<ImportTab, HTMLButtonElement | null>>>({});
 
@@ -57,7 +59,7 @@ export function ImportPanel({
 
   const shared: ImportActionProps = {
     analyzeGameId,
-    browseLabel,
+    browseLabel: browseLabel ?? t('import.actions.viewLibrary'),
     onOpenGame,
     onBrowseLibrary,
     onImported,
@@ -68,7 +70,7 @@ export function ImportPanel({
     <div
       className={cx(styles.importPanel, variant === 'onboarding' && styles.importPanelOnboarding)}
     >
-      <div className={styles.tabs} role="tablist" aria-label="Game import source">
+      <div className={styles.tabs} role="tablist" aria-label={t('import.importPanel.sourceLabel')}>
         {TABS.map((tab) => {
           const selected = activeTab === tab.id;
           return (
@@ -87,7 +89,7 @@ export function ImportPanel({
               onClick={() => setActiveTab(tab.id)}
               onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </button>
           );
         })}

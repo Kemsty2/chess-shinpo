@@ -196,6 +196,7 @@
 
 .trainerMeta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -418,10 +419,15 @@
   .trainer {
     margin-inline: calc(-1 * var(--gutter-mobile));
     padding: var(--space-3) var(--gutter-mobile);
-    padding-bottom: calc(var(--space-16) + var(--space-2));
+    padding-bottom: var(--space-4);
     border-inline: 0;
     border-radius: 0;
     gap: var(--space-3);
+  }
+
+  .boardFrame {
+    scroll-margin-top: calc(var(--topbar-h) + var(--space-3));
+    scroll-margin-bottom: calc(var(--bottomnav-h) + var(--space-8));
   }
 
   .trainerHead {
@@ -460,28 +466,6 @@
 
   .feedbackDetail {
     display: none;
-  }
-
-  .primaryActions {
-    position: fixed;
-    right: var(--gutter-mobile);
-    bottom: calc(var(--bottomnav-h) + var(--space-1) + env(safe-area-inset-bottom));
-    left: var(--gutter-mobile);
-    z-index: 35;
-    padding: var(--space-1);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    box-shadow: var(--shadow-md);
-  }
-
-  .saveError {
-    position: fixed;
-    right: var(--gutter-mobile);
-    bottom: calc(var(--bottomnav-h) + var(--space-1) + env(safe-area-inset-bottom));
-    left: var(--gutter-mobile);
-    z-index: 35;
-    box-shadow: var(--shadow-md);
   }
 
   .themeFilters {
@@ -524,7 +508,7 @@
     display: grid;
     grid-template-columns: minmax(0, 520px) minmax(280px, 1fr);
     grid-template-areas:
-      'head head'
+      'head meta'
       'progress progress'
       'board side';
     column-gap: var(--space-6);
@@ -534,6 +518,13 @@
 
   .trainerHead {
     grid-area: head;
+  }
+
+  .trainerMeta {
+    grid-area: meta;
+    flex-wrap: nowrap;
+    justify-self: end;
+    align-self: start;
   }
 
   .trainerProgress {
@@ -555,7 +546,7 @@
 
   .trainerHasFeedback {
     grid-template-areas:
-      'head head'
+      'head meta'
       'progress progress'
       'board feedback'
       'board side';

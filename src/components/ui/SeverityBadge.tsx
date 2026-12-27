@@ -1,8 +1,6 @@
-import {
-  MOVE_CLASSIFICATION_LABELS,
-  MOVE_CLASSIFICATION_SYMBOLS,
-} from '../../features/analysis/classification';
+import { MOVE_CLASSIFICATION_SYMBOLS } from '../../features/analysis/classification';
 import type { MoveClassification } from '../../features/analysis/types';
+import { useI18n } from '../../i18n';
 import { cx } from './cx';
 import styles from './ui.module.css';
 
@@ -31,12 +29,14 @@ const SEVERITY_CLASS: Record<Severity, string | undefined> = {
 };
 
 export function SeverityBadge({ severity, label, count, className }: SeverityBadgeProps) {
+  const { t } = useI18n();
+  const severityLabel = label ?? t(`common.classifications.${severity}`);
   return (
     <span className={cx(styles.sev, SEVERITY_CLASS[severity], className)}>
       <span className={styles.sevSym} aria-hidden="true">
         {MOVE_CLASSIFICATION_SYMBOLS[severity]}
       </span>
-      <span>{label ?? MOVE_CLASSIFICATION_LABELS[severity]}</span>
+      <span>{severityLabel}</span>
       {typeof count === 'number' && <span className={styles.sevCount}>{count}</span>}
     </span>
   );

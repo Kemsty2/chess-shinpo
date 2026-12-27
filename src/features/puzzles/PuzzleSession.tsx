@@ -5,6 +5,7 @@ import { EmptyState } from '../../components/ui/Feedback';
 import { CheckIcon, PuzzleIcon } from '../../components/ui/icons';
 import type { GameEntity, PuzzleEntity, PuzzleReviewResult } from '../../db/database';
 import { recordPuzzleReview } from '../../db/puzzleRepositories';
+import { useI18n } from '../../i18n';
 import type { NextStep } from '../games/nextStep';
 import { PuzzleTrainer, type PuzzleAnswerState } from './PuzzleTrainer';
 import { RELEARN_DELAY_MS } from './srs';
@@ -43,6 +44,7 @@ export function PuzzleSession({
   onSelectAllThemes,
   onBackToPuzzles,
 }: PuzzleSessionProps) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [sessionState, setSessionState] = useState<SessionState | null>(null);
   const [hasNavigated, setHasNavigated] = useState(false);
@@ -70,9 +72,9 @@ export function PuzzleSession({
   const handleReview = async (puzzle: PuzzleEntity, result: PuzzleReviewResult): Promise<void> => {
     try {
       const updated = await recordPuzzleReview(puzzle.id, result, Date.now());
-      if (!updated) throw new Error('Puzzle not found.');
+      if (!updated) throw new Error(t('puzzles.errors.puzzleNotFound'));
     } catch (caught) {
-      throw caught instanceof Error ? caught : new Error('Could not save this review.');
+      throw caught instanceof Error ? caught : new Error(t('puzzles.errors.saveReview'));
     }
   };
 
@@ -131,33 +133,33 @@ export function PuzzleSession({
     : null;
   const sourceLabel = currentPuzzle
     ? opponent
-      ? `From your game vs. ${opponent} · Move ${currentPuzzle.moveNumber}`
-      : `Move ${currentPuzzle.moveNumber}`
+      ? t('puzzles.session.sourceVs', { opponent, move: currentPuzzle.moveNumber })
+      : t('puzzles.session.sourceMove', { move: currentPuzzle.moveNumber })
     : undefined;
   const sourceHref = currentGame ? `/games/${encodeURIComponent(currentGame.id)}` : undefined;
   const relearnMinutes = Math.max(1, Math.round(RELEARN_DELAY_MS / 60_000));
 
   if (session?.finished) {
     return (
-      <section className={styles.summaryCard} aria-label="Session summary">
-        <span className={styles.kickerOnCoral}>Review complete</span>
+      <section className={styles.summaryCard} aria-label={t('puzzles.session.summaryLabel')}>
+        <span className={styles.kickerOnCoral}>{t('puzzles.session.reviewComplete')}</span>
         <h2 ref={summaryHeadingRef} tabIndex={-1} className={styles.summaryTitle}>
-          Session complete
+          {t('puzzles.session.sessionComplete')}
         </h2>
         <p className={styles.summaryText}>
-          Solved {solvedCount} of {session.ids.length}.
+          {t('puzzles.session.solvedOf', { solved: solvedCount, total: session.ids.length })}
         </p>
         {missedCount > 0 && (
           <p className={styles.summaryText}>
-            Missed puzzles return in about {relearnMinutes} minutes for another try.
+            {t('puzzles.session.missedReturn', { minutes: relearnMinutes })}
           </p>
         )}
         <div className={styles.summaryActions}>
           <Button variant="dark" onClick={onBackToPuzzles}>
-            Back to puzzles
+            {t('puzzles.actions.backToPuzzles')}
           </Button>
           <Button variant="light" onClick={() => navigate('/games')}>
-            Review a game
+            {t('puzzles.session.reviewGame')}
           </Button>
         </div>
       </section>
@@ -169,11 +171,11 @@ export function PuzzleSession({
       return (
         <EmptyState
           icon={<PuzzleIcon />}
-          title="No puzzles due in this theme"
-          description={`No ${THEME_LABELS[theme]} puzzles are due right now. Try another theme or come back after your next review.`}
+          title={t('puzzles.empty.noDueInThemeTitle')}
+          description={t('puzzles.empty.noDueInThemeDescription', { theme: THEME_LABELS[theme] })}
           action={
             <Button variant="secondary" onClick={onSelectAllThemes}>
-              Show all themes
+              {t('puzzles.actions.showAllThemes')}
             </Button>
           }
         />
@@ -182,8 +184,8 @@ export function PuzzleSession({
     return (
       <EmptyState
         icon={<CheckIcon />}
-        title="You're caught up"
-        description="No puzzles are due right now. Review a game or browse lessons to add more practice."
+        title={t('puzzles.empty.caughtUpTitle')}
+        description={t('puzzles.empty.caughtUpDescription')}
         action={
           <div className={styles.emptyActions}>
             {nextStep && (
@@ -193,11 +195,11 @@ export function PuzzleSession({
             )}
             {nextStepError && !nextStep && (
               <Button variant="secondary" onClick={() => navigate('/games')}>
-                Open games
+                {t('puzzles.actions.openGames')}
               </Button>
             )}
             <Button variant="secondary" onClick={() => navigate('/lessons')}>
-              Browse lessons
+              {t('puzzles.actions.browseLessons')}
             </Button>
           </div>
         }
@@ -209,11 +211,11 @@ export function PuzzleSession({
     return (
       <EmptyState
         icon={<PuzzleIcon />}
-        title="Puzzle unavailable"
-        description="This puzzle is no longer in your library. Return to puzzles to pick another."
+        title={t('puzzles.empty.puzzleUnavailableTitle')}
+        description={t('puzzles.empty.puzzleUnavailableDescription')}
         action={
           <Button variant="secondary" onClick={onBackToPuzzles}>
-            Back to puzzles
+            {t('puzzles.actions.backToPuzzles')}
           </Button>
         }
       />
@@ -238,7 +240,7 @@ export function PuzzleSession({
         onPrevious={handlePrevious}
       />
       <p className={styles.sessionSolved}>
-        Solved {solvedCount} so far · {session.ids.length} in this session
+        {t('puzzles.session.solvedSoFar', { solved: solvedCount, total: session.ids.length })}
       </p>
     </>
   );

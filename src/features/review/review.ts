@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { t } from '../../i18n';
 import type { MoveEvalEntity } from '../../db/database';
 import { classificationMark } from '../analysis/classification';
 import { scoreToCp, winPercentForSide } from '../analysis/eval';
@@ -32,11 +33,21 @@ export interface LineMove {
 }
 
 export const TAG_LABELS: Record<MistakeTag, string> = {
-  missed_mate: 'Missed mate',
-  allowed_mate: 'Allowed mate',
-  missed_capture: 'Missed capture',
-  allowed_capture: 'Allowed capture',
-  missed_fork: 'Missed fork',
+  get missed_mate() {
+    return t('common.tags.missed_mate');
+  },
+  get allowed_mate() {
+    return t('common.tags.allowed_mate');
+  },
+  get missed_capture() {
+    return t('common.tags.missed_capture');
+  },
+  get allowed_capture() {
+    return t('common.tags.allowed_capture');
+  },
+  get missed_fork() {
+    return t('common.tags.missed_fork');
+  },
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -143,17 +154,29 @@ export function bestMoveLabel(move: MoveEvalEntity): string | null {
 export function explainMistake(move: MoveEvalEntity): string {
   const best = bestMoveLabel(move);
   const withBest = (sentence: string) =>
-    best ? `${sentence} — best was ${best}.` : `${sentence}.`;
-  if (move.tags.includes('missed_mate')) return withBest('A forced mate was available');
-  if (move.tags.includes('allowed_mate')) return withBest('This allows a forced mate');
-  if (move.tags.includes('missed_capture')) return withBest('A capture was available');
-  if (move.tags.includes('allowed_capture')) {
-    return withBest('This leaves a capture for your opponent');
+    best
+      ? t('review.explain.withBest', { sentence, best })
+      : t('review.explain.plain', { sentence });
+  if (move.tags.includes('missed_mate')) {
+    return withBest(t('review.explain.missedMate'));
   }
-  if (move.tags.includes('missed_fork')) return withBest('A fork was available');
-  if (move.classification === 'miss') return withBest('A winning move was available');
-  const prefix = best ? `Best was ${best}.` : 'A stronger move was available.';
-  return `${prefix} It cost ${Math.round(move.winPercentDrop)}% win chance.`;
+  if (move.tags.includes('allowed_mate')) {
+    return withBest(t('review.explain.allowedMate'));
+  }
+  if (move.tags.includes('missed_capture')) {
+    return withBest(t('review.explain.missedCapture'));
+  }
+  if (move.tags.includes('allowed_capture')) {
+    return withBest(t('review.explain.allowedCapture'));
+  }
+  if (move.tags.includes('missed_fork')) {
+    return withBest(t('review.explain.missedFork'));
+  }
+  if (move.classification === 'miss') {
+    return withBest(t('review.explain.missedWin'));
+  }
+  const prefix = best ? t('review.explain.bestWas', { best }) : t('review.explain.strongerMove');
+  return `${prefix} ${t('review.explain.cost', { drop: Math.round(move.winPercentDrop) })}`;
 }
 
 export function formatAccuracy(accuracy: number | null): string {

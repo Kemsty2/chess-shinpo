@@ -5,6 +5,7 @@ import { ArrowRightIcon, CheckIcon, PlayIcon } from '../../components/ui/icons';
 import { Pill } from '../../components/ui/Pill';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { AnalysisEntity, MoveEvalEntity } from '../../db/database';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { isCompleteAnalysis } from '../analysis/status';
 import {
   ANALYSIS_DEPTH_DEEP,
@@ -40,46 +41,22 @@ export interface ReviewPanelProps {
   defaultDepth?: number;
 }
 
-const DEPTH_OPTIONS = [
-  {
-    value: ANALYSIS_DEPTH_QUICK,
-    label: `Quick · depth ${ANALYSIS_DEPTH_QUICK}`,
-    hint: 'Balanced — most games finish in seconds.',
-  },
-  {
-    value: ANALYSIS_DEPTH_DEEP,
-    label: `Deep · depth ${ANALYSIS_DEPTH_DEEP}`,
-    hint: 'Slower and sharper — best for key games.',
-  },
-] as const;
+const BREAKDOWN_KEYS: Record<MoveClassification, TranslationKey> = {
+  brilliant: 'review.breakdown.brilliant',
+  great: 'review.breakdown.great',
+  tricky: 'review.breakdown.tricky',
+  best: 'review.breakdown.best',
+  excellent: 'review.breakdown.excellent',
+  good: 'review.breakdown.good',
+  book: 'review.breakdown.book',
+  inaccuracy: 'review.breakdown.inaccuracy',
+  mistake: 'review.breakdown.mistake',
+  miss: 'review.breakdown.miss',
+  blunder: 'review.breakdown.blunder',
+};
 
 function mistakeCount(counts: Record<MoveClassification, number>): number {
   return counts.inaccuracy + counts.mistake + counts.miss;
-}
-
-function formatCount(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
-const CLASSIFICATION_WORDS: Record<MoveClassification, { singular: string; plural: string }> = {
-  brilliant: { singular: 'brilliant', plural: 'brilliants' },
-  great: { singular: 'great', plural: 'greats' },
-  tricky: { singular: 'tricky move', plural: 'tricky moves' },
-  best: { singular: 'best', plural: 'best' },
-  excellent: { singular: 'excellent', plural: 'excellent' },
-  good: { singular: 'good', plural: 'good' },
-  book: { singular: 'book move', plural: 'book moves' },
-  inaccuracy: { singular: 'inaccuracy', plural: 'inaccuracies' },
-  mistake: { singular: 'mistake', plural: 'mistakes' },
-  miss: { singular: 'miss', plural: 'misses' },
-  blunder: { singular: 'blunder', plural: 'blunders' },
-};
-
-function classificationBreakdown(counts: Record<MoveClassification, number>): string {
-  return MOVE_CLASSIFICATIONS.map((classification) => {
-    const words = CLASSIFICATION_WORDS[classification];
-    return formatCount(counts[classification], words.singular, words.plural);
-  }).join(' · ');
 }
 
 export function ReviewPanel({
@@ -98,9 +75,22 @@ export function ReviewPanel({
   onAnalyzeAnother,
   defaultDepth,
 }: ReviewPanelProps) {
+  const { t } = useI18n();
   const [selectedDepth, setSelectedDepth] = useState(
     analysis?.depth ?? defaultDepth ?? DEFAULT_ANALYSIS_DEPTH,
   );
+  const depthOptions = [
+    {
+      value: ANALYSIS_DEPTH_QUICK,
+      label: t('review.depth.quickLabel', { depth: ANALYSIS_DEPTH_QUICK }),
+      hint: t('review.depth.quickHint'),
+    },
+    {
+      value: ANALYSIS_DEPTH_DEEP,
+      label: t('review.depth.deepLabel', { depth: ANALYSIS_DEPTH_DEEP }),
+      hint: t('review.depth.deepHint'),
+    },
+  ] as const;
   const userSummary = useMemo(() => {
     if (moveEvals.length > 0) return summarizeMovesForSide(moveEvals, userColor);
     if (analysis) {
@@ -134,6 +124,10 @@ export function ReviewPanel({
   const totalMoves = runState.progress?.totalMoves ?? parsed.moves.length;
   const progressPercent = totalMoves > 0 ? (completedMoves / totalMoves) * 100 : 0;
 
+  const classificationBreakdown = MOVE_CLASSIFICATIONS.map((classification) =>
+    t(BREAKDOWN_KEYS[classification], { count: userSummary.counts[classification] }),
+  ).join(' · ');
+
   const mistakeCards = topMistakes.map((move) => (
     <MistakeCard
       key={move.ply}
@@ -147,13 +141,10 @@ export function ReviewPanel({
     <div className={styles.reviewPanel}>
       {!runState.running && !complete && !failed && analysis === null && (
         <div className={styles.ctaCard}>
-          <h2 className={styles.sectionTitle}>Analyze this game</h2>
-          <p className={styles.ctaText}>
-            Stockfish checks every move locally in your browser. You will get accuracy, an
-            evaluation chart, and the mistakes worth reviewing.
-          </p>
-          <div className={styles.depthGroup} role="group" aria-label="Analysis depth">
-            {DEPTH_OPTIONS.map((option) => (
+          <h2 className={styles.sectionTitle}>{t('review.cta.title')}</h2>
+          <p className={styles.ctaText}>{t('review.cta.body')}</p>
+          <div className={styles.depthGroup} role="group" aria-label={t('review.depth.groupLabel')}>
+            {depthOptions.map((option) => (
               <Pill
                 key={option.value}
                 active={selectedDepth === option.value}
@@ -164,10 +155,10 @@ export function ReviewPanel({
             ))}
           </div>
           <p className={styles.depthHint}>
-            {DEPTH_OPTIONS.find((option) => option.value === selectedDepth)?.hint}
+            {depthOptions.find((option) => option.value === selectedDepth)?.hint}
           </p>
           <Button variant="accent" iconLeft={<PlayIcon />} onClick={() => onAnalyze(selectedDepth)}>
-            Analyze game
+            {t('review.cta.analyze')}
           </Button>
         </div>
       )}
@@ -175,74 +166,80 @@ export function ReviewPanel({
       {runState.running && (
         <div className={styles.progressCard} aria-live="polite">
           <div className={styles.progressHead}>
-            <span className={styles.sectionTitleSmall}>Analyzing game…</span>
+            <span className={styles.sectionTitleSmall}>{t('review.progress.title')}</span>
             <span className={styles.mono}>
               {completedMoves} / {totalMoves}
             </span>
           </div>
-          <ProgressBar value={progressPercent} tone="coral" label="Analysis progress" />
+          <ProgressBar value={progressPercent} tone="coral" label={t('review.progress.label')} />
           <p className={styles.progressText}>
             {runState.cancelling
-              ? 'Cancelling analysis…'
+              ? t('review.progress.cancelling')
               : completedMoves > 0
-                ? `Analyzing move ${completedMoves} of ${totalMoves} at depth ${runState.depth ?? selectedDepth}.`
-                : `Preparing analysis at depth ${runState.depth ?? selectedDepth}…`}
+                ? t('review.progress.analyzingMove', {
+                    completed: completedMoves,
+                    total: totalMoves,
+                    depth: runState.depth ?? selectedDepth,
+                  })
+                : t('review.progress.preparing', { depth: runState.depth ?? selectedDepth })}
           </p>
           <Button variant="secondary" size="sm" loading={runState.cancelling} onClick={onCancel}>
-            Cancel analysis
+            {t('review.progress.cancel')}
           </Button>
         </div>
       )}
 
       {failed && !runState.running && (
         <ErrorState
-          title="Analysis failed"
-          description={
-            runState.error ??
-            analysis?.error ??
-            'The engine could not finish this game. Check your connection and try again.'
-          }
-          retryLabel="Try again"
+          title={t('review.error.title')}
+          description={runState.error ?? analysis?.error ?? t('review.error.description')}
+          retryLabel={t('review.error.retry')}
           onRetry={() => onAnalyze(retryDepth)}
         />
       )}
 
       {paused && analysis && (
         <div className={styles.ctaCard}>
-          <h2 className={styles.sectionTitle}>Analysis paused</h2>
+          <h2 className={styles.sectionTitle}>{t('review.paused.title')}</h2>
           <p className={styles.ctaText}>
-            Analyzed {analysis.analyzedMoves} of {analysis.totalMoves} moves at depth{' '}
-            {analysis.depth}. Resume to finish the review.
+            {t('review.paused.body', {
+              analyzed: analysis.analyzedMoves,
+              total: analysis.totalMoves,
+              depth: analysis.depth,
+            })}
           </p>
-          <ProgressBar value={progressPercent} tone="coral" label="Analysis progress" />
+          <ProgressBar value={progressPercent} tone="coral" label={t('review.progress.label')} />
           <Button
             variant="accent"
             iconLeft={<PlayIcon />}
             onClick={() => onAnalyze(analysis.depth)}
           >
-            Resume analysis
+            {t('review.cta.resume')}
           </Button>
         </div>
       )}
 
       {complete && analysis && (
         <>
-          <div className={styles.statsGrid} aria-label="Your analysis summary">
+          <div className={styles.statsGrid} aria-label={t('review.stats.summaryLabel')}>
             <div className={styles.stat}>
-              <span className={styles.statLabel}>Your accuracy</span>
+              <span className={styles.statLabel}>{t('review.stats.accuracy')}</span>
               <span className={styles.statValue}>{formatAccuracy(userSummary.accuracy)}</span>
             </div>
             <div className={styles.stat}>
-              <span className={styles.statLabel}>Your mistakes</span>
+              <span className={styles.statLabel}>{t('review.stats.mistakes')}</span>
               <span className={styles.statValue}>{mistakeCount(userSummary.counts)}</span>
             </div>
             <div className={styles.stat}>
-              <span className={styles.statLabel}>Your blunders</span>
+              <span className={styles.statLabel}>{t('review.stats.blunders')}</span>
               <span className={styles.statValue}>{userSummary.counts.blunder}</span>
             </div>
           </div>
           <p className={styles.depthNote}>
-            Your moves at depth {analysis.depth} · {classificationBreakdown(userSummary.counts)}
+            {t('review.stats.movesAtDepth', {
+              depth: analysis.depth,
+              breakdown: classificationBreakdown,
+            })}
           </p>
         </>
       )}
@@ -260,11 +257,11 @@ export function ReviewPanel({
       {complete && mistakes.length === 0 && (
         <EmptyState
           icon={<CheckIcon />}
-          title="Clean game — 0 mistakes"
-          description="None of your moves were flagged as inaccuracies, mistakes, misses, or blunders at this depth. Review the moves or analyze at a deeper setting for a second look."
+          title={t('review.empty.title')}
+          description={t('review.empty.description')}
           action={
             <Button variant="secondary" size="sm" onClick={onOpenMoves}>
-              Review moves
+              {t('review.empty.action')}
             </Button>
           }
         />
@@ -274,11 +271,11 @@ export function ReviewPanel({
         <div className={styles.mistakeSection}>
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>
-              {complete ? 'Your key mistakes' : 'Your mistakes so far'}
+              {complete ? t('review.mistakes.keyTitle') : t('review.mistakes.soFarTitle')}
             </h2>
             {mistakes.length > 3 && (
               <Button variant="ghost" size="sm" onClick={onOpenMistakes}>
-                All {mistakes.length}
+                {t('review.mistakes.all', { count: mistakes.length })}
               </Button>
             )}
           </div>
@@ -288,18 +285,16 @@ export function ReviewPanel({
 
       {complete && practiceCandidates.length > 0 && (
         <div className={styles.nextStepCard}>
-          <h2 className={styles.sectionTitle}>Turn these mistakes into practice</h2>
+          <h2 className={styles.sectionTitle}>{t('review.practice.title')}</h2>
           <p className={styles.ctaText}>
-            {practiceCandidates.length === 1
-              ? 'Your severe mistake from this game is now a scheduled puzzle in Practice, grouped by theme.'
-              : `Your ${practiceCandidates.length} severe mistakes from this game are now scheduled puzzles in Practice, grouped by theme.`}
+            {t('review.practice.body', { count: practiceCandidates.length })}
           </p>
           <div className={styles.nextStepActions}>
             <Button variant="accent" iconRight={<ArrowRightIcon />} onClick={onPractice}>
-              Practice these mistakes
+              {t('review.practice.action')}
             </Button>
             <Button variant="secondary" onClick={onAnalyzeAnother}>
-              Analyze another game
+              {t('review.cta.analyzeAnother')}
             </Button>
           </div>
         </div>
@@ -308,7 +303,7 @@ export function ReviewPanel({
       {complete && practiceCandidates.length === 0 && (
         <div className={styles.nextStepActions}>
           <Button variant="secondary" onClick={onAnalyzeAnother}>
-            Analyze another game
+            {t('review.cta.analyzeAnother')}
           </Button>
         </div>
       )}

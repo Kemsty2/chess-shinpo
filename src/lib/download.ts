@@ -1,6 +1,8 @@
+import { t } from '../i18n';
+
 export function downloadBlob(filename: string, blob: Blob): void {
   if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
-    throw new Error('Downloads are not supported in this browser.');
+    throw new Error(t('common.errors.downloadUnsupported'));
   }
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');

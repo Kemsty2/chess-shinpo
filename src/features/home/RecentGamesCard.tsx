@@ -4,6 +4,7 @@ import { Card } from '../../components/ui/Card';
 import { cx } from '../../components/ui/cx';
 import { ArrowRightIcon, ChevronRightIcon } from '../../components/ui/icons';
 import type { GameOutcome } from '../../db/database';
+import { t as translate, useI18n } from '../../i18n';
 import {
   formatGameDate,
   formatOutcomeLabel,
@@ -20,17 +21,17 @@ const OUTCOME_CLASS: Record<GameOutcome, string | undefined> = {
 };
 
 function statusLabelFor(item: RecentGame): string {
-  if (item.analyzed) return 'Analyzed';
-  if (item.analysis?.status === 'failed') return 'Analysis failed';
+  if (item.analyzed) return translate('home.status.analyzed');
+  if (item.analysis?.status === 'failed') return translate('home.status.analysisFailed');
   if (
     item.analysis &&
     (item.analysis.status === 'running' ||
       item.analysis.status === 'cancelled' ||
       item.analysis.status === 'pending')
   ) {
-    return 'Paused';
+    return translate('home.status.paused');
   }
-  return 'Not analyzed';
+  return translate('home.status.notAnalyzed');
 }
 
 export function RecentGamesCard({
@@ -42,6 +43,7 @@ export function RecentGamesCard({
   analyzedCount: number;
   totalCount: number;
 }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
 
   return (
@@ -49,10 +51,10 @@ export function RecentGamesCard({
       <div className={styles.sectionHead}>
         <div>
           <h2 id="recent-games-heading" className={styles.sectionTitle}>
-            Recent games
+            {t('home.recent.title')}
           </h2>
           <p className={styles.sectionSub}>
-            {analyzedCount} of {totalCount} {totalCount === 1 ? 'game' : 'games'} analyzed
+            {t('home.recent.analyzedSummary', { analyzed: analyzedCount, count: totalCount })}
           </p>
         </div>
         <Button
@@ -61,17 +63,17 @@ export function RecentGamesCard({
           onClick={() => navigate('/games')}
           iconRight={<ArrowRightIcon />}
         >
-          All games
+          {t('home.recent.allGames')}
         </Button>
       </div>
 
-      <ul className={styles.recentList} aria-label="Recent games">
+      <ul className={styles.recentList} aria-label={t('home.recent.title')}>
         {items.map((item) => {
           const { game, accuracy, analyzed } = item;
           const opponent = game.userColor === 'white' ? game.black : game.white;
           const showAccuracy = analyzed && accuracy !== null;
           const meta = [
-            game.opening ?? 'Opening unknown',
+            game.opening ?? t('home.shared.openingUnknown'),
             formatTimeClass(game.timeClass),
             formatGameDate(game.endTime),
           ].join(' · ');
@@ -81,13 +83,15 @@ export function RecentGamesCard({
               <Link to={`/games/${encodeURIComponent(game.id)}`} className={styles.gameRow}>
                 <span
                   className={cx(styles.resultBadge, OUTCOME_CLASS[game.userOutcome])}
-                  aria-label={`Result: ${formatOutcomeLabel(game.userOutcome)}`}
+                  aria-label={t('home.recent.resultAria', {
+                    result: formatOutcomeLabel(game.userOutcome),
+                  })}
                 >
                   {formatOutcomeLetter(game.userOutcome)}
                 </span>
                 <span className={styles.gameMain}>
                   <span className={styles.opponent}>
-                    vs. {opponent.username}
+                    {t('home.shared.vsOpponent', { opponent: opponent.username })}
                     {opponent.rating !== null && (
                       <span className={styles.rating}>({opponent.rating})</span>
                     )}
@@ -98,7 +102,7 @@ export function RecentGamesCard({
                   {showAccuracy ? (
                     <>
                       <span className={styles.gameAccuracy}>{accuracy.toFixed(1)}%</span>
-                      <span className={styles.gameStatus}>accuracy</span>
+                      <span className={styles.gameStatus}>{t('home.recent.accuracy')}</span>
                     </>
                   ) : (
                     <span className={styles.gameStatusPill}>{statusLabelFor(item)}</span>

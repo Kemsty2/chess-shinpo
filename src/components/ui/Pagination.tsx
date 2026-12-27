@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { cx } from './cx';
 import { IconButton } from './IconButton';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
@@ -12,13 +13,9 @@ export interface PaginationProps {
   label?: string;
 }
 
-export function Pagination({
-  page,
-  totalPages,
-  onPageChange,
-  className,
-  label = 'Pagination',
-}: PaginationProps) {
+export function Pagination({ page, totalPages, onPageChange, className, label }: PaginationProps) {
+  const { t } = useI18n();
+  const resolvedLabel = label ?? t('common.pagination.label');
   const total = Number.isFinite(totalPages) ? Math.max(1, Math.floor(totalPages)) : 1;
   if (total <= 1) return null;
 
@@ -26,9 +23,9 @@ export function Pagination({
   const items = buildPaginationItems(current, total);
 
   return (
-    <nav className={cx(styles.pagination, className)} aria-label={label}>
+    <nav className={cx(styles.pagination, className)} aria-label={resolvedLabel}>
       <IconButton
-        label="Previous page"
+        label={t('common.pagination.previous')}
         size="sm"
         disabled={current === 1}
         onClick={() => onPageChange(current - 1)}
@@ -43,7 +40,7 @@ export function Pagination({
               key={item}
               type="button"
               className={cx(styles.pageButton, item === current && styles.pageButtonCurrent)}
-              aria-label={`Page ${item}`}
+              aria-label={t('common.pagination.page', { page: item })}
               aria-current={item === current ? 'page' : undefined}
               onClick={() => onPageChange(item)}
             >
@@ -58,7 +55,7 @@ export function Pagination({
       </div>
 
       <IconButton
-        label="Next page"
+        label={t('common.pagination.next')}
         size="sm"
         disabled={current === total}
         onClick={() => onPageChange(current + 1)}
@@ -67,7 +64,7 @@ export function Pagination({
       </IconButton>
 
       <span className={styles.summary} aria-live="polite">
-        Page {current} of {total}
+        {t('common.pagination.summary', { current, total })}
       </span>
     </nav>
   );

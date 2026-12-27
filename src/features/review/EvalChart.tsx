@@ -1,6 +1,7 @@
 import { useMemo, type KeyboardEvent } from 'react';
 import { cx } from '../../components/ui/cx';
 import type { MoveEvalEntity } from '../../db/database';
+import { useI18n } from '../../i18n';
 import { MOVE_CLASSIFICATION_LABELS } from '../analysis/classification';
 import type { SevereClassification } from '../analysis/types';
 import { buildEvalSeries, isSevereClassification, type SideToMove } from './review';
@@ -42,6 +43,7 @@ export function EvalChart({
   userColor,
   onSelectPly,
 }: EvalChartProps) {
+  const { t } = useI18n();
   const points = useMemo(() => buildEvalSeries(moves), [moves]);
   const userPlies = useMemo(
     () =>
@@ -83,15 +85,15 @@ export function EvalChart({
   return (
     <figure className={styles.chart}>
       <figcaption className={styles.chartCaption}>
-        <span className={styles.chartTitle}>Evaluation</span>
-        <span className={styles.chartLegend}>White win % · by ply</span>
+        <span className={styles.chartTitle}>{t('review.chart.title')}</span>
+        <span className={styles.chartLegend}>{t('review.chart.legend')}</span>
       </figcaption>
       <div className={styles.chartCanvas}>
         <svg
           className={styles.chartSvg}
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
-          aria-label={`Evaluation chart across ${totalMoves} ${totalMoves === 1 ? 'ply' : 'plies'}`}
+          aria-label={t('review.chart.ariaLabel', { count: totalMoves })}
         >
           <line
             className={styles.chartMidline}
@@ -116,7 +118,10 @@ export function EvalChart({
                 className={cx(styles.chartDotGroup, DOT_CLASS[classification])}
                 role="button"
                 tabIndex={0}
-                aria-label={`Jump to ${MOVE_CLASSIFICATION_LABELS[classification].toLowerCase()} on ply ${point.ply}`}
+                aria-label={t('review.chart.jumpTo', {
+                  classification: MOVE_CLASSIFICATION_LABELS[classification].toLowerCase(),
+                  ply: point.ply,
+                })}
                 onClick={() => onSelectPly(point.ply)}
                 onKeyDown={(event) => selectOnKey(event, point.ply)}
               >
@@ -140,17 +145,17 @@ export function EvalChart({
           max={Math.max(0, totalMoves)}
           step={1}
           value={Math.min(currentPly, Math.max(0, totalMoves))}
-          aria-label="Review ply"
+          aria-label={t('review.chart.scrubberLabel')}
           onChange={(event) => onSelectPly(Number(event.target.value))}
         />
       </div>
       <table className="sr-only">
-        <caption>Evaluation by ply</caption>
+        <caption>{t('review.chart.tableCaption')}</caption>
         <thead>
           <tr>
-            <th scope="col">Ply</th>
-            <th scope="col">White win percent</th>
-            <th scope="col">Classification</th>
+            <th scope="col">{t('review.chart.colPly')}</th>
+            <th scope="col">{t('review.chart.colWhiteWin')}</th>
+            <th scope="col">{t('review.chart.colClassification')}</th>
           </tr>
         </thead>
         <tbody>
@@ -158,7 +163,11 @@ export function EvalChart({
             <tr key={point.ply}>
               <td>{point.ply}</td>
               <td>{Math.round(point.whiteWinPercent)}%</td>
-              <td>{point.classification ?? 'start'}</td>
+              <td>
+                {point.classification
+                  ? MOVE_CLASSIFICATION_LABELS[point.classification].toLowerCase()
+                  : t('review.chart.start')}
+              </td>
             </tr>
           ))}
         </tbody>

@@ -1,3 +1,4 @@
+import { t, type TranslationKey } from '../../i18n';
 import {
   db as defaultDb,
   type AnalysisEntity,
@@ -98,22 +99,115 @@ function fail(message: string): never {
   throw new BackupError(message);
 }
 
+const LABEL_KEYS: Record<string, TranslationKey> = {
+  'profile row': 'settings.backup.labels.profileRow',
+  username: 'settings.backup.labels.username',
+  'last synced time': 'settings.backup.labels.lastSyncedTime',
+  'updated time': 'settings.backup.labels.updatedTime',
+  'Lichess username': 'settings.backup.labels.lichessUsername',
+  'Lichess last synced time': 'settings.backup.labels.lichessLastSyncedTime',
+  'game row': 'settings.backup.labels.gameRow',
+  url: 'settings.backup.labels.url',
+  id: 'settings.backup.labels.id',
+  color: 'settings.backup.labels.color',
+  'white player': 'settings.backup.labels.whitePlayer',
+  'black player': 'settings.backup.labels.blackPlayer',
+  result: 'settings.backup.labels.result',
+  outcome: 'settings.backup.labels.outcome',
+  'time class': 'settings.backup.labels.timeClass',
+  'time control': 'settings.backup.labels.timeControl',
+  'rated flag': 'settings.backup.labels.ratedFlag',
+  'end time': 'settings.backup.labels.endTime',
+  opening: 'settings.backup.labels.opening',
+  ECO: 'settings.backup.labels.eco',
+  pgn: 'settings.backup.labels.pgn',
+  'imported time': 'settings.backup.labels.importedTime',
+  'analysis status': 'settings.backup.labels.analysisStatus',
+  source: 'settings.backup.labels.source',
+  'sync month row': 'settings.backup.labels.syncMonthRow',
+  'fetched time': 'settings.backup.labels.fetchedTime',
+  'game count': 'settings.backup.labels.gameCount',
+  counts: 'settings.backup.labels.counts',
+  thresholds: 'settings.backup.labels.thresholds',
+  'analysis row': 'settings.backup.labels.analysisRow',
+  'game id': 'settings.backup.labels.gameId',
+  depth: 'settings.backup.labels.depth',
+  status: 'settings.backup.labels.status',
+  'total moves': 'settings.backup.labels.totalMoves',
+  'analyzed moves': 'settings.backup.labels.analyzedMoves',
+  accuracy: 'settings.backup.labels.accuracy',
+  'average cp loss': 'settings.backup.labels.averageCpLoss',
+  error: 'settings.backup.labels.error',
+  'created at': 'settings.backup.labels.createdAt',
+  'updated at': 'settings.backup.labels.updatedAt',
+  'completed at': 'settings.backup.labels.completedAt',
+  'move evaluation row': 'settings.backup.labels.moveEvaluationRow',
+  tags: 'settings.backup.labels.tags',
+  ply: 'settings.backup.labels.ply',
+  'move number': 'settings.backup.labels.moveNumber',
+  SAN: 'settings.backup.labels.san',
+  UCI: 'settings.backup.labels.uci',
+  'from square': 'settings.backup.labels.fromSquare',
+  'to square': 'settings.backup.labels.toSquare',
+  FEN: 'settings.backup.labels.fen',
+  evalBefore: 'settings.backup.labels.evalBefore',
+  evalAfter: 'settings.backup.labels.evalAfter',
+  'best move': 'settings.backup.labels.bestMove',
+  'best move SAN': 'settings.backup.labels.bestMoveSan',
+  'played best flag': 'settings.backup.labels.playedBestFlag',
+  'win percent before': 'settings.backup.labels.winPercentBefore',
+  'win percent after': 'settings.backup.labels.winPercentAfter',
+  'win percent drop': 'settings.backup.labels.winPercentDrop',
+  'cp loss': 'settings.backup.labels.cpLoss',
+  classification: 'settings.backup.labels.classification',
+  'best line': 'settings.backup.labels.bestLine',
+  'puzzle row': 'settings.backup.labels.puzzleRow',
+  themes: 'settings.backup.labels.themes',
+  theme: 'settings.backup.labels.theme',
+  'side to move': 'settings.backup.labels.sideToMove',
+  'played move': 'settings.backup.labels.playedMove',
+  'played move SAN': 'settings.backup.labels.playedMoveSan',
+  repetitions: 'settings.backup.labels.repetitions',
+  'interval days': 'settings.backup.labels.intervalDays',
+  'ease factor': 'settings.backup.labels.easeFactor',
+  lapses: 'settings.backup.labels.lapses',
+  'due date': 'settings.backup.labels.dueDate',
+  'last reviewed time': 'settings.backup.labels.lastReviewedTime',
+  'last result': 'settings.backup.labels.lastResult',
+  'times solved': 'settings.backup.labels.timesSolved',
+  'times failed': 'settings.backup.labels.timesFailed',
+  'review event row': 'settings.backup.labels.reviewEventRow',
+  'puzzle id': 'settings.backup.labels.puzzleId',
+  'reviewed time': 'settings.backup.labels.reviewedTime',
+  'settings row': 'settings.backup.labels.settingsRow',
+};
+
+function failInvalid(ctx: string, label: string): never {
+  const key = LABEL_KEYS[label];
+  fail(
+    t('settings.backup.parseErrors.invalidField', {
+      ctx,
+      label: key ? t(key) : label,
+    }),
+  );
+}
+
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function expectRecord(value: unknown, ctx: string, label: string): UnknownRecord {
-  if (!isRecord(value)) fail(`${ctx} has an invalid ${label}.`);
+  if (!isRecord(value)) failInvalid(ctx, label);
   return value;
 }
 
 function expectString(value: unknown, ctx: string, label: string): string {
-  if (typeof value !== 'string') fail(`${ctx} has an invalid ${label}.`);
+  if (typeof value !== 'string') failInvalid(ctx, label);
   return value;
 }
 
 function expectNonEmptyString(value: unknown, ctx: string, label: string): string {
-  if (typeof value !== 'string' || value.length === 0) fail(`${ctx} has an invalid ${label}.`);
+  if (typeof value !== 'string' || value.length === 0) failInvalid(ctx, label);
   return value;
 }
 
@@ -123,7 +217,7 @@ function expectStringOrNull(value: unknown, ctx: string, label: string): string 
 }
 
 function expectNumber(value: unknown, ctx: string, label: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) fail(`${ctx} has an invalid ${label}.`);
+  if (typeof value !== 'number' || !Number.isFinite(value)) failInvalid(ctx, label);
   return value;
 }
 
@@ -134,19 +228,19 @@ function expectNumberOrNull(value: unknown, ctx: string, label: string): number 
 
 function expectInteger(value: unknown, min: number, ctx: string, label: string): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min) {
-    fail(`${ctx} has an invalid ${label}.`);
+    failInvalid(ctx, label);
   }
   return value;
 }
 
 function expectBoolean(value: unknown, ctx: string, label: string): boolean {
-  if (typeof value !== 'boolean') fail(`${ctx} has an invalid ${label}.`);
+  if (typeof value !== 'boolean') failInvalid(ctx, label);
   return value;
 }
 
 function expectStringArray(value: unknown, ctx: string, label: string): string[] {
   if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
-    fail(`${ctx} has an invalid ${label}.`);
+    failInvalid(ctx, label);
   }
   return [...value];
 }
@@ -158,14 +252,14 @@ function expectEnum<T extends string>(
   label: string,
 ): T {
   if (typeof value !== 'string' || !(allowed as readonly string[]).includes(value)) {
-    fail(`${ctx} has an invalid ${label}.`);
+    failInvalid(ctx, label);
   }
   return value as T;
 }
 
 function parseEngineScore(value: unknown, ctx: string, label: string): EngineScore {
   const record = expectRecord(value, ctx, label);
-  if (record.type !== 'cp' && record.type !== 'mate') fail(`${ctx} has an invalid ${label}.`);
+  if (record.type !== 'cp' && record.type !== 'mate') failInvalid(ctx, label);
   return { type: record.type, value: expectNumber(record.value, ctx, label) };
 }
 
@@ -184,7 +278,7 @@ function parseThresholds(value: unknown, ctx: string): ClassificationThresholds 
       record.blunder !== normalized.blunder ||
       validateThresholds(normalized)
     ) {
-      fail(`${ctx} has invalid thresholds.`);
+      fail(t('settings.backup.parseErrors.invalidThresholds', { ctx }));
     }
     return normalized;
   }
@@ -195,12 +289,14 @@ function parseThresholds(value: unknown, ctx: string): ClassificationThresholds 
     miss: record.miss,
     blunder: record.blunder,
   };
-  if (validateThresholds(candidate)) fail(`${ctx} has invalid thresholds.`);
+  if (validateThresholds(candidate)) {
+    fail(t('settings.backup.parseErrors.invalidThresholds', { ctx }));
+  }
   return candidate as ClassificationThresholds;
 }
 
 function parseGamePlayer(value: unknown, ctx: string, label: string): GameEntity['white'] {
-  if (!isRecord(value)) fail(`${ctx} has an invalid ${label}.`);
+  if (!isRecord(value)) failInvalid(ctx, label);
   const username = expectString(value.username, ctx, label);
   const rating = expectNumberOrNull(value.rating, ctx, label);
   const result = expectString(value.result, ctx, label);
@@ -226,11 +322,13 @@ function isAllowedUrl(value: string): boolean {
 function parseProfile(value: unknown, index: number): ProfileEntity {
   const ctx = `profile[${index}]`;
   const record = expectRecord(value, ctx, 'profile row');
-  if (record.id !== 'local') fail(`${ctx} must have id 'local'.`);
+  if (record.id !== 'local') {
+    fail(t('settings.backup.parseErrors.mustHaveIdLocal', { ctx }));
+  }
   const rawChesscom = expectString(record.chesscomUsername, ctx, 'username');
   const chesscomUsername = rawChesscom === '' ? '' : normalizeUsername(rawChesscom);
   if (chesscomUsername !== '' && !isValidChesscomUsername(chesscomUsername)) {
-    fail(`${ctx} does not have a valid chess.com username.`);
+    fail(t('settings.backup.parseErrors.invalidChesscomUsername', { ctx }));
   }
   const profile: ProfileEntity = {
     id: 'local',
@@ -242,7 +340,7 @@ function parseProfile(value: unknown, index: number): ProfileEntity {
     const rawLichess = expectString(record.lichessUsername, ctx, 'Lichess username');
     const lichessUsername = rawLichess === '' ? '' : normalizeUsername(rawLichess);
     if (lichessUsername !== '' && !isValidLichessUsername(lichessUsername)) {
-      fail(`${ctx} does not have a valid Lichess username.`);
+      fail(t('settings.backup.parseErrors.invalidLichessUsername', { ctx }));
     }
     if (lichessUsername !== '') {
       profile.lichessUsername = lichessUsername;
@@ -262,7 +360,7 @@ function parseGame(value: unknown, index: number): GameEntity {
   const ctx = `games[${index}]`;
   const record = expectRecord(value, ctx, 'game row');
   const url = expectString(record.url, ctx, 'url');
-  if (!isAllowedUrl(url)) fail(`${ctx} has an invalid url.`);
+  if (!isAllowedUrl(url)) failInvalid(ctx, 'url');
   const game: GameEntity = {
     id: expectNonEmptyString(record.id, ctx, 'id'),
     url,
@@ -297,7 +395,7 @@ function parseSyncMonth(value: unknown, index: number): SyncMonthEntity {
   const ctx = `syncMonths[${index}]`;
   const record = expectRecord(value, ctx, 'sync month row');
   const url = expectNonEmptyString(record.url, ctx, 'url');
-  if (!isAllowedUrl(url)) fail(`${ctx} has an invalid url.`);
+  if (!isAllowedUrl(url)) failInvalid(ctx, 'url');
   return {
     url,
     username: expectNonEmptyString(record.username, ctx, 'username'),
@@ -352,7 +450,7 @@ function parseMoveEval(value: unknown, index: number): MoveEvalEntity {
   const record = expectRecord(value, ctx, 'move evaluation row');
   const tags = expectStringArray(record.tags, ctx, 'tags');
   for (const tag of tags) {
-    if (!(MISTAKE_TAGS as readonly string[]).includes(tag)) fail(`${ctx} has an invalid tags.`);
+    if (!(MISTAKE_TAGS as readonly string[]).includes(tag)) failInvalid(ctx, 'tags');
   }
   const row: MoveEvalEntity = {
     gameId: expectNonEmptyString(record.gameId, ctx, 'game id'),
@@ -389,11 +487,11 @@ function parsePuzzle(value: unknown, index: number): PuzzleEntity {
   const record = expectRecord(value, ctx, 'puzzle row');
   const tags = expectStringArray(record.tags, ctx, 'tags');
   for (const tag of tags) {
-    if (!(MISTAKE_TAGS as readonly string[]).includes(tag)) fail(`${ctx} has an invalid tags.`);
+    if (!(MISTAKE_TAGS as readonly string[]).includes(tag)) failInvalid(ctx, 'tags');
   }
   const themes = expectStringArray(record.themes, ctx, 'themes');
   for (const theme of themes) {
-    if (!isPuzzleTheme(theme)) fail(`${ctx} has an invalid themes.`);
+    if (!isPuzzleTheme(theme)) failInvalid(ctx, 'themes');
   }
   const theme = expectEnum(record.theme, PUZZLE_THEMES, ctx, 'theme');
   return {
@@ -450,9 +548,13 @@ function parseReviewEvent(value: unknown, index: number): PuzzleReviewEvent {
 function parseSettingsRow(value: unknown, index: number): SettingsEntity {
   const ctx = `settings[${index}]`;
   const record = expectRecord(value, ctx, 'settings row');
-  if (record.id !== 'local') fail(`${ctx} must have id 'local'.`);
+  if (record.id !== 'local') {
+    fail(t('settings.backup.parseErrors.mustHaveIdLocal', { ctx }));
+  }
   const depthError = validateAnalysisDepth(record.analysisDepth);
-  if (depthError) fail(`${ctx} has an invalid analysis depth.`);
+  if (depthError) {
+    fail(t('settings.backup.parseErrors.invalidAnalysisDepth', { ctx }));
+  }
   return {
     id: 'local',
     analysisDepth: record.analysisDepth as number,
@@ -463,35 +565,41 @@ function parseSettingsRow(value: unknown, index: number): SettingsEntity {
 
 function parseBackupValue(value: unknown): BackupFile {
   if (!isRecord(value) || value.app !== BACKUP_APP) {
-    fail('This file is not a Chess Shinpo backup.');
+    fail(t('settings.backup.parseErrors.notBackup'));
   }
   if (typeof value.schemaVersion !== 'number' || !Number.isInteger(value.schemaVersion)) {
-    fail('Unsupported backup version.');
+    fail(t('settings.backup.parseErrors.unsupportedVersion'));
   }
   if (value.schemaVersion > BACKUP_SCHEMA_VERSION) {
-    fail('This backup was created by a newer version of Chess Shinpo.');
+    fail(t('settings.backup.parseErrors.newerVersion'));
   }
   if (value.schemaVersion !== BACKUP_SCHEMA_VERSION) {
-    fail('Unsupported backup version.');
+    fail(t('settings.backup.parseErrors.unsupportedVersion'));
   }
   if (typeof value.exportedAt !== 'string' || Number.isNaN(Date.parse(value.exportedAt))) {
-    fail('This backup has an invalid export date.');
+    fail(t('settings.backup.parseErrors.invalidExportDate'));
   }
   if (!isRecord(value.data)) {
-    fail('This backup is missing its data section.');
+    fail(t('settings.backup.parseErrors.missingData'));
   }
   const data = value.data;
 
   const list = (key: keyof BackupData): unknown[] => {
     const rows = data[key];
-    if (!Array.isArray(rows)) fail(`${key} must be a list in this backup.`);
+    if (!Array.isArray(rows)) {
+      fail(t('settings.backup.parseErrors.sectionMustBeList', { section: key }));
+    }
     return rows;
   };
 
   const profileRows = list('profile');
-  if (profileRows.length > 1) fail('profile can contain at most one row.');
+  if (profileRows.length > 1) {
+    fail(t('settings.backup.parseErrors.profileTooManyRows'));
+  }
   const settingsRows = list('settings');
-  if (settingsRows.length > 1) fail('settings can contain at most one row.');
+  if (settingsRows.length > 1) {
+    fail(t('settings.backup.parseErrors.settingsTooManyRows'));
+  }
 
   return {
     app: BACKUP_APP,
@@ -555,7 +663,7 @@ export function parseBackup(raw: string): BackupFile {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    fail('That file is not valid JSON.');
+    fail(t('settings.backup.parseErrors.invalidJson'));
   }
   return parseBackupValue(parsed);
 }
@@ -652,14 +760,14 @@ function readFileText(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new BackupError('Could not read that file.'));
+    reader.onerror = () => reject(new BackupError(t('settings.backup.parseErrors.readFileFailed')));
     reader.readAsText(file);
   });
 }
 
 export async function importBackupFile(file: File): Promise<BackupFile> {
   if (file.size > MAX_BACKUP_BYTES) {
-    fail('That backup is too large (max 25 MB).');
+    fail(t('settings.backup.parseErrors.fileTooLarge'));
   }
   const text = await readFileText(file);
   return parseBackup(text);

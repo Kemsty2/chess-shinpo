@@ -6,6 +6,7 @@ import {
 } from '../../db/database';
 import { getAnalysis } from '../../db/analysisRepositories';
 import { getGame } from '../../db/repositories';
+import { t } from '../../i18n';
 import { isAbortError } from '../../lib/abort';
 import { parsePgn } from '../games/pgn';
 import { analyzeGame, isGameAnalysisUpToDate } from './analyzeGame';
@@ -141,7 +142,7 @@ export async function analyzeGameBatch(
   const thresholds = options.thresholds ?? DEFAULT_CLASSIFICATION_THRESHOLDS;
 
   if (!Number.isInteger(depth) || depth < 1) {
-    throw new Error('Analysis depth must be a positive integer.');
+    throw new Error(t('common.engineErrors.depth'));
   }
 
   const gameIds = Array.from(new Set(options.gameIds));
@@ -153,7 +154,7 @@ export async function analyzeGameBatch(
         ? [options.engine]
         : [];
   if (total > 0 && providedEngines.length === 0) {
-    throw new Error('An analysis engine is required.');
+    throw new Error(t('games.batch.engineRequired'));
   }
 
   const workerCount = Math.max(
@@ -215,7 +216,7 @@ export async function analyzeGameBatch(
           recordResult(index, {
             gameId,
             status: 'failed',
-            error: 'Game not found in your library.',
+            error: t('games.batch.gameNotFound'),
           });
           continue;
         }
@@ -288,7 +289,7 @@ export async function analyzeGameBatch(
         recordResult(index, {
           gameId,
           status: 'failed',
-          error: error instanceof Error ? error.message : 'Analysis failed.',
+          error: error instanceof Error ? error.message : t('common.engineErrors.analysisFailed'),
         });
       }
     }
@@ -296,7 +297,7 @@ export async function analyzeGameBatch(
 
   const workers = Array.from({ length: workerCount }, (_, workerIndex) => {
     const engine = providedEngines[workerIndex] ?? providedEngines[0];
-    if (!engine) throw new Error('An analysis engine is required.');
+    if (!engine) throw new Error(t('games.batch.engineRequired'));
     return runWorker(engine);
   });
   await Promise.all(workers);

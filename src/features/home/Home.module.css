@@ -573,6 +573,14 @@
   }
 }
 
+@media (max-width: 767px) {
+  /* The page header and import card already explain first-run onboarding;
+     removing the duplicate hero keeps the Sync games CTA above the bottom nav. */
+  .heroCard {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .heroCard,
   .lastGameCard,

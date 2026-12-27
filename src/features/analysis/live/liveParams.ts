@@ -1,4 +1,5 @@
 import type { Orientation } from '../../../components/chess/board-utils';
+import { t } from '../../../i18n';
 import { normalizeFen } from '../fen';
 
 export const STARTING_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -57,7 +58,7 @@ export function parseLiveAnalysisQuery(params: URLSearchParams): LiveAnalysisLoc
       fenWasInvalid,
       orientation,
       backHref: `/games/${encodeURIComponent(gameId)}`,
-      backLabel: 'Back to game',
+      backLabel: t('review.back.backToGame'),
     };
   }
   if (from === 'puzzle') {
@@ -66,7 +67,7 @@ export function parseLiveAnalysisQuery(params: URLSearchParams): LiveAnalysisLoc
       fenWasInvalid,
       orientation,
       backHref: '/puzzles/play',
-      backLabel: 'Back to puzzles',
+      backLabel: t('review.back.backToPuzzles'),
     };
   }
   return {
@@ -74,6 +75,6 @@ export function parseLiveAnalysisQuery(params: URLSearchParams): LiveAnalysisLoc
     fenWasInvalid,
     orientation,
     backHref: '/',
-    backLabel: 'Back to home',
+    backLabel: t('review.back.backToHome'),
   };
 }

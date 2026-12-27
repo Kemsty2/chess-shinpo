@@ -1,4 +1,5 @@
 import { Chess, type Move } from 'chess.js';
+import { t } from '../../i18n';
 
 export class PgnParseError extends Error {
   constructor(message: string) {
@@ -29,21 +30,23 @@ export interface ParsedGame {
 
 export function parsePgn(pgn: string): ParsedGame {
   if (pgn.trim() === '') {
-    throw new PgnParseError('PGN is empty.');
+    throw new PgnParseError(t('games.pgn.empty'));
   }
 
   const chess = new Chess();
   try {
     chess.loadPgn(pgn);
   } catch (error) {
-    throw new PgnParseError(error instanceof Error ? error.message : 'Could not parse PGN.');
+    throw new PgnParseError(error instanceof Error ? error.message : t('games.pgn.couldNotParse'));
   }
 
   let history: Move[];
   try {
     history = chess.history({ verbose: true });
   } catch (error) {
-    throw new PgnParseError(error instanceof Error ? error.message : 'Could not read moves.');
+    throw new PgnParseError(
+      error instanceof Error ? error.message : t('games.pgn.couldNotReadMoves'),
+    );
   }
 
   const startFen = history[0]?.before ?? new Chess().fen();

@@ -1,5 +1,6 @@
 import { Chip } from '../../../components/ui/Chip';
 import { ErrorState, Skeleton } from '../../../components/ui/Feedback';
+import { useI18n } from '../../../i18n';
 import { formatEval, formatMoveLabel } from '../../review/review';
 import { uciToSan } from '../fen';
 import type { SideToMove } from '../summary';
@@ -32,11 +33,13 @@ export function LiveSuggestions({
   positionStatus,
   onRetry,
 }: LiveSuggestionsProps) {
+  const { t } = useI18n();
+
   if (status === 'analyzing') {
     return (
       <div className={styles.suggestionCard} role="status" aria-live="polite">
         <span className={styles.cardLabel}>Stockfish</span>
-        <p className={styles.analyzingText}>Analyzing position at depth {depth}…</p>
+        <p className={styles.analyzingText}>{t('review.live.analyzingPosition', { depth })}</p>
         <Skeleton width="58%" height={24} />
         <Skeleton width="92%" height={12} />
       </div>
@@ -46,9 +49,9 @@ export function LiveSuggestions({
   if (status === 'error') {
     return (
       <ErrorState
-        title="Engine unavailable"
-        description={error ?? 'The engine could not analyze this position.'}
-        retryLabel="Try again"
+        title={t('review.live.engineUnavailable')}
+        description={error ?? t('review.live.engineCouldNotAnalyze')}
+        retryLabel={t('review.error.retry')}
         onRetry={onRetry}
       />
     );
@@ -63,19 +66,21 @@ export function LiveSuggestions({
   return (
     <div className={styles.suggestionStack}>
       <div className={styles.bestMoveCard}>
-        <span className={styles.cardLabel}>Best move</span>
-        <p className={styles.bestMoveValue}>{bestLabel ?? 'No legal moves'}</p>
+        <span className={styles.cardLabel}>{t('review.live.bestMove')}</span>
+        <p className={styles.bestMoveValue}>{bestLabel ?? t('review.live.noLegalMoves')}</p>
         <p className={styles.evalSummary}>
           <span className={styles.evalScore}>{formatEval(evaluation.score, turn)}</span>
           <span>{describeEvaluation(evaluation.score, turn)}</span>
           {evaluation.depth > 0 && (
-            <span className={styles.depthMeta}>Depth {evaluation.depth}</span>
+            <span className={styles.depthMeta}>
+              {t('review.live.depthMeta', { depth: evaluation.depth })}
+            </span>
           )}
         </p>
         {ideas.length > 0 ? (
           <div className={styles.ideaBlock}>
-            <span className={styles.cardLabel}>Ideas</span>
-            <ul className={styles.ideaList} aria-label="Move ideas">
+            <span className={styles.cardLabel}>{t('review.live.ideas')}</span>
+            <ul className={styles.ideaList} aria-label={t('review.live.moveIdeas')}>
               {ideas.map((idea) => (
                 <li key={idea.id}>
                   <Chip>{idea.label}</Chip>
@@ -86,17 +91,13 @@ export function LiveSuggestions({
         ) : (
           !positionStatus.isOver && (
             <div className={styles.ideaBlock}>
-              <span className={styles.cardLabel}>Ideas</span>
-              <p className={styles.quietText}>No immediate tactical motif — a quiet improvement.</p>
+              <span className={styles.cardLabel}>{t('review.live.ideas')}</span>
+              <p className={styles.quietText}>{t('review.live.quietPosition')}</p>
             </div>
           )
         )}
       </div>
-      {positionStatus.isOver && (
-        <p className={styles.terminalText}>
-          The game is over at this position. Undo or reset to keep exploring.
-        </p>
-      )}
+      {positionStatus.isOver && <p className={styles.terminalText}>{t('review.live.gameOver')}</p>}
     </div>
   );
 }

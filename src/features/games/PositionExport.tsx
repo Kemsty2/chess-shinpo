@@ -4,17 +4,13 @@ import type { Orientation } from '../../components/chess/board-utils';
 import { Button } from '../../components/ui/Button';
 import { cx } from '../../components/ui/cx';
 import { ChevronDownIcon } from '../../components/ui/icons';
+import { useI18n } from '../../i18n';
 import { downloadBlob, downloadTextFile } from '../../lib/download';
 import { boardPngBlob } from './boardExport';
 import styles from './PositionExport.module.css';
 
-const FEN_COPY_ERROR = 'Could not copy FEN. Use Download FEN instead.';
-const FEN_DOWNLOAD_ERROR = 'Could not download FEN. Use Copy FEN instead.';
-const PGN_COPY_ERROR = 'Could not copy PGN. Use Download PGN instead.';
-const PGN_DOWNLOAD_ERROR = 'Could not download PGN. Use Copy PGN instead.';
-
-function pngErrorMessage(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : 'Could not export PNG.';
+function pngErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
 export interface PositionExportProps {
@@ -39,6 +35,7 @@ export function PositionExport({
   gameFileBase: gameBase,
   defaultOpen = false,
 }: PositionExportProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,16 +61,18 @@ export function PositionExport({
     }
   };
 
-  const handleCopyFen = () => copyText(fen, 'FEN copied to clipboard.', FEN_COPY_ERROR);
-  const handleCopyPgn = () => copyText(pgn, 'PGN copied to clipboard.', PGN_COPY_ERROR);
+  const handleCopyFen = () =>
+    copyText(fen, t('games.export.fenCopied'), t('games.export.fenCopyError'));
+  const handleCopyPgn = () =>
+    copyText(pgn, t('games.export.pgnCopied'), t('games.export.pgnCopyError'));
 
   const handleDownloadFen = () => {
     clearFeedback();
     try {
       downloadTextFile(`${fileBase}.fen`, `${fen}\n`, 'text/plain;charset=utf-8');
-      setNotice('FEN downloaded.');
+      setNotice(t('games.export.fenDownloaded'));
     } catch {
-      setError(FEN_DOWNLOAD_ERROR);
+      setError(t('games.export.fenDownloadError'));
     }
   };
 
@@ -85,9 +84,9 @@ export function PositionExport({
         pgn.endsWith('\n') ? pgn : `${pgn}\n`,
         'text/plain;charset=utf-8',
       );
-      setNotice('PGN downloaded.');
+      setNotice(t('games.export.pgnDownloaded'));
     } catch {
-      setError(PGN_DOWNLOAD_ERROR);
+      setError(t('games.export.pgnDownloadError'));
     }
   };
 
@@ -97,16 +96,16 @@ export function PositionExport({
     try {
       const blob = await boardPngBlob({ fen, orientation, lastMove, arrows });
       downloadBlob(`${fileBase}.png`, blob);
-      setNotice('PNG downloaded.');
+      setNotice(t('games.export.pngDownloaded'));
     } catch (exportError) {
-      setError(pngErrorMessage(exportError));
+      setError(pngErrorMessage(exportError, t('games.export.pngError')));
     } finally {
       setExportingPng(false);
     }
   };
 
   return (
-    <div className={styles.export} role="group" aria-label="Export game">
+    <div className={styles.export} role="group" aria-label={t('games.export.groupLabel')}>
       <button
         type="button"
         className={styles.toggle}
@@ -115,8 +114,8 @@ export function PositionExport({
         onClick={() => setOpen((value) => !value)}
       >
         <span className={styles.toggleCopy}>
-          <span className={styles.label}>Export</span>
-          <span className={styles.hint}>FEN, PGN or board PNG</span>
+          <span className={styles.label}>{t('games.export.label')}</span>
+          <span className={styles.hint}>{t('games.export.hint')}</span>
         </span>
         <ChevronDownIcon className={cx(styles.chevron, open && styles.chevronOpen)} />
       </button>
@@ -129,7 +128,7 @@ export function PositionExport({
             disabled={exportingPng}
             onClick={() => void handleCopyFen()}
           >
-            Copy FEN
+            {t('games.export.copyFen')}
           </Button>
           <Button
             variant="secondary"
@@ -138,7 +137,7 @@ export function PositionExport({
             disabled={exportingPng}
             onClick={handleDownloadFen}
           >
-            Download FEN
+            {t('games.export.downloadFen')}
           </Button>
           <Button
             variant="secondary"
@@ -147,7 +146,7 @@ export function PositionExport({
             disabled={exportingPng}
             onClick={() => void handleCopyPgn()}
           >
-            Copy PGN
+            {t('games.export.copyPgn')}
           </Button>
           <Button
             variant="secondary"
@@ -156,7 +155,7 @@ export function PositionExport({
             disabled={exportingPng}
             onClick={handleDownloadPgn}
           >
-            Download PGN
+            {t('games.export.downloadPgn')}
           </Button>
           <Button
             variant="secondary"
@@ -165,13 +164,11 @@ export function PositionExport({
             loading={exportingPng}
             onClick={() => void handleDownloadPng()}
           >
-            Download PNG
+            {t('games.export.downloadPng')}
           </Button>
         </div>
         <p className={cx(styles.status, error && styles.error)} role="status">
-          {error ??
-            notice ??
-            'Copy or download the current position as FEN/PNG, or the full game as PGN.'}
+          {error ?? notice ?? t('games.export.defaultStatus')}
         </p>
       </div>
     </div>

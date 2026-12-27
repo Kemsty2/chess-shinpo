@@ -87,6 +87,8 @@ src/
     settings/          settings model/validation, useSettings, SettingsPage,
                        BackupSection (JSON export/import), StorageSection (persistent
                        storage), ClearDataSection, backup.ts, storage.ts
+  i18n/                typed i18n runtime: en source catalog, fr catalog, persisted locale,
+                       useI18n() hook and non-hook t() for pure helpers
   lib/                 shared helpers (abort errors, downloadTextFile)
   pages/               HomePage + 404
   styles/              fonts.css, tokens.css, global.css
@@ -227,6 +229,12 @@ reviewEvents, settings`; `evalCache` is excluded and cleared on import. New opti
   `importBackupFile` strictly validate every row and strip unknown fields; `applyBackup`
   replaces local data in one transaction after confirmation; `clearAllData` clears every table.
   Export/import goes through `downloadTextFile` (Blob + anchor) and a hidden file input.
+- **Localization:** all user-facing copy goes through `src/i18n` (`useI18n()` in components,
+  non-hook `t()` in pure helpers). English (`en`) is the source catalog; French (`fr`) is
+  type-checked against its shape. The language selector lives in Settings and persists under
+  `chess-shinpo:locale`, updating `<html lang>`. To add a language, create
+  `src/i18n/locales/<code>/`, register it in `src/i18n/runtime.ts` (`LOCALES`, `Locale`) and
+  the fr/en catalog index.
 - **Dialogs & accessibility:** use `components/ui/Dialog` for confirmation modals (portal,
   `role="dialog"`, `aria-modal`, Escape/close/scrim, focus trap, focus restoration). `AppShell`
   sets `document.title` and announces route changes via `app/routes.ts`. Header has a Settings

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { THEME_STORAGE_KEY } from '../../app/theme-context';
+import { LOCALE_STORAGE_KEY } from '../../i18n';
 import { ThemeProvider } from '../../app/ThemeProvider';
 import { db } from '../../db/database';
 import { saveLichessUsername, saveUsername } from '../../db/repositories';
@@ -483,5 +484,28 @@ describe('SettingsPage', () => {
     expect(
       await screen.findByText(/This browser manages storage automatically/),
     ).toBeInTheDocument();
+  });
+
+  it('switches the app language to French, persists it and restores English', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    await waitForReady();
+
+    expect(screen.getByRole('heading', { name: 'Language' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Français' }));
+
+    expect(screen.getByRole('heading', { name: 'Langue' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Paramètres' })).toBeInTheDocument();
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('fr');
+    expect(document.documentElement.lang).toBe('fr');
+
+    await user.click(screen.getByRole('button', { name: 'English' }));
+
+    expect(screen.getByRole('heading', { name: 'Language' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
   });
 });

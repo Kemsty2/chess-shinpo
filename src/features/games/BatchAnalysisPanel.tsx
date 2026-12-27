@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { AnalysisEntity, GameEntity } from '../../db/database';
+import { useI18n, type TranslationKey, type TranslationParams } from '../../i18n';
 import { formatBatchSummary } from '../analysis/batchSummary';
 import { isAnalysisCompleteAtDepth } from '../analysis/status';
 import {
@@ -11,6 +12,8 @@ import {
 } from '../analysis/types';
 import type { BatchAnalysisState } from '../analysis/useGameBatchAnalysis';
 import styles from './BatchAnalysisPanel.module.css';
+
+type Translate = (key: TranslationKey, params?: TranslationParams) => string;
 
 export interface BatchAnalysisPanelProps {
   games: readonly GameEntity[];
@@ -30,10 +33,10 @@ export interface BatchAnalysisPanelProps {
   onDismiss: () => void;
 }
 
-function depthLabel(depth: number): string {
-  if (depth === ANALYSIS_DEPTH_QUICK) return `Quick · depth ${depth}`;
-  if (depth === ANALYSIS_DEPTH_DEEP) return `Deep · depth ${depth}`;
-  return `Depth ${depth}`;
+function depthLabel(depth: number, t: Translate): string {
+  if (depth === ANALYSIS_DEPTH_QUICK) return t('games.batch.depth.quick', { depth });
+  if (depth === ANALYSIS_DEPTH_DEEP) return t('games.batch.depth.deep', { depth });
+  return t('games.batch.depth.plain', { depth });
 }
 
 function opponentName(game: GameEntity): string {
@@ -74,6 +77,7 @@ function activeGamesFor(progress: BatchAnalysisState['progress']) {
 function liveMessageFor(
   state: BatchAnalysisState,
   gameById: ReadonlyMap<string, GameEntity>,
+  t: Translate,
 ): string {
   if (state.status === 'running') {
     const progress = state.progress;
@@ -82,23 +86,29 @@ function liveMessageFor(
     const active = activeGamesFor(progress);
     if (active.length > 1) {
       const positions = active.map((item) => item.index + 1).join(', ');
-      return `Analyzing games ${positions} of ${total} in parallel.`;
+      return t('games.batch.live.parallelGames', { positions, total });
     }
     if (active.length === 1) {
       const current = active[0]!;
       const currentGame = gameById.get(current.gameId);
       if (currentGame) {
-        return `Analyzing game ${current.index + 1} of ${total}: vs. ${opponentName(currentGame)}.`;
+        return t('games.batch.live.analyzingGame', {
+          index: current.index + 1,
+          total,
+          opponent: opponentName(currentGame),
+        });
       }
     }
     if (total > 0) {
-      return `Batch analysis: ${processed} of ${total} ${total === 1 ? 'game' : 'games'} done.`;
+      return t('games.batch.live.done', { processed, total, count: total });
     }
-    return 'Preparing batch analysis.';
+    return t('games.batch.live.preparing');
   }
   if (state.status === 'complete' && state.error === null && state.result) {
-    const heading = state.result.interrupted ? 'Batch analysis stopped' : 'Batch analysis complete';
-    return `${heading}. ${formatBatchSummary(state.result)}`;
+    const headingKey = state.result.interrupted
+      ? 'games.batch.status.stopped'
+      : 'games.batch.status.complete';
+    return `${t(headingKey)}. ${formatBatchSummary(state.result)}`;
   }
   return '';
 }
@@ -120,6 +130,7 @@ export function BatchAnalysisPanel({
   onCancel,
   onDismiss,
 }: BatchAnalysisPanelProps) {
+  const { t } = useI18n();
   const gameById = useMemo(() => new Map(games.map((game) => [game.id, game])), [games]);
   const unanalyzedIds = useMemo(
     () =>
@@ -137,7 +148,7 @@ export function BatchAnalysisPanel({
     titleRef.current?.focus();
   }, [state.status]);
 
-  const liveMessage = liveMessageFor(state, gameById);
+  const liveMessage = liveMessageFor(state, gameById, t);
   const liveRegion = (
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
       {liveMessage}
@@ -161,37 +172,55 @@ export function BatchAnalysisPanel({
     const moveCopy = single
       ? single.totalMoves > 0
         ? single.completedMoves > 0
-          ? `move ${single.completedMoves} of ${single.totalMoves} at depth ${activeDepth}`
-          : `starting at depth ${activeDepth}`
-        : `starting at depth ${activeDepth}`
+          ? t('games.batch.moveProgress', {
+              completed: single.completedMoves,
+              total: single.totalMoves,
+              depth: activeDepth,
+            })
+          : t('games.batch.startingAtDepth', { depth: activeDepth })
+        : t('games.batch.startingAtDepth', { depth: activeDepth })
       : '';
     const currentCopy = currentGame
-      ? `Analyzing game ${single!.index + 1} of ${total}: vs. ${opponentName(currentGame)} — ${moveCopy}.`
+      ? t('games.batch.current', {
+          index: single!.index + 1,
+          total,
+          opponent: opponentName(currentGame),
+          moves: moveCopy,
+        })
       : active.length > 1
-        ? `Analyzing ${active.length} games in parallel (${active.map((item) => item.index + 1).join(', ')} of ${total}) at depth ${activeDepth}.`
-        : `Preparing batch at depth ${activeDepth}.`;
+        ? t('games.batch.parallel', {
+            count: active.length,
+            positions: active.map((item) => item.index + 1).join(', '),
+            total,
+            depth: activeDepth,
+          })
+        : t('games.batch.preparingDepth', { depth: activeDepth });
 
     return (
-      <section className={styles.panel} aria-label="Batch analysis">
+      <section className={styles.panel} aria-label={t('games.batch.sectionLabel')}>
         {liveRegion}
         <div className={styles.head}>
           <h3 ref={titleRef} tabIndex={-1} className={styles.title}>
-            Analyzing batch…
+            {t('games.batch.analyzingTitle')}
           </h3>
           <span className={styles.processed}>
-            {processed} of {total} {total === 1 ? 'game' : 'games'} done
+            {t('games.batch.processed', { processed, total, count: total })}
           </span>
         </div>
         <div className={styles.progressBody}>
-          <ProgressBar value={percent} tone="coral" label="Batch analysis progress" />
+          <ProgressBar value={percent} tone="coral" label={t('games.batch.progressLabel')} />
           <p className={styles.progressCopy}>{currentCopy}</p>
           <p className={styles.counts}>
-            Analyzed {counts.analyzed} · Skipped {counts.skipped} · Failed {counts.failed}
+            {t('games.batch.counts', {
+              analyzed: counts.analyzed,
+              skipped: counts.skipped,
+              failed: counts.failed,
+            })}
           </p>
         </div>
         <div className={styles.progressActions}>
           <Button variant="secondary" size="sm" loading={state.cancelling} onClick={onCancel}>
-            {state.cancelling ? 'Cancelling…' : 'Cancel batch'}
+            {state.cancelling ? t('games.common.cancelling') : t('games.batch.cancel')}
           </Button>
         </div>
       </section>
@@ -201,18 +230,18 @@ export function BatchAnalysisPanel({
   if (state.status === 'complete') {
     if (state.error !== null || state.result === null) {
       return (
-        <section className={styles.panel} aria-label="Batch analysis">
+        <section className={styles.panel} aria-label={t('games.batch.sectionLabel')}>
           {liveRegion}
           <div className={styles.head}>
             <h3 ref={titleRef} tabIndex={-1} className={styles.title}>
-              Batch analysis failed
+              {t('games.batch.status.failed')}
             </h3>
             <Button variant="ghost" size="sm" onClick={onDismiss}>
-              Done
+              {t('games.batch.done')}
             </Button>
           </div>
           <p className={styles.error} role="alert">
-            {state.error ?? 'The batch could not be completed.'}
+            {state.error ?? t('games.batch.failedFallback')}
           </p>
         </section>
       );
@@ -221,27 +250,34 @@ export function BatchAnalysisPanel({
     const { result } = state;
     const failedResults = result.results.filter((item) => item.status === 'failed');
     return (
-      <section className={styles.panel} aria-label="Batch analysis">
+      <section className={styles.panel} aria-label={t('games.batch.sectionLabel')}>
         {liveRegion}
         <div className={styles.head}>
           <h3 ref={titleRef} tabIndex={-1} className={styles.title}>
-            {result.interrupted ? 'Batch analysis stopped' : 'Batch analysis complete'}
+            {result.interrupted
+              ? t('games.batch.status.stopped')
+              : t('games.batch.status.complete')}
           </h3>
           <Button variant="secondary" size="sm" onClick={onDismiss}>
-            Done
+            {t('games.batch.done')}
           </Button>
         </div>
         <p className={styles.summary}>{formatBatchSummary(result)}</p>
         {failedResults.length > 0 && (
           <div className={styles.failures}>
-            <h4 className={styles.failuresTitle}>Failed games</h4>
+            <h4 className={styles.failuresTitle}>{t('games.batch.failedGames')}</h4>
             <ul className={styles.failureList}>
               {failedResults.map((item) => {
                 const game = gameById.get(item.gameId);
-                const label = game ? `vs. ${opponentName(game)}` : item.gameId;
+                const label = game
+                  ? t('games.common.vs', { opponent: opponentName(game) })
+                  : item.gameId;
                 return (
                   <li key={item.gameId} className={styles.failureItem}>
-                    {label} — {item.error ?? 'Analysis failed.'}
+                    {t('games.batch.failureLine', {
+                      label,
+                      error: item.error ?? t('common.engineErrors.analysisFailed'),
+                    })}
                   </li>
                 );
               })}
@@ -254,17 +290,14 @@ export function BatchAnalysisPanel({
 
   const selectedCount = selectedIds.size;
   return (
-    <section className={styles.panel} aria-label="Batch analysis">
+    <section className={styles.panel} aria-label={t('games.batch.sectionLabel')}>
       {liveRegion}
       <div className={styles.head}>
         <div>
           <h3 ref={titleRef} tabIndex={-1} className={styles.title}>
-            Batch analyze
+            {t('games.batch.title')}
           </h3>
-          <p className={styles.description}>
-            Select games below, then analyze them one at a time. Progress saves after every move, so
-            you can stop and resume.
-          </p>
+          <p className={styles.description}>{t('games.batch.description')}</p>
         </div>
       </div>
       <div className={styles.quickSelects}>
@@ -274,7 +307,7 @@ export function BatchAnalysisPanel({
           disabled={pageGames.length === 0}
           onClick={() => onSelectGames(pageGames.map((game) => game.id))}
         >
-          Select this page
+          {t('games.batch.selectThisPage')}
         </Button>
         <Button
           variant="secondary"
@@ -282,15 +315,15 @@ export function BatchAnalysisPanel({
           disabled={unanalyzedIds.length === 0}
           onClick={() => onSelectGames(unanalyzedIds)}
         >
-          Select unanalyzed ({unanalyzedIds.length})
+          {t('games.batch.selectUnanalyzed', { count: unanalyzedIds.length })}
         </Button>
         <Button variant="ghost" size="sm" disabled={selectedCount === 0} onClick={onClearSelection}>
-          Clear selection
+          {t('games.batch.clearSelection')}
         </Button>
       </div>
       <div className={styles.actions}>
         <label className={styles.depthField} htmlFor="batch-analysis-depth">
-          <span className={styles.depthLabel}>Analysis depth</span>
+          <span className={styles.depthLabel}>{t('games.batch.analysisDepth')}</span>
           <select
             id="batch-analysis-depth"
             className={styles.depthSelect}
@@ -299,24 +332,21 @@ export function BatchAnalysisPanel({
           >
             {depthChoices.map((value) => (
               <option key={value} value={value}>
-                {depthLabel(value)}
+                {depthLabel(value, t)}
               </option>
             ))}
           </select>
         </label>
         <span className={styles.selectedCount}>
-          {selectedCount} {selectedCount === 1 ? 'game' : 'games'} selected
+          {t('games.batch.selectedCount', { count: selectedCount })}
         </span>
         <Button variant="accent" onClick={onStart} disabled={selectedCount === 0}>
           {selectedCount > 0
-            ? `Analyze ${selectedCount} ${selectedCount === 1 ? 'game' : 'games'}`
-            : 'Analyze games'}
+            ? t('games.batch.analyzeSelected', { count: selectedCount })
+            : t('games.batch.analyzeGames')}
         </Button>
       </div>
-      <p className={styles.hint}>
-        Games already analyzed at the selected depth are skipped. Use a deeper depth to re-analyze
-        Quick games.
-      </p>
+      <p className={styles.hint}>{t('games.batch.hint')}</p>
     </section>
   );
 }

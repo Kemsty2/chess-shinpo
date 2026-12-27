@@ -1,4 +1,5 @@
 import { db as defaultDb, type ChessShinpoDB } from '../../db/database';
+import { t } from '../../i18n';
 import {
   getLibraryGameCount,
   getSyncedMonthUrls,
@@ -86,7 +87,7 @@ export async function syncChesscomGames(options: SyncOptions): Promise<SyncResul
 
   const username = normalizeUsername(rawUsername);
   if (!isValidChesscomUsername(username)) {
-    throw new Error('Enter a valid chess.com username.');
+    throw new Error(t('import.validation.chesscomUsernameShort'));
   }
 
   throwIfAborted(signal);

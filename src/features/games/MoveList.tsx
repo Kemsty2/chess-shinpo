@@ -1,6 +1,7 @@
 import { useId, type RefObject } from 'react';
 import { cx } from '../../components/ui/cx';
 import type { MoveEvalEntity } from '../../db/database';
+import { useI18n } from '../../i18n';
 import { MOVE_CLASSIFICATION_LABELS } from '../analysis/classification';
 import type { MoveClassification } from '../analysis/types';
 import { classificationMark, type SideToMove } from '../review/review';
@@ -31,20 +32,6 @@ const MARK_CLASS: Record<MoveClassification, string | undefined> = {
   blunder: styles.markBlunder,
 };
 
-const MARK_DESCRIPTION: Record<MoveClassification, string> = {
-  brilliant: MOVE_CLASSIFICATION_LABELS.brilliant,
-  great: MOVE_CLASSIFICATION_LABELS.great,
-  tricky: MOVE_CLASSIFICATION_LABELS.tricky,
-  best: MOVE_CLASSIFICATION_LABELS.best,
-  excellent: MOVE_CLASSIFICATION_LABELS.excellent,
-  good: MOVE_CLASSIFICATION_LABELS.good,
-  book: MOVE_CLASSIFICATION_LABELS.book,
-  inaccuracy: MOVE_CLASSIFICATION_LABELS.inaccuracy,
-  mistake: MOVE_CLASSIFICATION_LABELS.mistake,
-  miss: MOVE_CLASSIFICATION_LABELS.miss,
-  blunder: MOVE_CLASSIFICATION_LABELS.blunder,
-};
-
 export function MoveList({
   moves,
   moveEvalsByPly,
@@ -53,6 +40,7 @@ export function MoveList({
   onSelectPly,
   listRef,
 }: MoveListProps) {
+  const { t } = useI18n();
   const rows: Array<{ number: number; white: ParsedMove | null; black: ParsedMove | null }> = [];
   for (let index = 0; index < moves.length; index += 2) {
     rows.push({
@@ -63,9 +51,14 @@ export function MoveList({
   }
 
   return (
-    <div className={styles.moveList} ref={listRef} role="group" aria-label="Move navigation">
+    <div
+      className={styles.moveList}
+      ref={listRef}
+      role="group"
+      aria-label={t('games.moveList.label')}
+    >
       {rows.length === 0 ? (
-        <p className={styles.noMoves}>No moves in this game.</p>
+        <p className={styles.noMoves}>{t('games.moveList.noMoves')}</p>
       ) : (
         rows.map((row) => (
           <div key={row.number} className={styles.moveRow}>
@@ -104,6 +97,7 @@ function MoveButton({
   markedColor?: SideToMove;
   onSelect: () => void;
 }) {
+  useI18n();
   const descriptionId = useId();
   const mark =
     row && (markedColor === undefined || row.color === markedColor)
@@ -127,7 +121,7 @@ function MoveButton({
       </button>
       {mark && row && (
         <span id={descriptionId} className="sr-only">
-          {MARK_DESCRIPTION[row.classification]}
+          {MOVE_CLASSIFICATION_LABELS[row.classification]}
         </span>
       )}
     </>

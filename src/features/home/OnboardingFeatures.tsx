@@ -1,53 +1,55 @@
 import type { ComponentType, SVGProps } from 'react';
 import { BoardIcon, BookIcon, ProgressIcon, PuzzleIcon } from '../../components/ui/icons';
+import { useI18n, type TranslationKey } from '../../i18n';
 import styles from './HomeWidgets.module.css';
 
 interface Feature {
-  title: string;
-  text: string;
+  titleKey: TranslationKey;
+  textKey: TranslationKey;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
 }
 
 const FEATURES: Feature[] = [
   {
-    title: 'Game review',
-    text: 'Stockfish scores every move locally and flags the exact mistakes that decided the game.',
+    titleKey: 'home.features.review.title',
+    textKey: 'home.features.review.text',
     Icon: BoardIcon,
   },
   {
-    title: 'Own-game puzzles',
-    text: 'Every blunder and mistake becomes a puzzle scheduled for spaced review.',
+    titleKey: 'home.features.puzzles.title',
+    textKey: 'home.features.puzzles.text',
     Icon: PuzzleIcon,
   },
   {
-    title: 'Theme lessons',
-    text: 'See the pattern behind repeated errors with examples from your games.',
+    titleKey: 'home.features.lessons.title',
+    textKey: 'home.features.lessons.text',
     Icon: BookIcon,
   },
   {
-    title: 'Progress trends',
-    text: 'Track accuracy, blunder rate by phase, and mastery over time.',
+    titleKey: 'home.features.progress.title',
+    textKey: 'home.features.progress.text',
     Icon: ProgressIcon,
   },
 ];
 
 export function OnboardingFeatures() {
+  const { t } = useI18n();
   return (
     <section className={styles.featuresSection} aria-labelledby="feature-highlights-heading">
       <div className={styles.featuresHead}>
-        <span className={styles.kicker}>Inside Chess Shinpo</span>
+        <span className={styles.kicker}>{t('home.features.kicker')}</span>
         <h2 id="feature-highlights-heading" className={styles.sectionTitle}>
-          Everything you need to improve
+          {t('home.features.title')}
         </h2>
       </div>
-      <ul className={styles.featuresGrid} aria-label="Feature highlights">
-        {FEATURES.map(({ title, text, Icon }) => (
-          <li key={title} className={styles.featureTile}>
+      <ul className={styles.featuresGrid} aria-label={t('home.features.listLabel')}>
+        {FEATURES.map(({ titleKey, textKey, Icon }) => (
+          <li key={titleKey} className={styles.featureTile}>
             <span className={styles.featureIcon}>
               <Icon />
             </span>
-            <h3 className={styles.featureTitle}>{title}</h3>
-            <p className={styles.featureText}>{text}</p>
+            <h3 className={styles.featureTitle}>{t(titleKey)}</h3>
+            <p className={styles.featureText}>{t(textKey)}</p>
           </li>
         ))}
       </ul>

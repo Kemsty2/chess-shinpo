@@ -1,10 +1,31 @@
+import { t } from '../../i18n';
 import type { MonthsBack, SyncResult } from './sync';
 
 export const IMPORT_RANGES: Array<{ value: MonthsBack; label: string }> = [
-  { value: 3, label: '3 months' },
-  { value: 6, label: '6 months' },
-  { value: 12, label: '12 months' },
-  { value: 'all', label: 'All' },
+  {
+    value: 3,
+    get label() {
+      return t('import.ranges.months3');
+    },
+  },
+  {
+    value: 6,
+    get label() {
+      return t('import.ranges.months6');
+    },
+  },
+  {
+    value: 12,
+    get label() {
+      return t('import.ranges.months12');
+    },
+  },
+  {
+    value: 'all',
+    get label() {
+      return t('import.ranges.all');
+    },
+  },
 ];
 
 export interface ImportActionProps {
@@ -37,15 +58,17 @@ export function plural(count: number, singular: string, pluralForm: string): str
 }
 
 export function rangeLabel(monthsBack: MonthsBack): string {
-  return monthsBack === 'all' ? 'All months' : `Last ${monthsBack} months`;
+  return monthsBack === 'all'
+    ? t('import.range.allMonths')
+    : t('import.range.lastMonths', { months: monthsBack });
 }
 
 export function chesscomRangeHelp(): string {
-  return '6 months is usually enough to start. All can take longer on a large account.';
+  return t('import.sync.rangeHelp');
 }
 
 export function lichessRangeHelp(): string {
-  return '6 months is usually enough to start. All looks back all-time, capped at your latest 1000 games.';
+  return t('import.lichess.rangeHelp');
 }
 
 export function chesscomZeroResultMessage(
@@ -53,17 +76,17 @@ export function chesscomZeroResultMessage(
   monthsBack: MonthsBack,
 ): string {
   if (result.monthsFetched === 0) {
-    return `No public standard games found for ${result.username} yet. Try another import source or add a PGN file.`;
+    return t('import.sync.noGamesYet', { username: result.username });
   }
   return monthsBack === 'all'
-    ? `No standard chess.com games found for ${result.username}. Try another import source or add a PGN file.`
-    : `No standard chess.com games found for ${result.username} in this range. Try a wider range or add a PGN file.`;
+    ? t('import.sync.noGamesAll', { username: result.username })
+    : t('import.sync.noGamesRange', { username: result.username });
 }
 
 export function lichessZeroResultMessage(username: string, monthsBack: MonthsBack): string {
   return monthsBack === 'all'
-    ? `No standard Lichess games found for ${username}. Try another import source or add a PGN file.`
-    : `No standard Lichess games found for ${username} in this range. Try a wider range or pick another source.`;
+    ? t('import.lichess.noGamesAll', { username })
+    : t('import.lichess.noGamesRange', { username });
 }
 
 /** Reads a storage quota error from rejected IndexedDB writes. */
@@ -80,9 +103,17 @@ export function isStorageQuotaError(error: unknown): boolean {
  */
 export function describeUnexpectedImportError(error: unknown, fallback: string): string {
   if (isStorageQuotaError(error)) {
-    return 'Your browser storage is full or unavailable. Free up space or export a backup, then try again.';
+    return t('import.shared.storageQuota');
   }
   return fallback;
+}
+
+function gameCount(count: number): string {
+  return t('import.counts.games', { count });
+}
+
+function monthCount(count: number): string {
+  return t('import.counts.months', { count });
 }
 
 export function describePartialSync(
@@ -90,24 +121,32 @@ export function describePartialSync(
   causeMessage: string,
   retryable: boolean,
 ): string {
-  const months = plural(partial.monthsFetched, 'month', 'months');
   let progress: string;
   if (partial.savedGames > 0 && partial.monthsFetched > 0) {
-    progress = `Imported ${partial.savedGames} ${plural(partial.savedGames, 'game', 'games')} from ${partial.monthsFetched} ${months} before the sync stopped.`;
+    progress = t('import.shared.partialGamesMonths', {
+      games: gameCount(partial.savedGames),
+      months: monthCount(partial.monthsFetched),
+    });
   } else if (partial.savedGames > 0) {
-    progress = `Imported ${partial.savedGames} ${plural(partial.savedGames, 'game', 'games')} before the sync stopped.`;
+    progress = t('import.shared.partialGames', {
+      games: gameCount(partial.savedGames),
+    });
   } else if (partial.monthsFetched > 0) {
-    progress = `Checked ${partial.monthsFetched} ${months} before the sync stopped; 0 standard games imported.`;
+    progress = t('import.shared.partialMonths', {
+      months: monthCount(partial.monthsFetched),
+    });
   } else {
-    progress = 'The sync stopped before any games were imported.';
+    progress = t('import.shared.partialNone');
   }
-  const retryHint = retryable ? ' Retry to finish the remaining months.' : '';
+  const retryHint = retryable ? ` ${t('import.shared.retryRemaining')}` : '';
   return `${progress} ${causeMessage}${retryHint}`;
 }
 
 export function describeCancelledSync(partial?: SyncResult): string {
   if (partial && partial.savedGames > 0) {
-    return `Sync cancelled after importing ${partial.savedGames} ${plural(partial.savedGames, 'game', 'games')}. Your library keeps the games already imported.`;
+    return t('import.shared.cancelledWithGames', {
+      games: gameCount(partial.savedGames),
+    });
   }
-  return 'Sync cancelled. Your existing library is unchanged.';
+  return t('import.shared.cancelled');
 }

@@ -1,4 +1,5 @@
 import { Chess, type Square } from 'chess.js';
+import { t } from '../../../i18n';
 import type { SideToMove } from '../summary';
 import type { PromotionPiece } from '../uci';
 import { normalizeFen } from '../fen';
@@ -96,7 +97,7 @@ export function getLivePositionStatus(fen: string): LivePositionStatus {
       isStalemate: false,
       isDraw: false,
       isOver: false,
-      label: 'White to move',
+      label: t('review.live.turn.moving', { side: t('common.colors.white') }),
     };
   }
   const sideToMove = chess.turn();
@@ -104,17 +105,19 @@ export function getLivePositionStatus(fen: string): LivePositionStatus {
   const isCheckmate = chess.isCheckmate();
   const isStalemate = chess.isStalemate();
   const isDraw = chess.isDraw();
+  const moverName = sideToMove === 'w' ? t('common.colors.white') : t('common.colors.black');
   let label: string;
   if (isCheckmate) {
-    label = `Checkmate · ${sideToMove === 'w' ? 'Black' : 'White'} wins`;
+    const winnerName = sideToMove === 'w' ? t('common.colors.black') : t('common.colors.white');
+    label = t('review.live.status.checkmate', { side: winnerName });
   } else if (isStalemate) {
-    label = 'Draw · Stalemate';
+    label = t('review.live.status.stalemate');
   } else if (isDraw) {
-    label = 'Draw';
+    label = t('review.live.status.draw');
   } else if (inCheck) {
-    label = `Check · ${sideToMove === 'w' ? 'White' : 'Black'} to move`;
+    label = t('review.live.status.check', { side: moverName });
   } else {
-    label = sideToMove === 'w' ? 'White to move' : 'Black to move';
+    label = t('review.live.turn.moving', { side: moverName });
   }
   return {
     sideToMove,

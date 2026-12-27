@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { MOVE_CLASSIFICATION_SYMBOLS } from '../../features/analysis/classification';
 import type { MoveClassification } from '../../features/analysis/types';
+import { useI18n, type I18nValue, type TranslationKey } from '../../i18n';
 import { cx } from '../ui/cx';
 import {
   arrowSvgGeometry,
@@ -55,13 +56,13 @@ interface DragState {
 
 const DRAG_THRESHOLD_PX = 6;
 
-const PIECE_NAMES: Record<string, string> = {
-  p: 'pawn',
-  n: 'knight',
-  b: 'bishop',
-  r: 'rook',
-  q: 'queen',
-  k: 'king',
+const PIECE_NAME_KEYS: Record<string, TranslationKey> = {
+  p: 'common.board.pieces.p',
+  n: 'common.board.pieces.n',
+  b: 'common.board.pieces.b',
+  r: 'common.board.pieces.r',
+  q: 'common.board.pieces.q',
+  k: 'common.board.pieces.k',
 };
 
 const CLASSIFICATION_ICON_CLASS: Record<MoveClassification, string | undefined> = {
@@ -78,14 +79,20 @@ const CLASSIFICATION_ICON_CLASS: Record<MoveClassification, string | undefined> 
   blunder: styles.iconBlunder,
 };
 
-function squareAriaLabel(square: {
-  square: string;
-  piece: { color: 'w' | 'b'; type: string } | null;
-}): string {
-  if (!square.piece) return `${square.square}, empty`;
-  const color = square.piece.color === 'w' ? 'white' : 'black';
-  const piece = PIECE_NAMES[square.piece.type] ?? square.piece.type;
-  return `${square.square}, ${color} ${piece}`;
+function squareAriaLabel(
+  square: {
+    square: string;
+    piece: { color: 'w' | 'b'; type: string } | null;
+  },
+  t: I18nValue['t'],
+): string {
+  if (!square.piece) return t('common.board.empty', { square: square.square });
+  const color = t(
+    square.piece.color === 'w' ? 'common.board.colors.white' : 'common.board.colors.black',
+  );
+  const pieceKey = PIECE_NAME_KEYS[square.piece.type];
+  const piece = pieceKey ? t(pieceKey) : square.piece.type;
+  return t('common.board.piece', { square: square.square, color, piece });
 }
 
 export function Board({
@@ -94,7 +101,7 @@ export function Board({
   lastMove = null,
   arrows = [],
   classificationMarker = null,
-  ariaLabel = 'Chess board',
+  ariaLabel,
   className,
   interactive = false,
   selectedSquare = null,
@@ -102,6 +109,8 @@ export function Board({
   onSquareClick,
   onSquareDrop,
 }: BoardProps) {
+  const { t } = useI18n();
+  const resolvedAriaLabel = ariaLabel ?? t('common.board.defaultLabel');
   const squares = orientSquares(fenToSquares(fen), orientation);
   const arrowItems = arrows
     .map((arrow) => ({ arrow, geometry: arrowSvgGeometry(arrow, orientation) }))
@@ -244,7 +253,7 @@ export function Board({
     <div
       className={cx(styles.board, className)}
       role={interactive ? 'group' : 'img'}
-      aria-label={ariaLabel}
+      aria-label={resolvedAriaLabel}
     >
       <div className={styles.grid}>
         {squares.map((square, index) => {
@@ -320,7 +329,7 @@ export function Board({
                 type="button"
                 data-square={square.square}
                 data-legal={isLegal ? 'true' : undefined}
-                aria-label={squareAriaLabel(square)}
+                aria-label={squareAriaLabel(square, t)}
                 aria-pressed={isSelected}
                 data-dragging={draggingSquare === square.square ? 'true' : undefined}
                 tabIndex={square.square === activeSquare ? 0 : -1}

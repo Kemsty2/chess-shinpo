@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { findSmallTapTargets } from './tapTargets';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -118,4 +119,31 @@ test('turns analyzed mistakes into puzzles, lessons and progress', async ({ page
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Your progress' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText('Missed puzzle');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileRoutes: Array<[string, () => Promise<unknown>]> = [
+    ['/', () => page.getByRole('heading', { name: /^Welcome back/ }).waitFor()],
+    ['/games', () => page.locator('#game-search').waitFor()],
+    ['/puzzles', () => page.getByRole('heading', { name: 'Your puzzles' }).waitFor()],
+    ['/progress', () => page.getByRole('heading', { name: 'Your progress' }).waitFor()],
+    ['/settings', () => page.getByRole('heading', { name: 'Settings' }).waitFor()],
+  ];
+  for (const [path, ready] of mobileRoutes) {
+    await page.goto(path);
+    await ready();
+    await page.waitForTimeout(250);
+    expect(await findSmallTapTargets(page), `small tap targets on ${path}`).toEqual([]);
+  }
+
+  await page.goto('/games');
+  await page.locator('#game-search').waitFor();
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await expect(page.locator('#games-advanced-filters')).toBeVisible();
+  expect(await findSmallTapTargets(page), 'small tap targets with games filters open').toEqual([]);
+
+  await page.goto('/settings');
+  await page.getByRole('heading', { name: 'Settings' }).waitFor();
+  await page.getByRole('button', { name: 'Clear all local data' }).click();
+  await expect(page.getByRole('dialog', { name: 'Clear all local data?' })).toBeVisible();
+  expect(await findSmallTapTargets(page), 'small tap targets in the clear-data dialog').toEqual([]);
 });

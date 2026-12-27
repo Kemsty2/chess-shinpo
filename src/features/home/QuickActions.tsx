@@ -6,6 +6,7 @@ import {
   ProgressIcon,
   PuzzleIcon,
 } from '../../components/ui/icons';
+import { t as translate, useI18n } from '../../i18n';
 import { formatOutcomeLabel } from '../games/format';
 import { gameEntryHref } from '../games/nextStep';
 import { THEME_LABELS } from '../puzzles/types';
@@ -14,11 +15,14 @@ import styles from './HomeWidgets.module.css';
 
 function gameHint(lastGame: RecentGame): string {
   if (lastGame.analyzed && lastGame.accuracy !== null) {
-    return `${lastGame.accuracy.toFixed(1)}% accuracy · ${formatOutcomeLabel(lastGame.game.userOutcome)}`;
+    return translate('home.quick.gameHint.analyzed', {
+      accuracy: lastGame.accuracy.toFixed(1),
+      outcome: formatOutcomeLabel(lastGame.game.userOutcome),
+    });
   }
-  if (lastGame.analysis?.status === 'failed') return 'Analysis failed — retry from games';
-  if (lastGame.analysis) return 'Analysis paused — resume from games';
-  return 'Not analyzed yet';
+  if (lastGame.analysis?.status === 'failed') return translate('home.quick.gameHint.failed');
+  if (lastGame.analysis) return translate('home.quick.gameHint.paused');
+  return translate('home.quick.gameHint.notAnalyzed');
 }
 
 export function QuickActions({
@@ -30,6 +34,7 @@ export function QuickActions({
   stats: HomePracticeStats;
   puzzleCount: number;
 }) {
+  const { t } = useI18n();
   const opponent = lastGame
     ? lastGame.game.userColor === 'white'
       ? lastGame.game.black.username
@@ -38,7 +43,7 @@ export function QuickActions({
   const gameHref = lastGame ? gameEntryHref(lastGame.game.id, lastGame.analyzed) : '/games';
 
   return (
-    <nav className={styles.quickNav} aria-label="Quick actions">
+    <nav className={styles.quickNav} aria-label={t('home.quick.region')}>
       <Link to={gameHref} className={styles.quickTile}>
         <span className={styles.quickTop}>
           <span className={styles.quickIcon}>
@@ -48,10 +53,12 @@ export function QuickActions({
             <ArrowRightIcon />
           </span>
         </span>
-        <span className={styles.kicker}>Game review</span>
-        <span className={styles.quickTitle}>{opponent ? `vs. ${opponent}` : 'Open games'}</span>
+        <span className={styles.kicker}>{t('home.quick.gameReview')}</span>
+        <span className={styles.quickTitle}>
+          {opponent ? t('home.shared.vsOpponent', { opponent }) : t('home.quick.openGames')}
+        </span>
         <span className={styles.quickHint}>
-          {lastGame ? gameHint(lastGame) : 'Sync and review your chess.com games'}
+          {lastGame ? gameHint(lastGame) : t('home.quick.syncHint')}
         </span>
       </Link>
 
@@ -64,18 +71,18 @@ export function QuickActions({
             <ArrowRightIcon />
           </span>
         </span>
-        <span className={styles.kicker}>Puzzles</span>
+        <span className={styles.kicker}>{t('home.quick.puzzles')}</span>
         <span className={styles.quickTitle}>
           {stats.dueCount > 0
-            ? `${stats.dueCount} due`
+            ? t('home.quick.dueCount', { count: stats.dueCount })
             : puzzleCount > 0
-              ? 'All caught up'
-              : 'No puzzles yet'}
+              ? t('home.quick.allCaughtUp')
+              : t('home.quick.noPuzzles')}
         </span>
         <span className={styles.quickHint}>
           {puzzleCount > 0
-            ? `${puzzleCount} ${puzzleCount === 1 ? 'puzzle' : 'puzzles'} from your games`
-            : 'Analyze a game to unlock puzzles'}
+            ? t('home.quick.puzzleCount', { count: puzzleCount })
+            : t('home.quick.unlockPuzzles')}
         </span>
       </Link>
 
@@ -88,16 +95,17 @@ export function QuickActions({
             <ArrowRightIcon />
           </span>
         </span>
-        <span className={styles.kicker}>Lessons</span>
+        <span className={styles.kicker}>{t('home.quick.lessons')}</span>
         <span className={styles.quickTitle}>
-          {stats.weakest ? THEME_LABELS[stats.weakest.theme] : 'No themes yet'}
+          {stats.weakest ? THEME_LABELS[stats.weakest.theme] : t('home.quick.noThemes')}
         </span>
         <span className={styles.quickHint}>
           {stats.weakest
-            ? `${stats.weakest.mastery}% mastery · ${stats.themes.length} ${
-                stats.themes.length === 1 ? 'theme' : 'themes'
-              }`
-            : 'Analyze mistakes to build theme lessons'}
+            ? t('home.quick.themeHint', {
+                mastery: stats.weakest.mastery,
+                count: stats.themes.length,
+              })
+            : t('home.quick.buildLessons')}
         </span>
       </Link>
 
@@ -110,11 +118,11 @@ export function QuickActions({
             <ArrowRightIcon />
           </span>
         </span>
-        <span className={styles.kicker}>Progress</span>
+        <span className={styles.kicker}>{t('home.shared.progress')}</span>
         <span className={styles.quickTitle}>
           {stats.averageAccuracy !== null ? `${stats.averageAccuracy.toFixed(1)}%` : '—'}
         </span>
-        <span className={styles.quickHint}>Accuracy trend, phases &amp; study stats</span>
+        <span className={styles.quickHint}>{t('home.quick.progressHint')}</span>
       </Link>
     </nav>
   );

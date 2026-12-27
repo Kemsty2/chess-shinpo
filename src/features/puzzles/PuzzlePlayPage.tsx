@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback';
 import { cx } from '../../components/ui/cx';
 import { IconButton } from '../../components/ui/IconButton';
 import { ChevronLeftIcon, PuzzleIcon } from '../../components/ui/icons';
+import { useI18n } from '../../i18n';
 import { useNextStep } from '../games/useNextStep';
 import { PuzzleSession } from './PuzzleSession';
 import { getDuePuzzles } from './summary';
@@ -13,6 +14,7 @@ import { usePuzzleLibrary } from './usePuzzleLibrary';
 import styles from './Puzzles.module.css';
 
 export function PuzzlePlayPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { puzzles, games, now, loading, error, retry } = usePuzzleLibrary();
@@ -27,16 +29,17 @@ export function PuzzlePlayPage() {
   const needsNextStep = puzzles !== undefined && (puzzles.length === 0 || duePuzzles.length === 0);
   const { step: nextStep, error: nextStepError } = useNextStep(needsNextStep);
 
-  const pageTitle = activeTheme === 'all' ? 'Solve puzzles' : THEME_LABELS[activeTheme];
+  const pageTitle =
+    activeTheme === 'all' ? t('puzzles.playPage.titleSolve') : THEME_LABELS[activeTheme];
   const backHref = activeTheme === 'all' ? '/puzzles' : `/puzzles?theme=${activeTheme}`;
 
   const backBar = (
     <div className={styles.playTop}>
-      <IconButton label="Back to puzzle overview" onClick={() => navigate(backHref)}>
+      <IconButton label={t('puzzles.playPage.backToOverview')} onClick={() => navigate(backHref)}>
         <ChevronLeftIcon />
       </IconButton>
       <span className={styles.kicker}>
-        {activeTheme === 'all' ? 'Puzzles' : THEME_LABELS[activeTheme]}
+        {activeTheme === 'all' ? t('puzzles.playPage.kicker') : THEME_LABELS[activeTheme]}
       </span>
     </div>
   );
@@ -46,7 +49,7 @@ export function PuzzlePlayPage() {
       <div className={styles.page}>
         {backBar}
         <div className={styles.loadingBlock} role="status">
-          <span className="sr-only">Loading puzzle…</span>
+          <span className="sr-only">{t('puzzles.playPage.loading')}</span>
           <Skeleton width="46%" height={22} />
           <Skeleton width="100%" height={420} />
         </div>
@@ -59,9 +62,9 @@ export function PuzzlePlayPage() {
       <div className={styles.page}>
         {backBar}
         <ErrorState
-          title="Couldn't prepare puzzles"
+          title={t('puzzles.errors.prepareTitle')}
           description={error}
-          retryLabel="Try again"
+          retryLabel={t('puzzles.errors.tryAgain')}
           onRetry={retry}
         />
       </div>
@@ -75,8 +78,8 @@ export function PuzzlePlayPage() {
         {backBar}
         <EmptyState
           icon={<PuzzleIcon />}
-          title="No puzzles yet"
-          description="Analyze a game and your mistakes will turn into review puzzles here."
+          title={t('puzzles.empty.noPuzzlesTitle')}
+          description={t('puzzles.empty.noPuzzlesDescription')}
           action={
             nextStep ? (
               <Button variant="accent" onClick={() => navigate(nextStep.href)}>
@@ -84,7 +87,7 @@ export function PuzzlePlayPage() {
               </Button>
             ) : nextStepError ? (
               <Button variant="secondary" onClick={() => navigate('/games')}>
-                Open games
+                {t('puzzles.actions.openGames')}
               </Button>
             ) : undefined
           }
@@ -100,9 +103,9 @@ export function PuzzlePlayPage() {
 
       {error && (
         <div className={styles.syncWarning} role="alert">
-          <p>Couldn&apos;t refresh puzzles: {error}</p>
+          <p>{t('puzzles.errors.refresh', { error })}</p>
           <Button variant="secondary" size="sm" onClick={retry}>
-            Retry refresh
+            {t('puzzles.errors.retryRefresh')}
           </Button>
         </div>
       )}

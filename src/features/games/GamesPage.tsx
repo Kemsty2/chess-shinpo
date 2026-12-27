@@ -11,6 +11,7 @@ import { Pill } from '../../components/ui/Pill';
 import type { AnalysisEntity, GameEntity, GameOutcome, TimeClass } from '../../db/database';
 import { listAnalyses } from '../../db/analysisRepositories';
 import { getProfile, listLibraryGames } from '../../db/repositories';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { useBatchAnalysis } from '../analysis/batchAnalysisContext';
 import { analysisStatusLabel } from '../analysis/status';
 import { DEFAULT_ANALYSIS_DEPTH } from '../analysis/types';
@@ -33,25 +34,25 @@ import styles from './GamesPage.module.css';
 type TimeFilter = TimeClass | 'all';
 type OutcomeFilter = GameOutcome | 'all';
 
-const ANALYSIS_FILTERS: Array<{ value: AnalysisFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'analyzed', label: 'Analyzed' },
-  { value: 'unanalyzed', label: 'Not analyzed' },
+const ANALYSIS_FILTERS: Array<{ value: AnalysisFilter; labelKey: TranslationKey }> = [
+  { value: 'all', labelKey: 'games.library.filterAll' },
+  { value: 'analyzed', labelKey: 'games.library.filterAnalyzed' },
+  { value: 'unanalyzed', labelKey: 'games.library.filterNotAnalyzed' },
 ];
 
-const TIME_FILTERS: Array<{ value: TimeFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'bullet', label: 'Bullet' },
-  { value: 'blitz', label: 'Blitz' },
-  { value: 'rapid', label: 'Rapid' },
-  { value: 'daily', label: 'Daily' },
+const TIME_FILTERS: Array<{ value: TimeFilter; labelKey: TranslationKey }> = [
+  { value: 'all', labelKey: 'games.library.filterAll' },
+  { value: 'bullet', labelKey: 'games.format.timeClass.bullet' },
+  { value: 'blitz', labelKey: 'games.format.timeClass.blitz' },
+  { value: 'rapid', labelKey: 'games.format.timeClass.rapid' },
+  { value: 'daily', labelKey: 'games.format.timeClass.daily' },
 ];
 
-const OUTCOME_FILTERS: Array<{ value: OutcomeFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'win', label: 'Win' },
-  { value: 'loss', label: 'Loss' },
-  { value: 'draw', label: 'Draw' },
+const OUTCOME_FILTERS: Array<{ value: OutcomeFilter; labelKey: TranslationKey }> = [
+  { value: 'all', labelKey: 'games.library.filterAll' },
+  { value: 'win', labelKey: 'games.format.outcome.label.win' },
+  { value: 'loss', labelKey: 'games.format.outcome.label.loss' },
+  { value: 'draw', labelKey: 'games.format.outcome.label.draw' },
 ];
 
 const OUTCOME_CLASS: Record<GameOutcome, string | undefined> = {
@@ -64,10 +65,12 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
 type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 const DEFAULT_PAGE_SIZE: PageSize = 10;
 
-function formatGameRange(start: number, end: number, total: number): string {
-  if (total === 0) return '0 games shown';
-  if (total === 1) return 'Showing 1 of 1 game';
-  return `Showing ${start}–${end} of ${total} games`;
+type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
+
+function formatGameRange(start: number, end: number, total: number, t: Translate): string {
+  if (total === 0) return t('games.library.range.empty');
+  if (total === 1) return t('games.library.range.one');
+  return t('games.library.range.many', { start, end, total });
 }
 
 interface GameRowProps {
@@ -89,9 +92,10 @@ const GameRow = memo(function GameRow({
   selectionDisabled,
   onToggleSelected,
 }: GameRowProps) {
+  const { t } = useI18n();
   const opponent = game.userColor === 'white' ? game.black : game.white;
   const meta = [
-    game.opening ?? 'Opening unknown',
+    game.opening ?? t('games.common.openingUnknown'),
     formatTimeClass(game.timeClass),
     formatTimeControl(game.timeControl),
   ]
@@ -106,7 +110,8 @@ const GameRow = memo(function GameRow({
       : analysis?.status === 'running' && activelyAnalyzing
         ? styles.analysisRunning
         : undefined;
-  const colorLabel = game.userColor === 'white' ? 'White' : 'Black';
+  const colorLabel =
+    game.userColor === 'white' ? t('common.colors.white') : t('common.colors.black');
 
   return (
     <li className={cx(styles.gameListItem, selected && styles.gameItemSelected)}>
@@ -117,20 +122,26 @@ const GameRow = memo(function GameRow({
             checked={selected}
             disabled={selectionDisabled}
             onChange={() => onToggleSelected(game.id)}
-            aria-label={`Select game vs. ${opponent.username}, ${colorLabel}, ${formatGameDate(game.endTime)}`}
+            aria-label={t('games.library.selectGameLabel', {
+              opponent: opponent.username,
+              color: colorLabel,
+              date: formatGameDate(game.endTime),
+            })}
           />
         </label>
       )}
       <Link to={`/games/${encodeURIComponent(game.id)}`} className={styles.gameRow}>
         <span
           className={cx(styles.resultBadge, OUTCOME_CLASS[game.userOutcome])}
-          aria-label={`Result: ${formatOutcomeLabel(game.userOutcome)}`}
+          aria-label={t('games.library.resultLabel', {
+            outcome: formatOutcomeLabel(game.userOutcome),
+          })}
         >
           {formatOutcomeLetter(game.userOutcome)}
         </span>
         <span className={styles.gameMain}>
           <span className={styles.opponent}>
-            vs. {opponent.username}
+            {t('games.common.vs', { opponent: opponent.username })}
             {opponent.rating !== null && <span className={styles.rating}>({opponent.rating})</span>}
           </span>
           <span className={styles.meta}>{meta}</span>
@@ -138,7 +149,10 @@ const GameRow = memo(function GameRow({
         <span className={styles.gameSide}>
           <span className={styles.date}>{formatGameDate(game.endTime)}</span>
           <span className={styles.colorTag}>
-            {game.userColor === 'white' ? 'White' : 'Black'} · {game.rated ? 'Rated' : 'Casual'}
+            {t('games.library.colorAndRated', {
+              color: colorLabel,
+              rated: game.rated ? t('games.common.rated') : t('games.common.casual'),
+            })}
           </span>
           <span className={cx(styles.analysisTag, statusClass)}>{statusLabel}</span>
         </span>
@@ -162,6 +176,7 @@ function LibrarySkeleton({ label }: { label: string }) {
 }
 
 export function GamesPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { settings, loaded: settingsLoaded } = useSettings();
   const {
@@ -258,7 +273,7 @@ export function GamesPage() {
     : [];
   const rangeStart = totalGames > 0 ? (currentPage - 1) * pageSize + 1 : 0;
   const rangeEnd = Math.min(currentPage * pageSize, totalGames);
-  const summary = formatGameRange(rangeStart, rangeEnd, totalGames);
+  const summary = formatGameRange(rangeStart, rangeEnd, totalGames, t);
   const hasLibrary = (allGames?.length ?? 0) > 0;
   // The panel stays open while syncing/importing and after a completed import
   // so its banner does not collapse while the first saved games land. Users
@@ -323,19 +338,19 @@ export function GamesPage() {
   return (
     <div className={styles.page}>
       <PageHeader
-        overline="Library"
-        title="Your games"
+        overline={t('games.library.overline')}
+        title={t('games.library.title')}
         description={
           profile
             ? handleLabel
-              ? `Your imported games for ${handleLabel}. Open any game to replay it move by move.`
-              : 'Your imported games. Open any game to replay it move by move.'
-            : 'Import and review games from chess.com, Lichess or a PGN file, then replay every move.'
+              ? t('games.library.description.withHandle', { handle: handleLabel })
+              : t('games.library.description.noHandle')
+            : t('games.library.description.noProfile')
         }
       />
 
       {profile === undefined ? (
-        <LibrarySkeleton label="Loading library…" />
+        <LibrarySkeleton label={t('games.library.loadingLibrary')} />
       ) : importVisible ? (
         <ImportPanel
           profile={profile}
@@ -352,36 +367,38 @@ export function GamesPage() {
       ) : (
         <div className={styles.syncBar}>
           <div className={styles.syncBarCopy}>
-            <span className={styles.syncBarTitle}>Import games</span>
+            <span className={styles.syncBarTitle}>{t('games.library.import.title')}</span>
             <span className={styles.syncBarMeta}>
               {handleLabel
-                ? `${handleLabel} · Sync or import more games and PGN files`
-                : 'Sync chess.com or Lichess games or import a PGN file'}
+                ? t('games.library.import.metaWithHandle', { handle: handleLabel })
+                : t('games.library.import.metaNoHandle')}
             </span>
           </div>
           <Button variant="secondary" size="sm" onClick={() => setShowImport(true)}>
-            Import or sync games
+            {t('games.library.import.button')}
           </Button>
         </div>
       )}
 
-      <section className={styles.library} aria-label="Game library">
+      <section className={styles.library} aria-label={t('games.library.sectionLabel')}>
         {games === undefined || analyses === undefined || !settingsLoaded ? (
-          <LibrarySkeleton label="Loading games…" />
+          <LibrarySkeleton label={t('games.library.loadingGames')} />
         ) : (
           <>
             <div className={styles.libraryHead}>
               <div>
-                <h2 className={styles.sectionTitle}>Saved games</h2>
+                <h2 className={styles.sectionTitle}>{t('games.library.savedGames')}</h2>
                 <p className={styles.sectionSub}>
                   <span>{summary}</span>
-                  {totalGames > 0 && <span> · {analyzedCount} analyzed</span>}
+                  {totalGames > 0 && (
+                    <span> · {t('games.library.analyzedCount', { count: analyzedCount })}</span>
+                  )}
                 </p>
               </div>
               <div className={styles.libraryTools}>
                 {games.length > 0 && (
                   <label className={styles.pageSizeField} htmlFor="games-page-size">
-                    <span className={styles.pageSizeLabel}>Per page</span>
+                    <span className={styles.pageSizeLabel}>{t('games.library.perPage')}</span>
                     <select
                       id="games-page-size"
                       className={styles.pageSizeSelect}
@@ -406,7 +423,7 @@ export function GamesPage() {
                     onClick={batchMode ? closeBatch : openBatch}
                     disabled={batchMode && batchState.status === 'running'}
                   >
-                    {batchMode ? 'Close batch' : 'Batch analyze'}
+                    {batchMode ? t('games.library.closeBatch') : t('games.library.batchAnalyze')}
                   </Button>
                 )}
               </div>
@@ -433,11 +450,15 @@ export function GamesPage() {
             )}
 
             {(games.length > 0 || filtersActive) && (
-              <div className={styles.filterBar} role="search" aria-label="Game filters">
+              <div
+                className={styles.filterBar}
+                role="search"
+                aria-label={t('games.library.filterBarLabel')}
+              >
                 <div className={styles.filterTop}>
                   <div className={cx(styles.filterGroup, styles.searchGroup)}>
                     <label htmlFor="game-search" className={styles.filterLabel}>
-                      Search
+                      {t('games.library.search')}
                     </label>
                     <div className={styles.searchBox}>
                       <SearchIcon aria-hidden="true" />
@@ -450,7 +471,7 @@ export function GamesPage() {
                           setSearch(event.target.value);
                           setPage(1);
                         }}
-                        placeholder="Opponent, opening or ECO"
+                        placeholder={t('games.library.searchPlaceholder')}
                         autoComplete="off"
                         spellCheck={false}
                       />
@@ -466,11 +487,12 @@ export function GamesPage() {
                       aria-controls="games-advanced-filters"
                       onClick={() => setFiltersOpen((open) => !open)}
                     >
-                      Filters{activeAdvancedFilters > 0 ? ` · ${activeAdvancedFilters}` : ''}
+                      {t('games.library.filters')}
+                      {activeAdvancedFilters > 0 ? ` · ${activeAdvancedFilters}` : ''}
                     </Button>
                     {filtersActive && games.length > 0 && (
                       <Button variant="ghost" size="sm" onClick={clearFilters}>
-                        Clear filters
+                        {t('games.library.clearFilters')}
                       </Button>
                     )}
                   </div>
@@ -483,9 +505,9 @@ export function GamesPage() {
                   <div
                     className={styles.filterGroup}
                     role="group"
-                    aria-label="Filter by time control"
+                    aria-label={t('games.library.timeControlGroup')}
                   >
-                    <span className={styles.filterLabel}>Time control</span>
+                    <span className={styles.filterLabel}>{t('games.library.timeControl')}</span>
                     <div className={styles.pillRow}>
                       {TIME_FILTERS.map((filter) => (
                         <Pill
@@ -496,13 +518,17 @@ export function GamesPage() {
                             setPage(1);
                           }}
                         >
-                          {filter.label}
+                          {t(filter.labelKey)}
                         </Pill>
                       ))}
                     </div>
                   </div>
-                  <div className={styles.filterGroup} role="group" aria-label="Filter by result">
-                    <span className={styles.filterLabel}>Result</span>
+                  <div
+                    className={styles.filterGroup}
+                    role="group"
+                    aria-label={t('games.library.resultGroup')}
+                  >
+                    <span className={styles.filterLabel}>{t('games.library.result')}</span>
                     <div className={styles.pillRow}>
                       {OUTCOME_FILTERS.map((filter) => (
                         <Pill
@@ -513,13 +539,17 @@ export function GamesPage() {
                             setPage(1);
                           }}
                         >
-                          {filter.label}
+                          {t(filter.labelKey)}
                         </Pill>
                       ))}
                     </div>
                   </div>
-                  <div className={styles.filterGroup} role="group" aria-label="Filter by analysis">
-                    <span className={styles.filterLabel}>Analysis</span>
+                  <div
+                    className={styles.filterGroup}
+                    role="group"
+                    aria-label={t('games.library.analysisGroup')}
+                  >
+                    <span className={styles.filterLabel}>{t('games.library.analysis')}</span>
                     <div className={styles.pillRow}>
                       {ANALYSIS_FILTERS.map((filter) => (
                         <Pill
@@ -530,18 +560,18 @@ export function GamesPage() {
                             setPage(1);
                           }}
                         >
-                          {filter.label}
+                          {t(filter.labelKey)}
                         </Pill>
                       ))}
                     </div>
                   </div>
                   <div className={styles.filterGroup}>
                     <span id="date-range-label" className={styles.filterLabel}>
-                      Date range
+                      {t('games.library.dateRange')}
                     </span>
                     <div className={styles.dateRow} role="group" aria-labelledby="date-range-label">
                       <label className={styles.dateField}>
-                        <span className={styles.dateLabel}>From</span>
+                        <span className={styles.dateLabel}>{t('games.library.from')}</span>
                         <input
                           type="date"
                           className={styles.dateInput}
@@ -553,7 +583,7 @@ export function GamesPage() {
                         />
                       </label>
                       <label className={styles.dateField}>
-                        <span className={styles.dateLabel}>To</span>
+                        <span className={styles.dateLabel}>{t('games.library.to')}</span>
                         <input
                           type="date"
                           className={styles.dateInput}
@@ -574,24 +604,24 @@ export function GamesPage() {
               filtersActive ? (
                 <EmptyState
                   icon={<BoardIcon />}
-                  title="No games match these filters"
-                  description="Try adjusting your search, date range, time control, result or analysis filters."
+                  title={t('games.library.empty.noMatchTitle')}
+                  description={t('games.library.empty.noMatchDescription')}
                   action={
                     <Button variant="secondary" size="sm" onClick={clearFilters}>
-                      Clear filters
+                      {t('games.library.clearFilters')}
                     </Button>
                   }
                 />
               ) : (
                 <EmptyState
                   icon={<BoardIcon />}
-                  title="No games yet"
-                  description="Import games from chess.com, Lichess or a PGN file above to see them here. Chess.com and Lichess syncs only import public standard games that involve you; PGN imports keep every standard game in the file."
+                  title={t('games.library.empty.noGamesTitle')}
+                  description={t('games.library.empty.noGamesDescription')}
                 />
               )
             ) : (
               <>
-                <ul className={styles.gameList} aria-label="Saved games">
+                <ul className={styles.gameList} aria-label={t('games.library.savedGames')}>
                   {visibleGames.map((game) => (
                     <GameRow
                       key={game.id}
@@ -611,7 +641,7 @@ export function GamesPage() {
                   page={currentPage}
                   totalPages={totalPages}
                   onPageChange={setPage}
-                  label="Saved games pages"
+                  label={t('games.library.savedGamesPages')}
                 />
               </>
             )}

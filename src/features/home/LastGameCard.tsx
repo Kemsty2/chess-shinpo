@@ -4,6 +4,7 @@ import { Card } from '../../components/ui/Card';
 import { cx } from '../../components/ui/cx';
 import { ArrowRightIcon } from '../../components/ui/icons';
 import type { GameOutcome } from '../../db/database';
+import { useI18n } from '../../i18n';
 import {
   formatGameDate,
   formatOutcomeLabel,
@@ -26,6 +27,7 @@ const SPARK_HEIGHT = 38;
 const SPARK_PAD = 5;
 
 function AccuracySparkline({ points }: { points: AccuracyTrendPoint[] }) {
+  const { t } = useI18n();
   if (points.length < 2) return null;
 
   const xFor = (index: number) =>
@@ -43,7 +45,7 @@ function AccuracySparkline({ points }: { points: AccuracyTrendPoint[] }) {
       className={styles.sparkline}
       viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`}
       role="img"
-      aria-label={`Accuracy trend across last ${points.length} analyzed games`}
+      aria-label={t('home.lastGame.sparklineAria', { count: points.length })}
     >
       <polyline className={styles.sparklineLine} points={line} fill="none" />
       {coordinates.map(({ x, y }, index) => (
@@ -60,12 +62,13 @@ function AccuracySparkline({ points }: { points: AccuracyTrendPoint[] }) {
 }
 
 export function LastGameCard({ insight }: { insight: LastGameInsight }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { game, analysis, accuracy, accuracyDelta, sparkline, mistakeSummary } = insight;
   const opponent = game.userColor === 'white' ? game.black : game.white;
   const analyzed = analysis !== null;
   const meta = [
-    game.opening ?? 'Opening unknown',
+    game.opening ?? t('home.shared.openingUnknown'),
     formatTimeClass(game.timeClass),
     formatTimeControl(game.timeControl),
     formatGameDate(game.endTime),
@@ -74,9 +77,14 @@ export function LastGameCard({ insight }: { insight: LastGameInsight }) {
     .join(' · ');
 
   return (
-    <Card variant="ink" className={styles.lastGameCard} role="region" aria-label="Last game">
+    <Card
+      variant="ink"
+      className={styles.lastGameCard}
+      role="region"
+      aria-label={t('home.lastGame.label')}
+    >
       <div className={styles.lastGameHead}>
-        <span className={styles.overlineOnInk}>Last game</span>
+        <span className={styles.overlineOnInk}>{t('home.lastGame.label')}</span>
         <span className={cx(styles.resultPill, OUTCOME_CLASS[game.userOutcome])}>
           {formatOutcomeLabel(game.userOutcome)}
         </span>
@@ -84,21 +92,25 @@ export function LastGameCard({ insight }: { insight: LastGameInsight }) {
 
       <div className={styles.lastGameBody}>
         <div className={styles.lastGameInfo}>
-          <h2 className={styles.lastGameTitle}>vs. {opponent.username}</h2>
+          <h2 className={styles.lastGameTitle}>
+            {t('home.shared.vsOpponent', { opponent: opponent.username })}
+          </h2>
           <p className={styles.lastGameMeta}>{meta}</p>
           <p className={styles.lastGameSummary}>
-            {analyzed
-              ? mistakeSummary
-              : 'Not analyzed yet. Run Stockfish locally to find the moments that decided this game.'}
+            {analyzed ? mistakeSummary : t('home.lastGame.notAnalyzedDetail')}
           </p>
-          {analysis && <p className={styles.lastGameDepth}>Analyzed at depth {analysis.depth}</p>}
+          {analysis && (
+            <p className={styles.lastGameDepth}>
+              {t('home.lastGame.analyzedAtDepth', { depth: analysis.depth })}
+            </p>
+          )}
         </div>
 
         <div className={styles.lastGameScore}>
           {accuracy !== null ? (
             <>
               <span className={styles.accuracyValue}>{formatAccuracy(accuracy)}</span>
-              <span className={styles.accuracyLabel}>Accuracy</span>
+              <span className={styles.accuracyLabel}>{t('home.stats.accuracy')}</span>
               {accuracyDelta !== null && (
                 <span
                   className={styles.accuracyDelta}
@@ -111,7 +123,9 @@ export function LastGameCard({ insight }: { insight: LastGameInsight }) {
           ) : (
             <>
               <span className={styles.accuracyValueMuted}>—</span>
-              <span className={styles.accuracyLabel}>{analyzed ? 'Analyzed' : 'Not analyzed'}</span>
+              <span className={styles.accuracyLabel}>
+                {analyzed ? t('home.status.analyzed') : t('home.status.notAnalyzed')}
+              </span>
             </>
           )}
           <AccuracySparkline points={sparkline} />
@@ -124,7 +138,7 @@ export function LastGameCard({ insight }: { insight: LastGameInsight }) {
           onClick={() => navigate(gameEntryHref(game.id, analyzed))}
           iconRight={<ArrowRightIcon />}
         >
-          {analyzed ? 'Review last game' : 'Analyze last game'}
+          {analyzed ? t('home.lastGame.review') : t('home.lastGame.analyze')}
         </Button>
       </div>
     </Card>

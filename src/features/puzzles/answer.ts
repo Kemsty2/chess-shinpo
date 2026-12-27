@@ -1,5 +1,6 @@
 import { Chess, type Square } from 'chess.js';
 import type { GameEntity, PuzzleEntity } from '../../db/database';
+import { t } from '../../i18n';
 import type { PromotionPiece } from '../analysis/uci';
 import { parsePgn } from '../games/pgn';
 import { buildBestLine, formatMoveLabel, type LineMove } from '../review/review';
@@ -105,7 +106,9 @@ export function isCorrectPuzzleMove(puzzle: Pick<PuzzleEntity, 'bestMove'>, uci:
 }
 
 export function puzzlePrompt(puzzle: Pick<PuzzleEntity, 'sideToMove'>): string {
-  return puzzle.sideToMove === 'w' ? 'White to play' : 'Black to play';
+  return puzzle.sideToMove === 'w'
+    ? t('puzzles.answer.whiteToPlay')
+    : t('puzzles.answer.blackToPlay');
 }
 
 export function explainPuzzle(puzzle: PuzzleEntity): string {
@@ -114,21 +117,20 @@ export function explainPuzzle(puzzle: PuzzleEntity): string {
     moveNumber: puzzle.moveNumber,
     san: puzzle.bestMoveSan,
   });
-  const tail = `Best was ${best}.`;
   switch (puzzle.theme) {
     case 'missed_mate':
-      return `A forced mate was available. ${tail}`;
+      return t('puzzles.answer.explain.missed_mate', { best });
     case 'allowed_mate':
-      return `This move allowed a forced mate. ${tail}`;
+      return t('puzzles.answer.explain.allowed_mate', { best });
     case 'missed_capture':
-      return `A capture was available. ${tail}`;
+      return t('puzzles.answer.explain.missed_capture', { best });
     case 'allowed_capture':
-      return `Your move left a capture for your opponent. ${tail}`;
+      return t('puzzles.answer.explain.allowed_capture', { best });
     case 'missed_fork':
-      return `A fork was available. ${tail}`;
+      return t('puzzles.answer.explain.missed_fork', { best });
     case 'positional':
     default:
-      return `A stronger move was available. ${tail}`;
+      return t('puzzles.answer.explain.positional', { best });
   }
 }
 

@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback';
 import { ArrowRightIcon, CheckIcon, PuzzleIcon } from '../../components/ui/icons';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Pill } from '../../components/ui/Pill';
+import { useI18n } from '../../i18n';
 import { useNextStep } from '../games/useNextStep';
 import { PracticeTabs } from './PracticeTabs';
 import { getDuePuzzles, summarizeThemes } from './summary';
@@ -13,6 +14,7 @@ import { usePuzzleLibrary } from './usePuzzleLibrary';
 import styles from './Puzzles.module.css';
 
 export function PuzzlesPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { puzzles, now, loading, error, retry } = usePuzzleLibrary();
@@ -52,9 +54,9 @@ export function PuzzlesPage() {
   const header = (
     <>
       <PageHeader
-        overline="Practice"
-        title="Your puzzles"
-        description="Puzzles built from your own mistakes and scheduled with spaced repetition."
+        overline={t('puzzles.puzzlesPage.overline')}
+        title={t('puzzles.puzzlesPage.title')}
+        description={t('puzzles.puzzlesPage.description')}
       />
       <PracticeTabs />
     </>
@@ -65,7 +67,7 @@ export function PuzzlesPage() {
       <div className={styles.page}>
         {header}
         <div className={styles.loadingBlock} role="status">
-          <span className="sr-only">Loading puzzles…</span>
+          <span className="sr-only">{t('puzzles.puzzlesPage.loading')}</span>
           <Skeleton width="46%" height={22} />
           <Skeleton width="100%" height={320} />
         </div>
@@ -81,9 +83,9 @@ export function PuzzlesPage() {
       <div className={styles.page}>
         {header}
         <ErrorState
-          title="Couldn't prepare puzzles"
+          title={t('puzzles.errors.prepareTitle')}
           description={error}
-          retryLabel="Try again"
+          retryLabel={t('puzzles.errors.tryAgain')}
           onRetry={retry}
         />
       </div>
@@ -97,8 +99,8 @@ export function PuzzlesPage() {
         {header}
         <EmptyState
           icon={<PuzzleIcon />}
-          title="No puzzles yet"
-          description="Analyze a game and your mistakes will turn into review puzzles here."
+          title={t('puzzles.empty.noPuzzlesTitle')}
+          description={t('puzzles.empty.noPuzzlesDescription')}
           action={
             nextStep ? (
               <Button variant="accent" onClick={() => navigate(nextStep.href)}>
@@ -106,7 +108,7 @@ export function PuzzlesPage() {
               </Button>
             ) : nextStepError ? (
               <Button variant="secondary" onClick={() => navigate('/games')}>
-                Open games
+                {t('puzzles.actions.openGames')}
               </Button>
             ) : undefined
           }
@@ -121,18 +123,22 @@ export function PuzzlesPage() {
 
       {error && (
         <div className={styles.syncWarning} role="alert">
-          <p>Couldn&apos;t refresh puzzles: {error}</p>
+          <p>{t('puzzles.errors.refresh', { error })}</p>
           <Button variant="secondary" size="sm" onClick={retry}>
-            Retry refresh
+            {t('puzzles.errors.retryRefresh')}
           </Button>
         </div>
       )}
 
-      <div className={styles.themeFilters} role="group" aria-label="Filter puzzles by theme">
+      <div
+        className={styles.themeFilters}
+        role="group"
+        aria-label={t('puzzles.puzzlesPage.filterLabel')}
+      >
         <Pill active={activeTheme === 'all'} onClick={() => selectTheme('all')}>
-          All themes{' '}
+          {t('puzzles.puzzlesPage.allThemes')}{' '}
           <span className={styles.pillCount}>
-            {totalDue} <span className="sr-only">due</span>
+            {totalDue} <span className="sr-only">{t('puzzles.puzzlesPage.dueTag')}</span>
           </span>
         </Pill>
         {summaries.map((summary) => {
@@ -146,7 +152,8 @@ export function PuzzlesPage() {
             >
               {THEME_LABELS[summary.theme]}{' '}
               <span className={styles.pillCount}>
-                {summary.dueCount} <span className="sr-only">due</span>
+                {summary.dueCount}{' '}
+                <span className="sr-only">{t('puzzles.puzzlesPage.dueTag')}</span>
               </span>
             </Pill>
           );
@@ -156,52 +163,56 @@ export function PuzzlesPage() {
       {duePuzzles.length > 0 ? (
         <section className={styles.startCard} aria-labelledby="start-puzzle-heading">
           <div className={styles.startCopy}>
-            <span className={styles.kicker}>Due review</span>
+            <span className={styles.kicker}>{t('puzzles.puzzlesPage.dueReview')}</span>
             <h2 id="start-puzzle-heading" className={styles.startTitle}>
-              {duePuzzles.length === 1 ? '1 puzzle ready' : `${duePuzzles.length} puzzles ready`}
+              {t('puzzles.puzzlesPage.readyCount', { count: duePuzzles.length })}
             </h2>
             <p className={styles.startText}>
               {activeTheme === 'all'
-                ? 'Solve positions from your own games. Progress saves as you go.'
-                : `Practice ${THEME_LABELS[activeTheme].toLowerCase()} positions from your games.`}
+                ? t('puzzles.puzzlesPage.startTextAll')
+                : t('puzzles.puzzlesPage.startTextTheme', {
+                    theme: THEME_LABELS[activeTheme].toLowerCase(),
+                  })}
             </p>
             <dl className={styles.startStats}>
               <div className={styles.startStat}>
-                <dt>Due</dt>
+                <dt>{t('puzzles.puzzlesPage.due')}</dt>
                 <dd>{duePuzzles.length}</dd>
               </div>
               <div className={styles.startStat}>
-                <dt>Total</dt>
+                <dt>{t('puzzles.puzzlesPage.total')}</dt>
                 <dd>{visibleTotal}</dd>
               </div>
               <div className={styles.startStat}>
-                <dt>Themes</dt>
+                <dt>{t('puzzles.puzzlesPage.themes')}</dt>
                 <dd>{visibleThemes}</dd>
               </div>
             </dl>
           </div>
           <div className={styles.startActions}>
             <Button variant="primary" onClick={startPuzzle} iconRight={<ArrowRightIcon />}>
-              Start puzzles
+              {t('puzzles.puzzlesPage.startPuzzles')}
             </Button>
           </div>
         </section>
       ) : activeTheme !== 'all' ? (
         <EmptyState
           icon={<PuzzleIcon />}
-          title="No puzzles due in this theme"
-          description={`No ${THEME_LABELS[activeTheme]} puzzles are due right now. Try another theme or come back after your next review.`}
+          title={t('puzzles.empty.noDueInThemeTitle')}
+          description={t('puzzles.empty.noDueInThemeDescription', {
+            theme: THEME_LABELS[activeTheme],
+          })}
           action={
             <Button variant="secondary" onClick={() => selectTheme('all')}>
-              Show all themes
+              {t('puzzles.actions.showAllThemes')}
             </Button>
           }
         />
       ) : (
         <EmptyState
           icon={<CheckIcon />}
-          title="You're caught up"
-          description="No puzzles are due right now. Review a game or browse lessons to add more practice."
+          title={t('puzzles.empty.caughtUpTitle')}
+          description={t('puzzles.empty.caughtUpDescription')}
           action={
             <div className={styles.emptyActions}>
               {nextStep && (
@@ -211,11 +222,11 @@ export function PuzzlesPage() {
               )}
               {nextStepError && !nextStep && (
                 <Button variant="secondary" onClick={() => navigate('/games')}>
-                  Open games
+                  {t('puzzles.actions.openGames')}
                 </Button>
               )}
               <Button variant="secondary" onClick={() => navigate('/lessons')}>
-                Browse lessons
+                {t('puzzles.actions.browseLessons')}
               </Button>
             </div>
           }

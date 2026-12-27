@@ -7,6 +7,7 @@ import type {
   UserColor,
 } from '../../db/database';
 import { normalizeUsername } from '../../db/repositories';
+import { t } from '../../i18n';
 
 export interface ChesscomPlayer {
   username?: string;
@@ -73,7 +74,8 @@ function resolveUserOutcome(result: GameResult, userColor: UserColor): GameOutco
 function mapPlayer(player: ChesscomPlayer | undefined): GamePlayer {
   const rating = player?.rating;
   return {
-    username: typeof player?.username === 'string' ? player.username : 'Unknown',
+    username:
+      typeof player?.username === 'string' ? player.username : t('import.mappers.unknownPlayer'),
     rating: typeof rating === 'number' && Number.isFinite(rating) ? rating : null,
     result: typeof player?.result === 'string' ? player.result : '',
   };

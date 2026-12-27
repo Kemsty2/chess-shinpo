@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import {
   capturedValue,
   createsFork,
@@ -14,17 +15,39 @@ import {
 } from './types';
 
 export const MOVE_CLASSIFICATION_LABELS: Record<MoveClassification, string> = {
-  brilliant: 'Brilliant',
-  great: 'Great',
-  tricky: 'Tricky',
-  best: 'Best',
-  excellent: 'Excellent',
-  good: 'Good',
-  book: 'Book',
-  inaccuracy: 'Inaccuracy',
-  mistake: 'Mistake',
-  miss: 'Miss',
-  blunder: 'Blunder',
+  get brilliant() {
+    return t('common.classifications.brilliant');
+  },
+  get great() {
+    return t('common.classifications.great');
+  },
+  get tricky() {
+    return t('common.classifications.tricky');
+  },
+  get best() {
+    return t('common.classifications.best');
+  },
+  get excellent() {
+    return t('common.classifications.excellent');
+  },
+  get good() {
+    return t('common.classifications.good');
+  },
+  get book() {
+    return t('common.classifications.book');
+  },
+  get inaccuracy() {
+    return t('common.classifications.inaccuracy');
+  },
+  get mistake() {
+    return t('common.classifications.mistake');
+  },
+  get miss() {
+    return t('common.classifications.miss');
+  },
+  get blunder() {
+    return t('common.classifications.blunder');
+  },
 };
 
 export const MOVE_CLASSIFICATION_SYMBOLS: Record<MoveClassification, string> = {

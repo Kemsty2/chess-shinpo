@@ -7,6 +7,7 @@ import type {
   UserColor,
 } from '../../db/database';
 import { normalizeUsername } from '../../db/repositories';
+import { t } from '../../i18n';
 import type { MappedGames } from './gameMapper';
 
 export interface LichessPlayer {
@@ -81,7 +82,7 @@ function mapPlayer(
   side: UserColor,
   result: GameResult,
 ): GamePlayer {
-  const name = nonEmpty(player?.user?.name) ?? 'Unknown';
+  const name = nonEmpty(player?.user?.name) ?? t('import.mappers.unknownPlayer');
   const rating = player?.rating;
   let outcome: string;
   if (result === '1/2-1/2') {

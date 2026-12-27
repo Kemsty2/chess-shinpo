@@ -200,6 +200,18 @@
   height: 16px;
 }
 
+@media (max-width: 767px) {
+  .btnSm {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .iconBtnSm {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
 /* ---------- Severity badges ---------- */
 .sev {
   display: inline-flex;

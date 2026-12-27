@@ -6,9 +6,11 @@ import { HomeDashboard } from '../features/home/HomeDashboard';
 import { HomeOnboarding } from '../features/home/HomeOnboarding';
 import { loadHomeSnapshot } from '../features/home/homeData';
 import { profileHandleLabel } from '../features/settings/profileHandle';
+import { useI18n } from '../i18n';
 import styles from '../features/home/Home.module.css';
 
 export function HomePage() {
+  const { t } = useI18n();
   const snapshot = useLiveQuery(async () => loadHomeSnapshot(), []);
   const [importing, setImporting] = useState(false);
   const [importCompleted, setImportCompleted] = useState(false);
@@ -18,13 +20,13 @@ export function HomePage() {
   const hasGames = (snapshot?.games.length ?? 0) > 0;
   const title =
     hasGames && handleLabel
-      ? `Welcome back, ${handleLabel}`
+      ? t('home.page.title.welcomeBackWithHandle', { handle: handleLabel })
       : hasGames
-        ? 'Welcome back'
-        : 'Welcome to Chess Shinpo';
+        ? t('home.page.title.welcomeBack')
+        : t('home.page.title.welcome');
   const description = hasGames
-    ? 'Review your latest game, clear today’s puzzles, and keep your study streak alive.'
-    : 'Import your games from chess.com, Lichess or PGN files, see where you lost ground, and practice the exact positions you got wrong.';
+    ? t('home.page.description.returning')
+    : t('home.page.description.new');
   // Keep onboarding mounted while an import is running or after it settles
   // with a banner (success, partial-sync error, or zero results). Without the
   // pin, saved games from a partial sync make `hasGames` true and unmount the
@@ -46,7 +48,7 @@ export function HomePage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader overline="Chess study" title={title} description={description} />
+      <PageHeader overline={t('home.page.overline')} title={title} description={description} />
       {snapshot === undefined ? (
         <div className={styles.loadingBlock} role="status">
           <div className={styles.loadingHeroRow}>
@@ -60,7 +62,7 @@ export function HomePage() {
             <Skeleton width="100%" height={100} />
           </div>
           <Skeleton width="100%" height={160} />
-          <span className="sr-only">Loading home…</span>
+          <span className="sr-only">{t('home.page.loading')}</span>
         </div>
       ) : showOnboarding ? (
         <HomeOnboarding

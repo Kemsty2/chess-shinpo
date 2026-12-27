@@ -6,6 +6,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { getAnalysis, getMoveEvals } from '../../db/analysisRepositories';
 import { getAdjacentGames, getGame, type AdjacentGames } from '../../db/repositories';
 import { getSettings } from '../../db/settingsRepositories';
+import { useI18n } from '../../i18n';
 import { ANALYSIS_DEPTH_QUICK } from '../analysis/types';
 import { DEFAULT_SETTINGS, type AppSettings } from '../settings/model';
 import { GameViewer } from './GameViewer';
@@ -28,9 +29,10 @@ const EMPTY_RECORD: DetailRecord = {
 };
 
 function ViewerSkeleton() {
+  const { t } = useI18n();
   return (
     <div className={styles.viewerSkeleton} role="status" aria-busy="true">
-      <span className="sr-only">Loading game…</span>
+      <span className="sr-only">{t('games.detail.loading')}</span>
       <div className={styles.skeletonTopBar} aria-hidden="true">
         <Skeleton width={44} height={44} className={styles.skeletonCircle} />
         <div className={styles.skeletonTitle}>
@@ -75,6 +77,7 @@ function ViewerSkeleton() {
 }
 
 export function GameDetailPage() {
+  const { t } = useI18n();
   const { gameId = '' } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -101,16 +104,16 @@ export function GameDetailPage() {
     return (
       <div className={styles.page}>
         <PageHeader
-          overline="Library"
-          title="Game not found"
-          description="This game is not in your local library."
+          overline={t('games.library.overline')}
+          title={t('games.detail.notFoundTitle')}
+          description={t('games.detail.notFoundDescription')}
         />
         <EmptyState
-          title="Nothing here"
-          description="Go back to games to pick another one."
+          title={t('games.detail.emptyTitle')}
+          description={t('games.detail.emptyDescription')}
           action={
             <Button variant="secondary" size="sm" onClick={() => navigate('/games')}>
-              Back to games
+              {t('games.common.backToGames')}
             </Button>
           }
         />

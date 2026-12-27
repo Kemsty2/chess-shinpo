@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { GameEntity, PuzzleEntity } from '../../db/database';
 import { listAllGames } from '../../db/repositories';
 import { listPuzzles, syncPuzzlesFromAnalyses } from '../../db/puzzleRepositories';
+import { t } from '../../i18n';
 
 export interface PuzzleLibrary {
   puzzles: PuzzleEntity[] | undefined;
@@ -39,7 +40,7 @@ export function usePuzzleLibrary(): PuzzleLibrary {
           setSync({
             attempt,
             ready: true,
-            error: error instanceof Error ? error.message : 'Could not prepare puzzles.',
+            error: error instanceof Error ? error.message : t('puzzles.errors.prepareFailed'),
           });
         }
       });

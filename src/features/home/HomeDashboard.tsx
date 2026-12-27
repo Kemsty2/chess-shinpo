@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
+import { useI18n } from '../../i18n';
 import { pickNextStep } from '../games/nextStep';
 import { buildAccuracyTrend, buildRecentActivity } from '../progress/stats';
 import { ActivityCard } from './ActivityCard';
@@ -23,6 +24,7 @@ import {
 import styles from './Home.module.css';
 
 export function HomeDashboard({ snapshot }: { snapshot: HomeSnapshot }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const recent = buildRecentGames(snapshot.games, snapshot.analyses);
   const insight = buildLastGameInsight(recent[0] ?? null, snapshot.analyses, snapshot.games);
@@ -52,14 +54,14 @@ export function HomeDashboard({ snapshot }: { snapshot: HomeSnapshot }) {
         ) : (
           <Card className={styles.startCard} aria-labelledby="start-practice-heading">
             <div>
-              <span className={styles.kicker}>Practice</span>
+              <span className={styles.kicker}>{t('home.dashboard.practiceKicker')}</span>
               <h2 id="start-practice-heading" className={styles.sectionTitle}>
-                No puzzles yet
+                {t('home.dashboard.noPuzzlesTitle')}
               </h2>
               <p className={styles.sectionText}>
                 {nextStep.status === 'analyze'
-                  ? 'Analyze a game to turn your mistakes into puzzles you can drill.'
-                  : 'Open your latest game to review it or analyze at a deeper depth.'}
+                  ? t('home.dashboard.noPuzzlesAnalyze')
+                  : t('home.dashboard.noPuzzlesReview')}
               </p>
             </div>
             <div className={styles.cardActions}>

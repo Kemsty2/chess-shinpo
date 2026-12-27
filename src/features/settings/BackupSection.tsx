@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Dialog } from '../../components/ui/Dialog';
+import { useI18n } from '../../i18n';
 import { downloadTextFile } from '../../lib/download';
 import {
   applyBackup,
@@ -10,28 +11,32 @@ import {
   importBackupFile,
   serializeBackup,
   summarizeBackup,
+  type BackupCounts,
   type BackupFile,
 } from './backup';
+import { countLabel, type Translate } from './countLabel';
 import { errorMessage } from './errorMessage';
 import styles from './Settings.module.css';
 
-function countLabel(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : plural}`;
+function exportSummary(t: Translate, counts: BackupCounts): string {
+  return t('settings.backup.exportSummary', {
+    games: countLabel(t, counts.games, 'game'),
+    puzzles: countLabel(t, counts.puzzles, 'puzzle'),
+  });
 }
 
-function exportSummary(backup: BackupFile): string {
-  const counts = summarizeBackup(backup);
-  return `${countLabel(counts.games, 'game')}, ${countLabel(counts.puzzles, 'puzzle')}`;
-}
-
-function importSummary(backup: BackupFile): string {
-  const counts = summarizeBackup(backup);
-  return `${countLabel(counts.games, 'game')}, ${countLabel(counts.analyses, 'analysis', 'analyses')}, ${countLabel(counts.puzzles, 'puzzle')}`;
+function importSummary(t: Translate, counts: BackupCounts): string {
+  return t('settings.backup.importSummary', {
+    games: countLabel(t, counts.games, 'game'),
+    analyses: countLabel(t, counts.analyses, 'analysis'),
+    puzzles: countLabel(t, counts.puzzles, 'puzzle'),
+  });
 }
 
 type BackupBusy = 'export' | 'import' | null;
 
 export function BackupSection() {
+  const { t, locale } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<BackupBusy>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -45,9 +50,13 @@ export function BackupSection() {
     try {
       const backup = await createBackup();
       downloadTextFile(backupFileName(new Date(backup.exportedAt)), serializeBackup(backup));
-      setNotice(`Backup exported — ${exportSummary(backup)}.`);
+      setNotice(
+        t('settings.backup.notices.exported', {
+          summary: exportSummary(t, summarizeBackup(backup)),
+        }),
+      );
     } catch (exportError) {
-      setError(errorMessage(exportError, 'Could not export your backup.'));
+      setError(errorMessage(exportError, t('settings.backup.errors.export')));
     } finally {
       setBusy(null);
     }
@@ -63,7 +72,7 @@ export function BackupSection() {
       const backup = await importBackupFile(file);
       setPendingImport(backup);
     } catch (importError) {
-      setError(errorMessage(importError, 'Could not read that backup.'));
+      setError(errorMessage(importError, t('settings.backup.errors.read')));
     }
   };
 
@@ -78,11 +87,13 @@ export function BackupSection() {
       const counts = await applyBackup(pendingImport);
       setPendingImport(null);
       setNotice(
-        `Backup imported — ${countLabel(counts.games, 'game')}, ${countLabel(counts.puzzles, 'puzzle')}.`,
+        t('settings.backup.notices.imported', {
+          summary: exportSummary(t, counts),
+        }),
       );
     } catch (importError) {
       setPendingImport(null);
-      setError(errorMessage(importError, 'Could not import that backup.'));
+      setError(errorMessage(importError, t('settings.backup.errors.import')));
     } finally {
       setBusy(null);
     }
@@ -92,13 +103,9 @@ export function BackupSection() {
     <Card className={styles.section} aria-labelledby="backup-heading">
       <div>
         <h2 id="backup-heading" className={styles.sectionTitle}>
-          Backup &amp; restore
+          {t('settings.backup.title')}
         </h2>
-        <p className={styles.sectionText}>
-          Export your games, analyses, puzzles, review history and settings as a JSON file. Engine
-          evaluation cache is rebuilt automatically and is not included. Importing a backup replaces
-          your current local data.
-        </p>
+        <p className={styles.sectionText}>{t('settings.backup.description')}</p>
       </div>
 
       <div className={styles.actions}>
@@ -108,21 +115,21 @@ export function BackupSection() {
           disabled={busy !== null}
           onClick={() => void handleExport()}
         >
-          Export backup
+          {t('settings.backup.exportButton')}
         </Button>
         <Button
           variant="secondary"
           disabled={busy !== null}
           onClick={() => fileInputRef.current?.click()}
         >
-          Import backup
+          {t('settings.backup.importButton')}
         </Button>
         <input
           ref={fileInputRef}
           type="file"
           accept=".json,application/json"
           className="sr-only"
-          aria-label="Choose backup file"
+          aria-label={t('settings.backup.chooseFile')}
           onChange={(event) => void handleFileChange(event)}
         />
       </div>
@@ -140,19 +147,19 @@ export function BackupSection() {
 
       <Dialog
         open={pendingImport !== null}
-        title="Import backup?"
+        title={t('settings.backup.dialog.title')}
         onClose={closeImportDialog}
         footer={
           <>
             <Button variant="ghost" disabled={busy === 'import'} onClick={closeImportDialog}>
-              Cancel
+              {t('settings.actions.cancel')}
             </Button>
             <Button
               variant="danger"
               loading={busy === 'import'}
               onClick={() => void handleConfirmImport()}
             >
-              Replace local data
+              {t('settings.backup.dialog.confirm')}
             </Button>
           </>
         }
@@ -160,13 +167,12 @@ export function BackupSection() {
         {pendingImport && (
           <>
             <p>
-              This backup contains {importSummary(pendingImport)}. Exported{' '}
-              {new Date(pendingImport.exportedAt).toLocaleDateString()}.
+              {t('settings.backup.dialog.summary', {
+                summary: importSummary(t, summarizeBackup(pendingImport)),
+                date: new Date(pendingImport.exportedAt).toLocaleDateString(locale),
+              })}
             </p>
-            <p>
-              Importing replaces all games, analyses, puzzles, review history and settings currently
-              stored in this browser.
-            </p>
+            <p>{t('settings.backup.dialog.warning')}</p>
           </>
         )}
       </Dialog>

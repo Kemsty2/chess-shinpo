@@ -1,7 +1,8 @@
-import { isAbortError, throwIfAborted } from '../../lib/abort';
+import { t } from '../../i18n';
+import { createAbortError, isAbortError, throwIfAborted } from '../../lib/abort';
 import type { LichessGameRecord } from './lichessMapper';
 
-export { isAbortError, throwIfAborted };
+export { createAbortError, isAbortError, throwIfAborted };
 
 export const LICHESS_PROXY_BASE = '/api/lichess';
 export const LICHESS_SYNC_MAX_GAMES = 1000;
@@ -41,7 +42,7 @@ const MAX_RETRY_DELAY_MS = 10_000;
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(new DOMException('The operation was aborted.', 'AbortError'));
+      reject(createAbortError());
       return;
     }
     const timer = setTimeout(() => {
@@ -50,7 +51,7 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
     }, ms);
     const onAbort = () => {
       clearTimeout(timer);
-      reject(new DOMException('The operation was aborted.', 'AbortError'));
+      reject(createAbortError());
     };
     signal?.addEventListener('abort', onAbort, { once: true });
   });
@@ -75,10 +76,10 @@ function parseNdjson(body: string): LichessGameRecord[] {
     try {
       parsed = JSON.parse(line);
     } catch {
-      throw new LichessApiError('invalid_response', 'Lichess returned an unexpected response.');
+      throw new LichessApiError('invalid_response', t('import.errors.lichess.rawUnexpected'));
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new LichessApiError('invalid_response', 'Lichess returned an unexpected response.');
+      throw new LichessApiError('invalid_response', t('import.errors.lichess.rawUnexpected'));
     }
     records.push(parsed as LichessGameRecord);
   }
@@ -113,7 +114,7 @@ async function requestGames(
         attempt += 1;
         continue;
       }
-      throw new LichessApiError('network', 'Could not reach Lichess.');
+      throw new LichessApiError('network', t('import.errors.lichess.rawNetwork'));
     }
 
     if (response.status === 429 && attempt < maxRetries) {
@@ -124,14 +125,14 @@ async function requestGames(
 
     if (!response.ok) {
       if (response.status === 404) {
-        throw new LichessApiError('not_found', 'Lichess user not found.', 404);
+        throw new LichessApiError('not_found', t('import.errors.lichess.rawNotFound'), 404);
       }
       if (response.status === 429) {
-        throw new LichessApiError('rate_limited', 'Lichess is rate limiting requests.', 429);
+        throw new LichessApiError('rate_limited', t('import.errors.lichess.rawRateLimited'), 429);
       }
       throw new LichessApiError(
         'http_error',
-        `Lichess request failed with HTTP ${response.status}.`,
+        t('import.errors.lichess.rawHttpError', { status: response.status }),
         response.status,
       );
     }
@@ -141,7 +142,7 @@ async function requestGames(
       body = await response.text();
     } catch (error) {
       if (isAbortError(error)) throw error;
-      throw new LichessApiError('invalid_response', 'Lichess returned an unexpected response.');
+      throw new LichessApiError('invalid_response', t('import.errors.lichess.rawUnexpected'));
     }
     return parseNdjson(body);
   }
@@ -166,18 +167,22 @@ export function describeLichessError(error: unknown): string {
   if (error instanceof LichessApiError) {
     switch (error.code) {
       case 'not_found':
-        return "We couldn't find that Lichess username. Check the spelling and try again.";
+        return t('import.errors.lichess.notFound');
       case 'rate_limited':
-        return 'Lichess is rate limiting requests right now. Wait a minute and try again.';
+        return t('import.errors.lichess.rateLimited');
       case 'network':
-        return "Couldn't reach Lichess. Check your connection and try again.";
-      case 'http_error':
-        return `Lichess returned an error${error.status ? ` (HTTP ${error.status})` : ''}. Please try again.`;
+        return t('import.errors.lichess.network');
+      case 'http_error': {
+        const statusPart = error.status
+          ? t('import.errors.lichess.httpStatusPart', { status: error.status })
+          : '';
+        return t('import.errors.lichess.httpError', { statusPart });
+      }
       case 'invalid_response':
-        return 'Lichess returned an unexpected response. Please try again later.';
+        return t('import.errors.lichess.unexpected');
     }
   }
-  return 'Sync failed. Please try again.';
+  return t('import.errors.syncFailed');
 }
 
 /** Whether retrying the same request could succeed (e.g. not a bad username). */

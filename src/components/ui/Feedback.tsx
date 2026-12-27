@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useI18n } from '../../i18n';
 import { cx } from './cx';
 import { AlertIcon } from './icons';
 import { Button } from './Button';
@@ -52,22 +53,23 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({
-  title = 'Something went wrong',
+  title,
   description,
-  retryLabel = 'Retry',
+  retryLabel,
   onRetry,
   className,
 }: ErrorStateProps) {
+  const { t } = useI18n();
   return (
     <div className={cx(styles.errorState, className)} role="alert">
       <span className={cx(styles.emptyIcon, styles.errorIcon)} aria-hidden="true">
         <AlertIcon />
       </span>
-      <h2 className={styles.emptyTitle}>{title}</h2>
+      <h2 className={styles.emptyTitle}>{title ?? t('common.feedback.somethingWentWrong')}</h2>
       <p className={styles.emptyDescription}>{description}</p>
       <div className={styles.emptyAction}>
         <Button variant="secondary" size="sm" onClick={onRetry}>
-          {retryLabel}
+          {retryLabel ?? t('common.feedback.retry')}
         </Button>
       </div>
     </div>

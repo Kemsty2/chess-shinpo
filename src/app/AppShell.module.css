@@ -10,6 +10,9 @@
   top: -100px;
   left: var(--space-4);
   z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
   padding: 10px 16px;
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -48,6 +51,7 @@
 .brandLink {
   display: inline-flex;
   align-items: center;
+  min-height: var(--touch-target);
   text-decoration: none;
   border-radius: var(--radius-sm);
 }
@@ -210,6 +214,7 @@
   }
 
   .batchLink {
+    min-height: var(--touch-target);
     padding: 0 10px;
   }
 

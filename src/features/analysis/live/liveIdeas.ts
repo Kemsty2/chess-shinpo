@@ -1,4 +1,5 @@
 import { Chess, type Square } from 'chess.js';
+import { t, type TranslationKey } from '../../../i18n';
 import { scoreToCp } from '../eval';
 import { createsFork, isSacrifice, PIECE_VALUES } from '../tactics';
 import type { EngineScore } from '../types';
@@ -10,17 +11,22 @@ export interface MoveIdea {
   label: string;
 }
 
-const PIECE_NAMES: Record<string, string> = {
-  p: 'pawn',
-  n: 'knight',
-  b: 'bishop',
-  r: 'rook',
-  q: 'queen',
-  k: 'king',
+const PIECE_KEYS: Record<string, TranslationKey> = {
+  p: 'common.board.pieces.p',
+  n: 'common.board.pieces.n',
+  b: 'common.board.pieces.b',
+  r: 'common.board.pieces.r',
+  q: 'common.board.pieces.q',
+  k: 'common.board.pieces.k',
 };
 
 function pieceName(type: string): string {
-  return PIECE_NAMES[type] ?? type;
+  const key = PIECE_KEYS[type];
+  return key ? t(key) : type;
+}
+
+function sideName(white: boolean): string {
+  return t(white ? 'common.colors.white' : 'common.colors.black');
 }
 
 function chessFor(fen: string): Chess | null {
@@ -69,21 +75,27 @@ export function describeMoveIdeas(fen: string, uci: string | null): MoveIdea[] {
 
   const ideas: MoveIdea[] = [];
   if (chess.isCheckmate()) {
-    ideas.push({ id: 'checkmate', label: 'Checkmate' });
+    ideas.push({ id: 'checkmate', label: t('review.live.idea.checkmate') });
   } else if (chess.isCheck()) {
-    ideas.push({ id: 'check', label: 'Check' });
+    ideas.push({ id: 'check', label: t('review.live.idea.check') });
   }
   if (capturedType) {
-    ideas.push({ id: 'capture', label: `Captures the ${pieceName(capturedType)}` });
+    ideas.push({
+      id: 'capture',
+      label: t('review.live.idea.captures', { piece: pieceName(capturedType) }),
+    });
   }
   if (parsed.promotion) {
-    ideas.push({ id: 'promotion', label: `Promotes to a ${pieceName(parsed.promotion)}` });
+    ideas.push({
+      id: 'promotion',
+      label: t('review.live.idea.promotion', { piece: pieceName(parsed.promotion) }),
+    });
   }
   if (createsFork(fen, uci)) {
-    ideas.push({ id: 'fork', label: 'Creates a fork' });
+    ideas.push({ id: 'fork', label: t('review.live.idea.fork') });
   }
   if (isSacrifice(fen, uci)) {
-    ideas.push({ id: 'sacrifice', label: 'Sacrifices material' });
+    ideas.push({ id: 'sacrifice', label: t('review.live.idea.sacrifice') });
   }
 
   const enemyColor = moved.color === 'w' ? 'b' : 'w';
@@ -107,7 +119,10 @@ export function describeMoveIdeas(fen: string, uci: string | null): MoveIdea[] {
   for (const piece of attacked.slice(0, 3)) {
     ideas.push({
       id: `attacks-${piece.square}`,
-      label: `Attacks the ${pieceName(piece.type)} on ${piece.square}`,
+      label: t('review.live.idea.attacks', {
+        piece: pieceName(piece.type),
+        square: piece.square,
+      }),
     });
   }
 
@@ -118,17 +133,21 @@ export function describeMoveIdeas(fen: string, uci: string | null): MoveIdea[] {
 export function describeEvaluation(score: EngineScore, sideToMove: SideToMove): string {
   if (score.type === 'mate') {
     if (score.value === 0) {
-      return sideToMove === 'w' ? 'Black wins by checkmate' : 'White wins by checkmate';
+      return t('review.live.eval.winsByCheckmate', {
+        side: sideName(sideToMove === 'b'),
+      });
     }
     const whiteMate = sideToMove === 'w' ? score.value : -score.value;
-    const side = whiteMate > 0 ? 'White' : 'Black';
-    return `${side} has a forced mate in ${Math.abs(score.value)}`;
+    return t('review.live.eval.mateIn', {
+      side: sideName(whiteMate > 0),
+      count: Math.abs(score.value),
+    });
   }
   const whiteCp = sideToMove === 'w' ? scoreToCp(score) : -scoreToCp(score);
   const absolute = Math.abs(whiteCp);
-  if (absolute < 30) return 'Equal position';
-  const side = whiteCp > 0 ? 'White' : 'Black';
-  if (absolute < 100) return `${side} is slightly better`;
-  if (absolute < 300) return `${side} is better`;
-  return `${side} is winning`;
+  if (absolute < 30) return t('review.live.eval.equal');
+  const side = sideName(whiteCp > 0);
+  if (absolute < 100) return t('review.live.eval.slightlyBetter', { side });
+  if (absolute < 300) return t('review.live.eval.better', { side });
+  return t('review.live.eval.winning', { side });
 }

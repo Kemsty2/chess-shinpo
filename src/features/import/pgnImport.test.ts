@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChessShinpoDB } from '../../db/database';
 import { getLibraryGameCount, listLibraryGames } from '../../db/repositories';
+import { formatGameDate } from '../games/format';
 import { DRAW_PGN, ITALIAN_PGN, SCHOLARS_PGN } from '../../test/fixtures/chesscom';
 import {
   importPgnFile,
@@ -106,6 +107,28 @@ describe('mapPgnGames', () => {
       analysisStatus: 'pending',
     });
     expect(game.id).toMatch(/^pgn:[0-9a-f]{16}$/);
+  });
+
+  it('keeps date-only PGN dates on their calendar day in negative UTC offsets', () => {
+    const originalTimezone = process.env.TZ;
+    process.env.TZ = 'America/Los_Angeles';
+    try {
+      const dateHeaders: Array<Record<string, string>> = [
+        { Date: '2026.12.20' },
+        { Date: '2026.12.20', UTCDate: '2026.12.20' },
+      ];
+      for (const headers of dateHeaders) {
+        const { games } = mapPgnGames(withHeaders(headers), { importedAt: 999 });
+        expect(games).toHaveLength(1);
+        expect(formatGameDate(games[0]?.endTime ?? 0)).toBe('Dec 20, 2026');
+      }
+    } finally {
+      if (originalTimezone === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTimezone;
+      }
+    }
   });
 
   it('detects the user from either color or uses the fallback side and username placeholder', () => {

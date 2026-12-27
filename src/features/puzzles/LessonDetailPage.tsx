@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback';
 import { IconButton } from '../../components/ui/IconButton';
 import { ChevronLeftIcon } from '../../components/ui/icons';
 import { SeverityBadge } from '../../components/ui/SeverityBadge';
+import { useI18n } from '../../i18n';
 import { parseUciMove } from '../analysis/uci';
 import { formatMoveLabel, isSevereClassification } from '../review/review';
 import { explainPuzzle } from './answer';
@@ -16,13 +17,17 @@ import { usePuzzleLibrary } from './usePuzzleLibrary';
 import styles from './Lessons.module.css';
 
 export function LessonDetailPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { theme: rawTheme } = useParams();
   const { puzzles, games, now, loading, error, retry } = usePuzzleLibrary();
   const theme = isPuzzleTheme(rawTheme) ? rawTheme : null;
 
   const backButton = (
-    <IconButton label="Back to lessons" onClick={() => navigate('/lessons')}>
+    <IconButton
+      label={t('puzzles.lessonDetail.backToLessons')}
+      onClick={() => navigate('/lessons')}
+    >
       <ChevronLeftIcon />
     </IconButton>
   );
@@ -31,7 +36,7 @@ export function LessonDetailPage() {
     return (
       <div className={styles.page}>
         <div className={styles.loadingBlock} role="status">
-          <span className="sr-only">Loading lesson…</span>
+          <span className="sr-only">{t('puzzles.lessonDetail.loading')}</span>
           <Skeleton width="52%" height={28} />
           <Skeleton width="100%" height={220} />
         </div>
@@ -44,9 +49,9 @@ export function LessonDetailPage() {
       <div className={styles.page}>
         <div className={styles.detailTop}>{backButton}</div>
         <ErrorState
-          title="Couldn't load this lesson"
+          title={t('puzzles.lessonDetail.errorTitle')}
           description={error}
-          retryLabel="Try again"
+          retryLabel={t('puzzles.errors.tryAgain')}
           onRetry={retry}
         />
       </div>
@@ -58,11 +63,11 @@ export function LessonDetailPage() {
       <div className={styles.page}>
         <div className={styles.detailTop}>{backButton}</div>
         <EmptyState
-          title="Theme not found"
-          description="That lesson theme does not exist. Browse the lesson list to pick another."
+          title={t('puzzles.lessonDetail.themeNotFoundTitle')}
+          description={t('puzzles.lessonDetail.themeNotFoundDescription')}
           action={
             <Button variant="secondary" onClick={() => navigate('/lessons')}>
-              Browse lessons
+              {t('puzzles.actions.browseLessons')}
             </Button>
           }
         />
@@ -79,11 +84,11 @@ export function LessonDetailPage() {
       <div className={styles.page}>
         <div className={styles.detailTop}>{backButton}</div>
         <EmptyState
-          title="No examples yet"
-          description="Analyze a game with this mistake to see examples and practice this theme."
+          title={t('puzzles.lessonDetail.noExamplesTitle')}
+          description={t('puzzles.lessonDetail.noExamplesDescription')}
           action={
             <Button variant="secondary" onClick={() => navigate('/lessons')}>
-              All lessons
+              {t('puzzles.lessonDetail.allLessons')}
             </Button>
           }
         />
@@ -98,7 +103,7 @@ export function LessonDetailPage() {
     <div className={styles.page}>
       <div className={styles.detailTop}>
         {backButton}
-        <span className={styles.kicker}>Lesson</span>
+        <span className={styles.kicker}>{t('puzzles.lessonDetail.kicker')}</span>
       </div>
 
       <Card variant="ink" className={styles.heroCard}>
@@ -106,27 +111,27 @@ export function LessonDetailPage() {
         <h1 className={styles.heroTitle}>{label}</h1>
         <dl className={styles.heroStats}>
           <div className={styles.heroStat}>
-            <dt>Your mistakes</dt>
+            <dt>{t('puzzles.lessonDetail.yourMistakes')}</dt>
             <dd>{summary.count}</dd>
           </div>
           <div className={styles.heroStat}>
-            <dt>Average loss</dt>
+            <dt>{t('puzzles.lessonDetail.averageLoss')}</dt>
             <dd>{Math.round(summary.averageDrop)}%</dd>
           </div>
           <div className={styles.heroStat}>
-            <dt>Mastery</dt>
+            <dt>{t('puzzles.lessonDetail.mastery')}</dt>
             <dd>{summary.mastery}%</dd>
           </div>
         </dl>
         <div className={styles.heroActions}>
           <Button variant="accent" onClick={() => navigate(`/puzzles/play?theme=${theme}`)}>
-            Drill this theme
+            {t('puzzles.lessonDetail.drillTheme')}
           </Button>
         </div>
       </Card>
 
       <Card variant="surface" className={styles.conceptCard}>
-        <h2 className={styles.sectionTitle}>Concept</h2>
+        <h2 className={styles.sectionTitle}>{t('puzzles.lessonDetail.conceptTitle')}</h2>
         <p className={styles.conceptText}>{lesson.concept}</p>
         <ul className={styles.tipList}>
           {lesson.tips.map((tip) => (
@@ -135,9 +140,12 @@ export function LessonDetailPage() {
         </ul>
       </Card>
 
-      <section className={styles.examplesSection} aria-label="Your examples">
-        <h2 className={styles.sectionTitle}>Your examples</h2>
-        <ul className={styles.exampleList} aria-label="Lesson examples">
+      <section
+        className={styles.examplesSection}
+        aria-label={t('puzzles.lessonDetail.examplesTitle')}
+      >
+        <h2 className={styles.sectionTitle}>{t('puzzles.lessonDetail.examplesTitle')}</h2>
+        <ul className={styles.exampleList} aria-label={t('puzzles.lessonDetail.examplesListLabel')}>
           {examples.map((example) => {
             const sourceGame = games?.get(example.gameId);
             const best = parseUciMove(example.bestMove);
@@ -154,7 +162,9 @@ export function LessonDetailPage() {
                     fen={example.fen}
                     orientation={example.sideToMove === 'b' ? 'black' : 'white'}
                     arrows={arrows}
-                    ariaLabel={`Example position from move ${example.moveNumber}`}
+                    ariaLabel={t('puzzles.lessonDetail.examplePosition', {
+                      move: example.moveNumber,
+                    })}
                     className={styles.exampleBoard}
                   />
                   <div className={styles.exampleBody}>
@@ -171,14 +181,16 @@ export function LessonDetailPage() {
                       </span>
                     </div>
                     <p className={styles.exampleExplain}>{explainPuzzle(example)}</p>
-                    <p className={styles.exampleBest}>Best: {example.bestMoveSan}</p>
+                    <p className={styles.exampleBest}>
+                      {t('puzzles.lessonDetail.bestPrefix', { move: example.bestMoveSan })}
+                    </p>
                     <Link
                       to={`/games/${encodeURIComponent(example.gameId)}`}
                       className={styles.exampleLink}
                     >
                       {sourceGame
                         ? `${sourceGame.white.username} vs. ${sourceGame.black.username}`
-                        : 'Open game review'}
+                        : t('puzzles.lessonDetail.openGameReview')}
                     </Link>
                   </div>
                 </article>

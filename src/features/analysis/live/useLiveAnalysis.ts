@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../../../i18n';
 import { isAbortError } from '../../../lib/abort';
 import { getTerminalEvaluation, normalizeFen } from '../fen';
 import { StockfishEngine } from '../stockfishEngine';
@@ -33,10 +34,8 @@ function defaultCreateEngine(): EngineClient {
   return new StockfishEngine();
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error && error.message
-    ? error.message
-    : 'The engine could not analyze this position.';
+function errorMessage(error: unknown): string | null {
+  return error instanceof Error && error.message ? error.message : null;
 }
 
 /**
@@ -117,7 +116,7 @@ export function useLiveAnalysis({
     return {
       status: 'error',
       evaluation: null,
-      error: 'This position is not valid.',
+      error: t('review.live.invalidPositionError'),
       retry,
     };
   }
@@ -136,7 +135,7 @@ export function useLiveAnalysis({
     return {
       status: 'error',
       evaluation: null,
-      error: state.error ?? 'The engine could not analyze this position.',
+      error: state.error ?? t('review.live.engineCouldNotAnalyze'),
       retry,
     };
   }

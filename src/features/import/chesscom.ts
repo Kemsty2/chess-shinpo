@@ -1,7 +1,8 @@
-import { isAbortError, throwIfAborted } from '../../lib/abort';
+import { t } from '../../i18n';
+import { createAbortError, isAbortError, throwIfAborted } from '../../lib/abort';
 import type { ChesscomGameRecord } from './gameMapper';
 
-export { isAbortError, throwIfAborted };
+export { createAbortError, isAbortError, throwIfAborted };
 
 export const CHESSCOM_PROXY_BASE = '/api/chesscom';
 
@@ -37,7 +38,7 @@ const MAX_RETRY_DELAY_MS = 10_000;
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(new DOMException('The operation was aborted.', 'AbortError'));
+      reject(createAbortError());
       return;
     }
     const timer = setTimeout(() => {
@@ -46,7 +47,7 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
     }, ms);
     const onAbort = () => {
       clearTimeout(timer);
-      reject(new DOMException('The operation was aborted.', 'AbortError'));
+      reject(createAbortError());
     };
     signal?.addEventListener('abort', onAbort, { once: true });
   });
@@ -87,7 +88,7 @@ async function requestJson<T>(url: string, options: RequestOptions = {}): Promis
         attempt += 1;
         continue;
       }
-      throw new ChesscomApiError('network', 'Could not reach chess.com.');
+      throw new ChesscomApiError('network', t('import.errors.chesscom.rawNetwork'));
     }
 
     if (response.status === 429 && attempt < maxRetries) {
@@ -98,14 +99,14 @@ async function requestJson<T>(url: string, options: RequestOptions = {}): Promis
 
     if (!response.ok) {
       if (response.status === 404) {
-        throw new ChesscomApiError('not_found', 'Chess.com user or resource not found.', 404);
+        throw new ChesscomApiError('not_found', t('import.errors.chesscom.rawNotFound'), 404);
       }
       if (response.status === 429) {
-        throw new ChesscomApiError('rate_limited', 'Chess.com is rate limiting requests.', 429);
+        throw new ChesscomApiError('rate_limited', t('import.errors.chesscom.rawRateLimited'), 429);
       }
       throw new ChesscomApiError(
         'http_error',
-        `Chess.com request failed with HTTP ${response.status}.`,
+        t('import.errors.chesscom.rawHttpError', { status: response.status }),
         response.status,
       );
     }
@@ -113,7 +114,7 @@ async function requestJson<T>(url: string, options: RequestOptions = {}): Promis
     try {
       return (await response.json()) as T;
     } catch {
-      throw new ChesscomApiError('invalid_response', 'Chess.com returned an unexpected response.');
+      throw new ChesscomApiError('invalid_response', t('import.errors.chesscom.rawUnexpected'));
     }
   }
 }
@@ -123,7 +124,7 @@ export function assertChesscomArchiveUrl(url: string, username: string): void {
   try {
     parsed = new URL(url);
   } catch {
-    throw new ChesscomApiError('unsafe_url', 'Chess.com returned an unexpected archive URL.');
+    throw new ChesscomApiError('unsafe_url', t('import.errors.chesscom.rawUnsafeUrl'));
   }
 
   const normalized = username.trim().toLowerCase();
@@ -135,7 +136,7 @@ export function assertChesscomArchiveUrl(url: string, username: string): void {
     parsed.password !== '' ||
     !parsed.pathname.toLowerCase().startsWith(expectedPrefix)
   ) {
-    throw new ChesscomApiError('unsafe_url', 'Chess.com returned an unexpected archive URL.');
+    throw new ChesscomApiError('unsafe_url', t('import.errors.chesscom.rawUnsafeUrl'));
   }
 }
 
@@ -157,7 +158,7 @@ export function assertProxyArchiveUrl(proxyUrl: string, username: string): void 
     month < 1 ||
     month > 12
   ) {
-    throw new ChesscomApiError('unsafe_url', 'Chess.com returned an unexpected archive URL.');
+    throw new ChesscomApiError('unsafe_url', t('import.errors.chesscom.rawUnsafeUrl'));
   }
 }
 
@@ -173,7 +174,7 @@ export async function fetchArchives(
     !Array.isArray(body.archives) ||
     !body.archives.every((item) => typeof item === 'string')
   ) {
-    throw new ChesscomApiError('invalid_response', 'Chess.com returned an unexpected response.');
+    throw new ChesscomApiError('invalid_response', t('import.errors.chesscom.rawUnexpected'));
   }
 
   const archives = body.archives as string[];
@@ -188,7 +189,7 @@ export async function fetchMonthlyGames(
   assertProxyArchiveUrl(archiveUrl, username);
   const body = await requestJson<{ games?: unknown }>(archiveUrl, options);
   if (!body || !Array.isArray(body.games)) {
-    throw new ChesscomApiError('invalid_response', 'Chess.com returned an unexpected response.');
+    throw new ChesscomApiError('invalid_response', t('import.errors.chesscom.rawUnexpected'));
   }
   return body.games.filter(
     (game): game is ChesscomGameRecord => typeof game === 'object' && game !== null,
@@ -199,19 +200,23 @@ export function describeSyncError(error: unknown): string {
   if (error instanceof ChesscomApiError) {
     switch (error.code) {
       case 'not_found':
-        return "We couldn't find that chess.com username. Check the spelling and try again.";
+        return t('import.errors.chesscom.notFound');
       case 'rate_limited':
-        return 'chess.com is rate limiting requests right now. Wait a minute and try again.';
+        return t('import.errors.chesscom.rateLimited');
       case 'network':
-        return "Couldn't reach chess.com. Check your connection and try again.";
-      case 'http_error':
-        return `chess.com returned an error${error.status ? ` (HTTP ${error.status})` : ''}. Please try again.`;
+        return t('import.errors.chesscom.network');
+      case 'http_error': {
+        const statusPart = error.status
+          ? t('import.errors.chesscom.httpStatusPart', { status: error.status })
+          : '';
+        return t('import.errors.chesscom.httpError', { statusPart });
+      }
       case 'invalid_response':
       case 'unsafe_url':
-        return 'chess.com returned an unexpected response. Please try again later.';
+        return t('import.errors.chesscom.unexpected');
     }
   }
-  return 'Sync failed. Please try again.';
+  return t('import.errors.syncFailed');
 }
 
 /** Whether retrying the same request could succeed (e.g. not a bad username). */

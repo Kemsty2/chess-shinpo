@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { createAbortError } from '../../lib/abort';
 import { normalizeFen } from './fen';
 import type { EngineClient, EngineEvalRequest, EngineEvaluation } from './types';
@@ -54,14 +55,14 @@ export class StockfishEngine implements EngineClient {
 
   evaluate(request: EngineEvalRequest): Promise<EngineEvaluation> {
     if (this.disposed) {
-      return Promise.reject(new Error('Engine has been disposed.'));
+      return Promise.reject(new Error(t('common.engineErrors.disposed')));
     }
     if (!Number.isInteger(request.depth) || request.depth < 1) {
-      return Promise.reject(new Error('Analysis depth must be a positive integer.'));
+      return Promise.reject(new Error(t('common.engineErrors.depth')));
     }
     const fen = normalizeFen(request.fen);
     if (!fen) {
-      return Promise.reject(new Error('Invalid FEN for engine evaluation.'));
+      return Promise.reject(new Error(t('common.engineErrors.invalidFen')));
     }
     if (request.signal?.aborted) {
       return Promise.reject(createAbortError());
@@ -94,7 +95,7 @@ export class StockfishEngine implements EngineClient {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    const error = new Error('Engine has been disposed.');
+    const error = new Error(t('common.engineErrors.disposed'));
     const active = this.active;
     const queued = this.queue;
     this.active = null;
@@ -125,7 +126,7 @@ export class StockfishEngine implements EngineClient {
     const worker = this.createWorker();
     this.worker = worker;
     worker.onmessage = (event) => this.handleMessage(event.data);
-    worker.onerror = () => this.handleWorkerError(new Error('Stockfish worker failed to load.'));
+    worker.onerror = () => this.handleWorkerError(new Error(t('common.engineErrors.workerLoad')));
     worker.postMessage('uci');
   }
 
@@ -174,9 +175,7 @@ export class StockfishEngine implements EngineClient {
   }
 
   private toWorkerError(error: unknown): Error {
-    return error instanceof Error
-      ? error
-      : new Error('Could not communicate with the Stockfish worker.');
+    return error instanceof Error ? error : new Error(t('common.engineErrors.workerComm'));
   }
 
   private handleAbort(job: PendingJob): void {
@@ -206,7 +205,7 @@ export class StockfishEngine implements EngineClient {
     if (job.aborted) {
       job.reject(createAbortError());
     } else if (!info?.score) {
-      job.reject(new Error('Stockfish returned no evaluation.'));
+      job.reject(new Error(t('common.engineErrors.noEvaluation')));
     } else {
       job.resolve({
         score: info.score,
