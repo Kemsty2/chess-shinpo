@@ -768,6 +768,47 @@ describe('PuzzleTrainer', () => {
     await waitFor(() => expect(onReview).toHaveBeenCalledWith('solved'));
   });
 
+  it('plays a revealed solution move by move before showing the final position', async () => {
+    const user = userEvent.setup();
+    const onReview = vi.fn().mockResolvedValue(undefined);
+    const puzzle = makeGeneratedPuzzle({
+      id: 'generated:step-by-step',
+      fen: START_FEN,
+      bestMove: 'e2e4',
+      bestMoveSan: 'e4',
+      bestLine: ['e2e4', 'e7e5', 'd1h5'],
+      theme: 'positional',
+      themes: ['positional'],
+      tags: [],
+    });
+    const { container } = render(
+      <PuzzleTrainer puzzle={puzzle} index={0} total={1} onReview={onReview} onNext={vi.fn()} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Show solution' }));
+    expect(screen.getByRole('heading', { name: 'Solution revealed' })).toBeInTheDocument();
+    expect(container.querySelector('[data-square="e4"]')?.textContent).not.toBe('');
+    expect(container.querySelector('[data-square="e5"]')?.textContent).toBe('');
+    expect(screen.getByText('1. e4')).toBeInTheDocument();
+    expect(document.querySelector('[data-arrow="e2-e4"]')).not.toBeInTheDocument();
+
+    await waitFor(
+      () => expect(container.querySelector('[data-square="e5"]')?.textContent).not.toBe(''),
+      { timeout: 2500 },
+    );
+    expect(screen.getByText('1... e5')).toBeInTheDocument();
+    expect(container.querySelector('[data-square="h5"]')?.textContent).toBe('');
+    expect(document.querySelector('[data-arrow="e2-e4"]')).not.toBeInTheDocument();
+
+    await waitFor(
+      () => expect(container.querySelector('[data-square="h5"]')?.textContent).not.toBe(''),
+      { timeout: 2500 },
+    );
+    expect(screen.getByText('2. Qh5')).toBeInTheDocument();
+    expect(document.querySelector('[data-arrow="e2-e4"]')).toHaveAttribute('data-tone', 'best');
+    await waitFor(() => expect(onReview).toHaveBeenCalledWith('failed'));
+  });
+
   it('reveals a five-move solution, then restarts from the first move on retry', async () => {
     const user = userEvent.setup();
     const onReview = vi.fn().mockResolvedValue(undefined);
