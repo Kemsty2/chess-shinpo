@@ -595,18 +595,11 @@ export function PuzzleTrainer({
           </div>
         )}
 
-        {!introPlaying && (previousMove || sourceLabel) && (
+        {!introPlaying && sourceLabel && (
           <div className={styles.sessionContext}>
-            {previousMove && (
-              <p className={styles.source}>
-                {t('puzzles.trainer.previousMoveSource', { move: previousMove.label })}
-              </p>
-            )}
-            {sourceLabel && (
-              <p className={styles.source}>
-                {sourceHref ? <Link to={sourceHref}>{sourceLabel}</Link> : sourceLabel}
-              </p>
-            )}
+            <p className={styles.source}>
+              {sourceHref ? <Link to={sourceHref}>{sourceLabel}</Link> : sourceLabel}
+            </p>
           </div>
         )}
 

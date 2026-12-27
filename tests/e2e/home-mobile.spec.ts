@@ -58,6 +58,7 @@ test('keeps the mobile onboarding Sync games CTA above the bottom nav', async ({
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Welcome to Chess Shinpo' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sync games' })).toBeVisible();
+    await expect(page.getByText('Local-only')).toBeVisible();
 
     const metrics = await measureSyncButton(page);
     expect(metrics.nav).not.toBeNull();

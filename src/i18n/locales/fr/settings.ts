@@ -11,7 +11,17 @@
     linked:
       'Associé en tant que {handles}. Synchronisez des parties publiques ou importez un export PGN ci-dessous.',
     unlinked:
-      'Aucun compte associé pour le moment. Synchronisez un nom d’utilisateur public chess.com ou Lichess, ou importez un fichier PGN.',
+      'Aucun compte chess.com ou Lichess associé pour le moment. Synchronisez un nom d’utilisateur public ou importez des parties PGN ci-dessous.',
+  },
+  sectionNav: {
+    label: 'Sections des paramètres',
+    accounts: 'Comptes et importation',
+    analysis: 'Analyse',
+    appearance: 'Apparence',
+    language: 'Langue',
+    backup: 'Sauvegarde',
+    storage: 'Stockage',
+    clearData: 'Effacer les données',
   },
   analysis: {
     title: 'Paramètres d’analyse par défaut',
@@ -28,7 +38,7 @@
     },
     thresholdsLegend: 'Seuils de classification (baisse de % de victoire)',
     thresholdsHint:
-      'Les seuils de baisse du pourcentage de victoire séparent Très bon, Bon, Imprécision, Erreur, Occasion manquée et Gaffe. Brillant, Excellent coup, Piège, Meilleur coup et Théorie sont aussi détectés à partir de la tactique et de la théorie des ouvertures. Les seuils doivent être croissants : excellent <= inaccuracy < mistake < blunder, avec miss entre mistake et blunder.',
+      'Les seuils de baisse du pourcentage de victoire séparent Très bon, Bon, Imprécision, Erreur, Occasion manquée et Gaffe. Brillant, Excellent coup, Piège, Meilleur coup et Théorie sont aussi détectés à partir de la tactique et de la théorie des ouvertures. Très bon doit être inférieur ou égal à Imprécision ; Erreur et Gaffe doivent être croissants, avec Occasion manquée entre Erreur et Gaffe.',
     saveThresholds: 'Enregistrer les seuils',
     restoreDefaults: 'Restaurer les valeurs par défaut',
     notices: {
@@ -55,7 +65,7 @@
     thresholdsBounds: 'Les seuils doivent être des nombres entiers compris entre {min} et {max}.',
     thresholdEntry: '{label} doit être un nombre entier compris entre {min} et {max}.',
     thresholdOrder:
-      'Les seuils doivent être croissants : excellent <= inaccuracy < mistake < blunder, avec miss entre mistake et blunder.',
+      'Les seuils doivent être croissants : Très bon doit être inférieur ou égal à Imprécision, Erreur et Gaffe doivent être croissants, avec Occasion manquée entre Erreur et Gaffe.',
     invalidSettings: 'Les paramètres ne sont pas valides.',
     enterWholeNumber: 'Saisissez un nombre entier compris entre 1 et 100.',
   },

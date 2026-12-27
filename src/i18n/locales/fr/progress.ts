@@ -54,6 +54,7 @@
       accuracy: 'Précision',
     },
     unknownOpponent: 'Inconnu',
+    pointTooltip: '{date} · {accuracy}',
   },
   phases: {
     opening: 'Ouverture',

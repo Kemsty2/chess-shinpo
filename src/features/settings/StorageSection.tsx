@@ -10,7 +10,7 @@ export function StorageSection() {
   const { status, busy, notice, error, requestPersist } = usePersistentStorage();
 
   return (
-    <Card className={styles.section} aria-labelledby="storage-heading">
+    <Card id="settings-storage" className={styles.section} aria-labelledby="storage-heading">
       <div>
         <h2 id="storage-heading" className={styles.sectionTitle}>
           {t('settings.storage.title')}

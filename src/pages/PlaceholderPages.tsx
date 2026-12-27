@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n';
 import { EmptyState } from '../components/ui/Feedback';
+import { LinkButton } from '../components/ui/LinkButton';
 import { PageHeader } from '../components/ui/PageHeader';
 import styles from './pages.module.css';
 
@@ -15,6 +16,11 @@ export function NotFoundPage() {
       <EmptyState
         title={t('common.notFound.emptyTitle')}
         description={t('common.notFound.emptyDescription')}
+        action={
+          <LinkButton to="/" variant="secondary">
+            {t('review.back.backToHome')}
+          </LinkButton>
+        }
       />
     </div>
   );

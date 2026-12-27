@@ -142,7 +142,7 @@
     failureLine: '{label} — {error}',
     title: 'Batch analyze',
     description:
-      'Select games below, then analyze them one at a time. Progress saves after every move, so you can stop and resume.',
+      'Select games below, then analyze them. Games run in parallel and progress saves after every move, so you can stop and resume.',
     selectThisPage: 'Select this page',
     selectUnanalyzed: 'Select unanalyzed ({count})',
     clearSelection: 'Clear selection',

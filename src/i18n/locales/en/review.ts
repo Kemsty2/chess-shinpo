@@ -37,6 +37,8 @@
     mistakes: 'Your mistakes',
     blunders: 'Your blunders',
     movesAtDepth: 'Your moves at depth {depth} · {breakdown}',
+    movesAtDepthLabel: 'Your moves at depth {depth}',
+    breakdownLabel: 'Move classification breakdown',
   },
   breakdown: {
     brilliant: { one: '{count} brilliant', other: '{count} brilliants' },
@@ -142,6 +144,9 @@
     classifying: 'Classifying…',
     classificationUnavailable: 'Classification unavailable',
     startingPosition: 'Starting position',
+    gamePosition: 'Position from game',
+    puzzlePosition: 'Position from puzzle',
+    customPosition: 'Custom position',
     bestLinePreview: 'Best line · {move}',
     boardLabel: 'Chess analysis board at {label}',
     analyzingPosition: 'Analyzing position at depth {depth}…',

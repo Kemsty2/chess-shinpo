@@ -56,6 +56,16 @@ test('imports a PGN export from En Croissant', async ({ page }) => {
   await expect(page).toHaveURL(/\/games\/pgn%3A[0-9a-f]{16}$/);
   await expect(page.getByRole('heading', { name: 'testuser vs. rival' })).toBeVisible();
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  const analyzeButton = page.getByRole('button', { name: 'Analyze game' });
+  await expect(analyzeButton).toBeVisible();
+  const analyzeBox = await analyzeButton.boundingBox();
+  const mobileNavBox = await page.locator('nav[aria-label="Primary mobile"]').boundingBox();
+  expect(analyzeBox).not.toBeNull();
+  expect(mobileNavBox).not.toBeNull();
+  expect(analyzeBox!.y).toBeGreaterThanOrEqual(0);
+  expect(analyzeBox!.y + analyzeBox!.height).toBeLessThanOrEqual(mobileNavBox!.y);
+
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator('[data-square]').first().waitFor();
   await expectReadableBoardSquares(page);

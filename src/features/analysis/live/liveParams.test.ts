@@ -21,6 +21,7 @@ describe('live analysis route params', () => {
     expect(parseLiveAnalysisQuery(new URLSearchParams())).toEqual({
       initialFen: STARTING_FEN,
       fenWasInvalid: false,
+      initialLabel: 'Starting position',
       orientation: 'white',
       backHref: '/',
       backLabel: 'Back to home',
@@ -40,6 +41,7 @@ describe('live analysis route params', () => {
     expect(location).toEqual({
       initialFen: fen,
       fenWasInvalid: false,
+      initialLabel: 'Position from game',
       orientation: 'black',
       backHref: '/games/a%20b%2Fc',
       backLabel: 'Back to game',
@@ -52,10 +54,20 @@ describe('live analysis route params', () => {
     ).toMatchObject({
       initialFen: STARTING_FEN,
       fenWasInvalid: false,
+      initialLabel: 'Starting position',
       orientation: 'black',
       backHref: '/puzzles/play',
       backLabel: 'Back to puzzles',
     });
+    expect(
+      parseLiveAnalysisQuery(
+        new URLSearchParams({ fen: '8/8/8/8/8/8/8/K6k w - - 0 1', from: 'puzzle' }),
+      ).initialLabel,
+    ).toBe('Position from puzzle');
+    expect(
+      parseLiveAnalysisQuery(new URLSearchParams({ fen: '8/8/8/8/8/8/8/K6k w - - 0 1' }))
+        .initialLabel,
+    ).toBe('Custom position');
     expect(parseLiveAnalysisQuery(new URLSearchParams({ side: 'black' })).orientation).toBe(
       'black',
     );
@@ -69,6 +81,7 @@ describe('live analysis route params', () => {
     ).toEqual({
       initialFen: STARTING_FEN,
       fenWasInvalid: true,
+      initialLabel: 'Starting position',
       orientation: 'white',
       backHref: '/',
       backLabel: 'Back to home',

@@ -101,7 +101,6 @@ describe('PuzzleTrainer', () => {
     expect(
       await screen.findByRole('heading', { name: 'White to play' }, { timeout: 2000 }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Previous move: 4... Nf6')).toBeInTheDocument();
     expect(container.querySelector('[data-square="g8"]')?.textContent).toBe('');
     expect(container.querySelector('[data-square="f6"]')?.textContent).not.toBe('');
     expect(screen.getByRole('group', { name: 'Puzzle board at 4... Nf6' })).toBeInTheDocument();

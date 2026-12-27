@@ -349,6 +349,7 @@ function LoadedViewer({
     t,
   );
   const analysisComplete = isCompleteAnalysis(analysis, lastPly);
+  const prioritizeReview = !analysisComplete && !runState.running;
 
   return (
     <div
@@ -399,7 +400,7 @@ function LoadedViewer({
         />
       )}
 
-      <div className={styles.layout}>
+      <div className={cx(styles.layout, prioritizeReview && styles.layoutReviewFirst)}>
         <section className={styles.boardColumn} aria-label={t('games.viewer.boardControlsLabel')}>
           <PlayerStrip player={topPlayer} colorLabel={topColor} />
           <div className={styles.boardArea}>

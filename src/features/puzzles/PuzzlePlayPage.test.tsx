@@ -105,7 +105,6 @@ describe('PuzzlePlayPage', () => {
       await screen.findByRole('heading', { name: 'White to play' }, { timeout: 2500 }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Solve puzzles' })).toBeInTheDocument();
-    expect(screen.getByText('Previous move: 4... Nf6')).toBeInTheDocument();
     expect(screen.getByText('Puzzle 1 of 1')).toBeInTheDocument();
     expect(screen.getByText(/From your game vs\. danielk · Move 5/)).toBeInTheDocument();
     expect(

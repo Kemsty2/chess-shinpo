@@ -270,7 +270,7 @@ describe('LiveAnalysisPage', () => {
 
     expect(screen.getByText('Checkmate · Black wins')).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: 'Chess analysis board at Starting position' }),
+      screen.getByRole('img', { name: 'Chess analysis board at Custom position' }),
     ).toBeInTheDocument();
     expect(screen.getByText('No legal moves')).toBeInTheDocument();
     expect(

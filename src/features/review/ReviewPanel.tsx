@@ -124,9 +124,10 @@ export function ReviewPanel({
   const totalMoves = runState.progress?.totalMoves ?? parsed.moves.length;
   const progressPercent = totalMoves > 0 ? (completedMoves / totalMoves) * 100 : 0;
 
-  const classificationBreakdown = MOVE_CLASSIFICATIONS.map((classification) =>
-    t(BREAKDOWN_KEYS[classification], { count: userSummary.counts[classification] }),
-  ).join(' · ');
+  const classificationBreakdown = MOVE_CLASSIFICATIONS.map((classification) => ({
+    classification,
+    label: t(BREAKDOWN_KEYS[classification], { count: userSummary.counts[classification] }),
+  }));
 
   const mistakeCards = topMistakes.map((move) => (
     <MistakeCard
@@ -235,12 +236,18 @@ export function ReviewPanel({
               <span className={styles.statValue}>{userSummary.counts.blunder}</span>
             </div>
           </div>
-          <p className={styles.depthNote}>
-            {t('review.stats.movesAtDepth', {
-              depth: analysis.depth,
-              breakdown: classificationBreakdown,
-            })}
-          </p>
+          <div className={styles.movesBreakdown}>
+            <p className={styles.depthNote}>
+              {t('review.stats.movesAtDepthLabel', { depth: analysis.depth })}
+            </p>
+            <ul className={styles.breakdownList} aria-label={t('review.stats.breakdownLabel')}>
+              {classificationBreakdown.map(({ classification, label }) => (
+                <li key={classification} className={styles.breakdownChip}>
+                  {label}
+                </li>
+              ))}
+            </ul>
+          </div>
         </>
       )}
 

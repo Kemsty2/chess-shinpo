@@ -38,6 +38,8 @@
     mistakes: 'Vos erreurs',
     blunders: 'Vos gaffes',
     movesAtDepth: 'Vos coups à la profondeur {depth} · {breakdown}',
+    movesAtDepthLabel: 'Vos coups à la profondeur {depth}',
+    breakdownLabel: 'Répartition des classifications de coups',
   },
   breakdown: {
     brilliant: { one: '{count} coup brillant', other: '{count} coups brillants' },
@@ -145,6 +147,9 @@
     classifying: 'Classification…',
     classificationUnavailable: 'Classification indisponible',
     startingPosition: 'Position de départ',
+    gamePosition: 'Position issue d’une partie',
+    puzzlePosition: 'Position issue d’un puzzle',
+    customPosition: 'Position personnalisée',
     bestLinePreview: 'Meilleure ligne · {move}',
     boardLabel: 'Échiquier d’analyse : {label}',
     analyzingPosition: 'Analyse de la position à la profondeur {depth}…',

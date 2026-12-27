@@ -105,7 +105,7 @@
 
 .pillCount {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -131,7 +131,7 @@
 
 .kicker {
   font-family: var(--font-score);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -505,7 +505,7 @@
 
 @media (max-width: 360px) {
   .boardFrame {
-    width: calc(100% + 2 * var(--gutter-mobile));
+    width: auto;
     max-width: none;
     margin-inline: calc(-1 * var(--gutter-mobile));
     padding: 0;

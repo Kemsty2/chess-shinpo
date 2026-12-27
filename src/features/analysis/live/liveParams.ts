@@ -16,6 +16,7 @@ export interface BuildAnalysisHrefOptions {
 export interface LiveAnalysisLocation {
   initialFen: string;
   fenWasInvalid: boolean;
+  initialLabel: string;
   orientation: Orientation;
   backHref: string;
   backLabel: string;
@@ -52,19 +53,31 @@ export function parseLiveAnalysisQuery(params: URLSearchParams): LiveAnalysisLoc
 
   const from = params.get('from');
   const gameId = params.get('gameId')?.trim() ?? '';
-  if (from === 'game' && gameId !== '') {
+  const fromGame = from === 'game' && gameId !== '';
+  const fromPuzzle = from === 'puzzle';
+  const initialLabel =
+    initialFen === STARTING_FEN
+      ? t('review.live.startingPosition')
+      : fromGame
+        ? t('review.live.gamePosition')
+        : fromPuzzle
+          ? t('review.live.puzzlePosition')
+          : t('review.live.customPosition');
+  if (fromGame) {
     return {
       initialFen,
       fenWasInvalid,
+      initialLabel,
       orientation,
       backHref: `/games/${encodeURIComponent(gameId)}`,
       backLabel: t('review.back.backToGame'),
     };
   }
-  if (from === 'puzzle') {
+  if (fromPuzzle) {
     return {
       initialFen,
       fenWasInvalid,
+      initialLabel,
       orientation,
       backHref: '/puzzles/play',
       backLabel: t('review.back.backToPuzzles'),
@@ -73,6 +86,7 @@ export function parseLiveAnalysisQuery(params: URLSearchParams): LiveAnalysisLoc
   return {
     initialFen,
     fenWasInvalid,
+    initialLabel,
     orientation,
     backHref: '/',
     backLabel: t('review.back.backToHome'),

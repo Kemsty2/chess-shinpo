@@ -96,6 +96,7 @@ describe('LessonsPage', () => {
     expect(within(first).getByText('30% avg loss')).toBeInTheDocument();
     expect(within(first).getByText('1 due')).toBeInTheDocument();
     expect(within(first).getByText(/Last drilled/)).toBeInTheDocument();
+    expect(within(first).getByText(/Open lesson/)).toBeInTheDocument();
     expect(
       within(first).getByRole('progressbar', { name: 'Missed capture mastery' }),
     ).toHaveAttribute('aria-valuenow', '50');
@@ -104,6 +105,7 @@ describe('LessonsPage', () => {
     expect(within(second).getByText('1 mistake')).toBeInTheDocument();
     expect(within(second).getByText('Caught up')).toBeInTheDocument();
     expect(within(second).getByText('Not drilled yet')).toBeInTheDocument();
+    expect(within(second).getByText(/Open lesson/)).toBeInTheDocument();
 
     await user.click(links[0]!);
     expect(screen.getByText('Lesson detail marker')).toBeInTheDocument();
