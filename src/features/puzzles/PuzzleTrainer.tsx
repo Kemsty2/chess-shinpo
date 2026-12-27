@@ -65,6 +65,7 @@ type FeedbackState =
   | { type: 'revealed'; bestLabel: string };
 
 const INTRO_MOVE_MS = 900;
+const SOLUTION_STEP_MS = INTRO_MOVE_MS;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -147,6 +148,7 @@ export function PuzzleTrainer({
   } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [solutionPlayback, setSolutionPlayback] = useState<{ targetIndex: number } | null>(null);
   const promptRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLHeadingElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -167,6 +169,20 @@ export function PuzzleTrainer({
     );
     return () => window.clearTimeout(timer);
   }, [introDone, previousMove]);
+
+  // Play a revealed solution move by move, then stop on its final position.
+  useEffect(() => {
+    if (!solutionPlayback || phase !== 'revealed') return;
+    if (viewIndex >= solutionPlayback.targetIndex) return;
+    const timer = window.setTimeout(() => {
+      const nextIndex = Math.min(solutionPlayback.targetIndex, viewIndex + 1);
+      setViewIndex(nextIndex);
+      if (nextIndex >= solutionPlayback.targetIndex) {
+        setSolutionPlayback(null);
+      }
+    }, SOLUTION_STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [solutionPlayback, phase, viewIndex]);
 
   // Move keyboard focus to the visible result after the board stops being
   // interactive, so focus never falls back to the document body.
@@ -337,6 +353,7 @@ export function PuzzleTrainer({
 
   const goToMove = (nextIndex: number) => {
     const lastIndex = timeline.length - 1;
+    setSolutionPlayback(null);
     setSelected(null);
     setViewIndex(Math.max(0, Math.min(lastIndex, nextIndex)));
   };
@@ -353,6 +370,7 @@ export function PuzzleTrainer({
   };
 
   const retryPuzzle = () => {
+    setSolutionPlayback(null);
     if (phase === 'revealed') {
       setTimeline(baseTimeline);
       setExpectedStep(0);
@@ -403,14 +421,22 @@ export function PuzzleTrainer({
     const nextTimeline =
       solutionEntries.length > 0 ? [...timeline, ...solutionEntries] : baseTimeline;
     const firstSolutionMove = solutionMoves[0];
+    const firstSolutionIndex = nextTimeline.length - solutionEntries.length;
+    const lastIndex = nextTimeline.length - 1;
     setTimeline(nextTimeline);
-    setViewIndex(nextTimeline.length - 1);
     setExpectedStep(solutionMoves.length);
     setLastReplyLabel(null);
     setSelected(null);
     setWrongDisplay(null);
     setFeedback({ type: 'revealed', bestLabel });
     setPhase('revealed');
+    if (solutionEntries.length <= 1 || prefersReducedMotion()) {
+      setSolutionPlayback(null);
+      setViewIndex(lastIndex);
+    } else {
+      setViewIndex(Math.max(0, firstSolutionIndex));
+      setSolutionPlayback({ targetIndex: lastIndex });
+    }
     if (recordedOutcome === null) {
       setRecordedOutcome('failed');
       onAnswer?.({

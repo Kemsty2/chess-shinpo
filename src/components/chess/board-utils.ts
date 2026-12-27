@@ -79,6 +79,42 @@ export interface BoardPoint {
   y: number;
 }
 
+export interface PieceMoveOffset {
+  columnDelta: number;
+  rowDelta: number;
+}
+
+function isMovedPiece(before: BoardPiece, after: BoardPiece): boolean {
+  if (before.color !== after.color) return false;
+  return before.type === after.type || before.type === 'p';
+}
+
+/**
+ * Returns the offset (in squares) to slide the arriving piece from its
+ * previous square, or null when the move cannot be animated (missing piece,
+ * same position, backwards navigation past the move, etc.).
+ */
+export function moveAnimationOffset(
+  previousFen: string,
+  fen: string,
+  move: { from: string; to: string },
+  orientation: Orientation = 'white',
+): PieceMoveOffset | null {
+  if (previousFen === fen) return null;
+  const previousSquares = fenToSquares(previousFen);
+  const currentSquares = fenToSquares(fen);
+  const movingFrom = previousSquares.find((square) => square.square === move.from)?.piece;
+  const movingTo = currentSquares.find((square) => square.square === move.to)?.piece;
+  if (!movingFrom || !movingTo || !isMovedPiece(movingFrom, movingTo)) return null;
+  if (!SQUARE_PATTERN.test(move.from) || !SQUARE_PATTERN.test(move.to)) return null;
+  const fileDelta = move.from.charCodeAt(0) - move.to.charCodeAt(0);
+  const rankDelta = Number(move.from[1]) - Number(move.to[1]);
+  const columnDelta = orientation === 'white' ? fileDelta : -fileDelta;
+  const rowDelta = orientation === 'white' ? -rankDelta : rankDelta;
+  if (columnDelta === 0 && rowDelta === 0) return null;
+  return { columnDelta: columnDelta || 0, rowDelta: rowDelta || 0 };
+}
+
 const SQUARE_PATTERN = /^[a-h][1-8]$/;
 
 /** Returns a square's centre in an 8x8 board coordinate system. */
